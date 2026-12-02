@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Slope Walk v14b — LiDAR DEM site viewer</title>
+<title>Slope Walk v15a — LiDAR DEM site viewer</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -53,7 +53,8 @@
   #goRes{margin-top:-4px;margin-bottom:6px}
   #goRes .r{padding:4px 8px;border-radius:6px;cursor:pointer;font-size:12px}
   #goRes .r:hover{background:#1a2329}
-  #sitesSec{flex:1;display:flex;flex-direction:column;min-height:0}
+  #side{overflow-y:auto}
+  #sitesSec{flex:1;display:flex;flex-direction:column;min-height:240px}
   #siteList{flex:1;overflow:auto;margin:8px -6px 0;padding:0 6px}
   .site{padding:6px 8px;border-radius:7px;cursor:pointer;display:flex;gap:8px;align-items:flex-start;border:1px solid transparent}
   .site:hover{background:#1a2329}
@@ -180,6 +181,35 @@
   body.mv-heli #tbtns{right:auto;bottom:auto;left:calc(10px + env(safe-area-inset-left));top:calc(60px + env(safe-area-inset-top));grid-template-columns:repeat(5,auto)}
   body.mv-heli .tb{width:48px;height:48px;font-size:19px}
   @media (max-width:600px){ body.mv-heli #tbtns{grid-template-columns:repeat(3,auto)} html.phone body.mv-heli #read{max-width:48vw} }
+
+  /* ===== MP1: multiplayer ===== */
+  input[type=text]{background:#1f282e;color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:6px 10px;font:inherit}
+  #mpName{width:100%}
+  #mpCode{width:84px;text-transform:uppercase;letter-spacing:.08em}
+  #mpPlayers{margin:6px -6px 0;max-height:160px;overflow:auto}
+  .mpP{display:flex;gap:8px;align-items:center;padding:4px 6px;border-radius:6px;cursor:pointer;font-size:12px}
+  .mpP:hover{background:#1a2329}
+  .mpP i{width:10px;height:10px;border-radius:50%;flex:none}
+  .mpP .k{margin-left:auto;font-size:11px}
+  body:not(.mp-host) .hostOnly{display:none}
+  body.mp-guest #lidarSec,body.mp-guest #areaSec{display:none}
+  #pingBtn{display:none;font-size:15px;line-height:1;padding:6px 9px;background:var(--panel);border:1px solid var(--line);border-radius:9px}
+  body.mp #pingBtn{display:block}
+  #pingBtn.on,#mpPing.on{border-color:#ff5a5a;color:#ff8080}
+  #mpQR{position:fixed;top:calc(60px + env(safe-area-inset-top));left:calc(50% + var(--side)/2);transform:translateX(-50%);z-index:8;background:var(--panel);border:1px solid var(--line);
+        border-radius:14px;padding:14px 18px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.45);max-width:92vw}
+  #mpQR svg{background:#fff;border-radius:8px;display:block;margin:6px auto;width:200px;height:200px}
+  #mpQR .code{font-size:30px;font-weight:800;letter-spacing:.18em;color:var(--acc)}
+  #mpQR .url{font-size:12px;color:var(--mute);word-break:break-all;max-width:260px;margin:0 auto}
+  #mpQR .x{position:absolute;top:6px;right:8px;background:none;border:none;color:var(--mute);font-size:16px;cursor:pointer}
+  #mpDlg{position:fixed;inset:0;z-index:40;background:#000a;display:flex;align-items:center;justify-content:center}
+  #mpDlg .card{background:#131a1f;border:1px solid var(--line);border-radius:14px;padding:20px 22px;width:min(92vw,360px);text-align:center}
+  #mpDlg h2{margin:0 0 4px;font-size:18px} #mpDlg .code{color:var(--acc);font-weight:800;letter-spacing:.14em}
+  #mpDlg input{width:100%;margin:12px 0;font-size:16px;padding:10px 12px}
+  #mpDlg button{width:100%;padding:10px;font-size:15px}
+  .avLbl{font:600 11px system-ui,Segoe UI,sans-serif;color:#fff;padding:1px 6px;border-radius:5px;white-space:nowrap;transform:translateY(-6px);text-shadow:0 1px 2px #000;pointer-events:none}
+  .pingLbl{font:700 12px system-ui,Segoe UI,sans-serif;color:#fff;padding:2px 7px;border-radius:6px;white-space:nowrap;pointer-events:none;box-shadow:0 2px 8px #0008}
+  html.phone #mpQR{top:calc(56px + env(safe-area-inset-top))}
   .hidden{display:none!important}
 
   /* 3D labels */
@@ -199,6 +229,7 @@
 <script src="https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/proj4@2.12.1/dist/proj4.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 </head>
 <body>
 <aside id="side">
@@ -207,7 +238,7 @@
     <button id="hideSide" title="Hide panel">⟨</button>
   </header>
 
-  <div class="sec">
+  <div class="sec" id="lidarSec">
     <h3>LiDAR tiles</h3>
     <div class="row">
       <button class="primary" id="openFolder">Open folder…</button>
@@ -258,6 +289,26 @@
       <select id="exportRes" title="Export detail"><option value="phone" selected>Phone (≤1 m)</option><option value="full">Full detail</option></select>
     </div>
     <div class="stat" id="areaStat">Share a loaded area as one file. Phones open it without LiDAR.</div>
+  </div>
+
+  <div class="sec" id="mpSec">
+    <h3>Multiplayer</h3>
+    <input type="text" id="mpName" maxlength="24" placeholder="Your name" autocomplete="nickname">
+    <div class="row" id="mpStart" style="margin-top:6px">
+      <button class="primary" id="mpHost" disabled title="Load an area first, then host it for phones">Host room</button>
+      <input type="text" id="mpCode" maxlength="8" placeholder="Code" autocomplete="off">
+      <button id="mpJoin">Join</button>
+    </div>
+    <div id="mpLive" class="hidden">
+      <div class="stat" id="mpStat"></div>
+      <div id="mpPlayers"></div>
+      <div class="row" style="margin-top:6px">
+        <button id="mpPing" title="Drop a beacon everyone sees (G)">📍 Ping</button>
+        <button id="mpSummon" class="hostOnly" title="Move every guest to where you are">Bring everyone here</button>
+        <button id="mpShowQR" class="hostOnly" title="Show the join QR code">QR</button>
+        <button id="mpLeave">Leave</button>
+      </div>
+    </div>
   </div>
 
   <div class="sec" id="sitesSec">
@@ -322,6 +373,7 @@
     <span id="sunAltV" style="width:26px">45°</span>
     <button id="multi" title="Multi-direction hillshade: lights from four directions so features at any orientation show">Multi</button>
   </div>
+  <button id="pingBtn" title="Ping: drop a beacon everyone in the room sees (G)">📍</button>
   <button id="waterBtn" title="Water: animated flow lines &amp; pond surfaces (drainage screening)">💧</button>
   <div class="group hidden" id="patrolGrp" title="Patrol autopilot: fly a KMZ line (e.g. a pipeline centreline) hands-free. Any flight input takes over. Key P / D-pad ▲">
     <label>Patrol</label>
@@ -413,6 +465,7 @@
 </div>
 <div id="help" class="hidden"></div>
 <div id="traceInfo" class="hidden"></div>
+<div id="mpQR" class="hidden"></div>
 <div id="busy"><div id="busyT">Loading…</div></div>
 <input type="file" id="fileIn" multiple accept=".tif,.tiff,image/tiff" class="hidden">
 <input type="file" id="dirIn" webkitdirectory class="hidden">
@@ -910,7 +963,7 @@ async function loadArea(E, N, R, focus, keep) {
     buildContours();
     drawMini();
     showLoadedOnMap();
-    TOD.refresh(); WATER.refresh();
+    TOD.refresh(); WATER.refresh(); MP.onTerrain();
     return true;
   } catch (err) { console.error(err); alert('Could not load: ' + err.message); return false; }
   finally { busy(null); loading = false; }
@@ -956,7 +1009,7 @@ async function loadFiles(files) {
     T.center = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2]; T.radius = Math.max(box[2] - box[0], box[3] - box[1]) / 2;
     renderInfo(); showTerrainUI();
     frameOn(T.center[0], T.center[1], T.radius);
-    buildOverlay(); buildContours(); drawMini(); showLoadedOnMap(); TOD.refresh(); WATER.refresh();
+    buildOverlay(); buildContours(); drawMini(); showLoadedOnMap(); TOD.refresh(); WATER.refresh(); MP.onTerrain();
   } catch (err) { console.error(err); alert('Could not load: ' + err.message); }
   finally { busy(null); loading = false; }
 }
@@ -1424,7 +1477,7 @@ async function applyColour(kind) {
 
 function renderInfo() {
   kick(); readoutStale = true;
-  $('exportArea').disabled = !T;
+  $('exportArea').disabled = !T; $('mpHost').disabled = !T;
   if (!T) return;
   const w = T.x1 - T.x0, h = T.y1 - T.y0;
   const rows = [
@@ -3399,6 +3452,11 @@ const TOUCHUI = (() => {
       b.addEventListener('contextmenu', e => e.preventDefault());
       box.appendChild(b);
     }
+    if (MP.active && m) {
+      const b = document.createElement('button'); b.className = 'tb'; b.innerHTML = '📍<small>Ping</small>';
+      b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); navigator.vibrate?.(8); MP.pingHere(); });
+      if (m === 'heli' || m === 'orbit') box.appendChild(b); else box.insertBefore(b, box.firstChild);
+    }
     const hi = HINTS[m];
     $('hintL').textContent = hi ? hi[0] : ''; $('hintL').style.left = '18%';
     $('hintR').textContent = hi ? hi[1] : ''; $('hintR').style.left = '62%';
@@ -3619,7 +3677,7 @@ const AREA = (() => {
       if (h.sites) { try { parseKml(h.sites, label || h.name); } catch (e) { console.warn('area sites', e); } }
       renderInfo(); showTerrainUI();
       frameOn(T.center[0], T.center[1], T.radius);
-      buildOverlay(); buildContours(); drawMini(); showLoadedOnMap(); TOD.refresh(); WATER.refresh();
+      buildOverlay(); buildContours(); drawMini(); showLoadedOnMap(); TOD.refresh(); WATER.refresh(); MP.onTerrain();
       $('areaStat').innerHTML = `Opened <b>${esc(h.name)}</b> · ${h.cell.toFixed(2)} m · ${(buf.byteLength / 1048576).toFixed(2)} MB`;
       if (remember) kv.set('area', { name: h.name, buf });
       return true;
@@ -3663,6 +3721,411 @@ const AREA = (() => {
     catch (err) { busy(null); alert('Could not download area: ' + err.message); }
   })();
   return { pack, unpack, openBuffer };
+})();
+
+
+// ======================================================================
+//  MULTIPLAYER (MP1): rooms on the Cloudflare relay — host / join by code or QR, the host's area is shared,
+//  everyone appears as a hard-hat walker with a name tag (3D + map), 📍 ping, Bring everyone here.
+// ======================================================================
+// Positions travel as absolute E / N / elevation (true metres), so they survive area changes and Vert ×.
+// Each device runs its own movement; others are drawn ≈150 ms in the past and blended between updates.
+const RELAY = (Q.get('relay') || 'wss://slope-walk-relay.jojocode1.workers.dev').replace(/\/$/, '');
+const MP = (() => {
+  const ALPH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const rid = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => ALPH[b % ALPH.length]).join('');
+  let myId = null; try { myId = sessionStorage.getItem('sw.mpid'); } catch (e) {}
+  if (!myId) { myId = rid(10); try { sessionStorage.setItem('sw.mpid', myId); } catch (e) {} }
+  const st = { ws: null, code: '', role: null, want: false, tries: 0, color: '#e0a43a', hostId: null, hostOnline: false,
+               players: new Map(), expect: null, sentFor: null, lastSend: 0, last: null, lastHb: 0, pingArmed: false,
+               queue: null, placed: false, lastPing: null };
+  const avatars = new Map();             // id → { g, lbl, snaps: [{t, E, N, z, y, m}], mk }
+  const pingGroup = new THREE.Group(); scene.add(pingGroup);
+  const pings = [];
+  const active = () => !!st.ws && st.want;
+  const nameIn = $('mpName');
+  try { nameIn.value = localStorage.getItem('sw.mpname') || ''; } catch (e) {}
+  nameIn.onchange = () => { try { localStorage.setItem('sw.mpname', nameIn.value.trim()); } catch (e) {} };
+  const myName = () => nameIn.value.trim() || (st.role === 'host' ? 'Host' : 'Guest');
+  const joinUrl = code => `${location.origin}${location.pathname}?room=${code}${Q.get('relay') ? '&relay=' + encodeURIComponent(Q.get('relay')) : ''}`;
+  const ICON = { walk: '🚶', fly: '🕊', drive: '🛻', heli: '🚁', orbit: '👁' };
+
+  // ---------- connection ----------
+  function connect(code, role) {
+    st.code = code; st.role = role; st.want = true; st.placed = false;
+    document.body.classList.add('mp'); document.body.classList.toggle('mp-host', role === 'host'); document.body.classList.toggle('mp-guest', role === 'guest');
+    $('mpStart').classList.add('hidden'); $('mpLive').classList.remove('hidden');
+    open();
+    TOUCHUI.applyMode(mode);
+  }
+  function open() {
+    status('Connecting…');
+    let ws;
+    try { ws = new WebSocket(`${RELAY}/room/${st.code}`); } catch (e) { status('Could not reach the relay'); return retry(); }
+    ws.binaryType = 'arraybuffer';
+    st.ws = ws;
+    ws.onopen = () => { st.tries = 0; send({ t: 'hello', id: myId, name: myName(), role: st.role, ver: 1 }); };
+    ws.onmessage = e => { try { onMsg(e.data); } catch (err) { console.error('mp', err); } };
+    ws.onclose = e => { if (st.ws === ws) { st.ws = null; if (st.want) { status('Connection lost — reconnecting…'); retry(); } } };
+    ws.onerror = () => {};
+  }
+  function retry() {
+    if (!st.want) return;
+    const d = Math.min(15000, 1000 * 2 ** st.tries++);
+    setTimeout(() => { if (st.want && !st.ws) open(); }, d);
+  }
+  const send = o => { if (st.ws && st.ws.readyState === 1) st.ws.send(typeof o === 'string' || o instanceof Uint8Array ? o : JSON.stringify(o)); };
+  function leave(quiet) {
+    st.want = false;
+    if (st.ws) { try { st.ws.close(1000); } catch (e) {} st.ws = null; }
+    for (const id of [...avatars.keys()]) dropAvatar(id);
+    st.players.clear(); st.role = null; st.code = '';
+    document.body.classList.remove('mp', 'mp-host', 'mp-guest');
+    $('mpStart').classList.remove('hidden'); $('mpLive').classList.add('hidden'); $('mpQR').classList.add('hidden');
+    armPing(false); TOUCHUI.applyMode(mode);
+    if (!quiet) toast('Left the room', 1500);
+  }
+  function status(t) { $('mpStat').innerHTML = t; }
+
+  // ---------- messages ----------
+  function onMsg(data) {
+    if (typeof data !== 'string') return receiveArea(data);
+    const m = JSON.parse(data);
+    switch (m.t) {
+      case 'welcome':
+        st.force = true;
+        st.color = m.color; st.hostId = m.host; st.hostOnline = m.hostOnline;
+        roster(m.players);
+        for (const [id, s] of Object.entries(m.states || {})) if (id !== myId) snap(id, s);
+        if (st.role === 'host') { if (!m.hasArea || st.sentFor !== T) shareArea(); }
+        else if (!m.hasArea) status(st.hostOnline ? 'Waiting for the host to share an area…' : 'Waiting for the host…');
+        break;
+      case 'roster':
+        st.hostId = m.host; st.hostOnline = m.hostOnline;
+        if (m.left && m.left !== myId) { const p = st.players.get(m.left); if (p) toast(`${p.name} left`, 1500); dropAvatar(m.left); }
+        roster(m.players, true);
+        break;
+      case 'area':
+        st.expect = { name: m.name, size: m.size };
+        if (m.from !== myId) busy(`Receiving area from the host… (${(m.size / 1048576).toFixed(1)} MB)`);
+        break;
+      case 'area-ok': toast(`Area shared with the room (${(m.size / 1048576).toFixed(2)} MB)`, 2000); break;
+      case 'S': for (const [id, s] of Object.entries(m.p)) if (id !== myId) snap(id, s); break;
+      case 'ping': showPing(m); break;
+      case 'summon': if (st.role === 'guest') summoned(m); break;
+      case 'err': toast(m.msg, 4000); if (m.fatal) leave(true); break;
+    }
+  }
+  function roster(list, announce) {
+    const before = new Set(st.players.keys());
+    st.players.clear();
+    for (const p of list) st.players.set(p.id, p);
+    if (announce) for (const p of list) if (!before.has(p.id) && p.id !== myId) toast(`${p.name} joined`, 1500);
+    for (const [id, a] of avatars) if (!st.players.has(id)) dropAvatar(id);
+    renderPlayers();
+  }
+  function renderPlayers() {
+    const n = st.players.size, me = st.players.get(myId);
+    const roomTxt = `Room <b style="letter-spacing:.1em;color:var(--acc)">${esc(st.code)}</b> · ${n} ${n === 1 ? 'person' : 'people'}`;
+    status(st.role === 'host' ? `${roomTxt} · you are hosting` : `${roomTxt}${st.hostOnline ? '' : ' · host offline'}`);
+    $('mpPlayers').innerHTML = [...st.players.values()].map(p => {
+      const s = avatars.get(p.id)?.snaps.at(-1);
+      return `<div class="mpP" data-id="${esc(p.id)}"><i style="background:${esc(p.color)}"></i>${esc(p.name)}${p.id === myId ? ' (you)' : ''}${p.host ? ' ⭐' : ''}<span class="k">${s ? ICON[s.m] || '' : ''}</span></div>`;
+    }).join('');
+    for (const el of $('mpPlayers').querySelectorAll('.mpP')) el.onclick = () => goTo(el.dataset.id);
+    if (st.role === 'host') drawQR();
+  }
+
+  // ---------- area sharing ----------
+  let shareT = 0;
+  function onTerrain() { if (st.role === 'host' && active()) { clearTimeout(shareT); shareT = setTimeout(shareArea, 300); } }
+  async function shareArea() {
+    if (st.role !== 'host' || !T || !st.ws || st.ws.readyState !== 1) return;
+    const forT = T;
+    try {
+      const p = await AREA.pack('phone');
+      if (forT !== T) return;
+      send({ t: 'area', name: p.name, size: p.bytes.byteLength });
+      send(p.bytes);
+      st.sentFor = forT;
+    } catch (err) { console.error(err); toast('Could not share the area: ' + err.message, 4000); }
+  }
+  async function receiveArea(buf) {
+    st.expect = null;
+    if (st.role === 'host') return;
+    if (loading) { st.queue = buf; return; }                                  // newest one wins
+    const prev = selfAbs();
+    busy(null);
+    const ok = await AREA.openBuffer(buf, 'Shared area', false);   // not kept on guests' devices after they leave
+    if (!ok) return;
+    if (PHONE) PHONEUI.drawer(false);
+    // stay where you were if it's inside the new area, else start next to the host
+    const h = avatars.get(st.hostId)?.snaps.at(-1);
+    const inside = p => p && p.E > T.x0 + 2 && p.E < T.x1 - 2 && p.N > T.y0 + 2 && p.N < T.y1 - 2;
+    if (st.placed && inside(prev) && prev.m !== 'orbit') placeAt(prev.E, prev.N, null, prev.m === 'fly' ? 'fly' : 'walk');
+    else if (h && inside(h)) placeNear(h.E, h.N, h.y);
+    else placeNear(T.center[0], T.center[1], 0);
+    st.placed = true;
+    renderPlayers();
+    if (st.queue) { const q = st.queue; st.queue = null; receiveArea(q); }
+  }
+  function placeAt(E, N, faceE, m = 'walk', faceN) {
+    if (!T) return;
+    if (mode === 'drive' || mode === 'heli') setMode('orbit');
+    setMode(m, new THREE.Vector3(E - T.cx, 0, -(N - T.cy)));
+    if (m === 'walk' || m === 'fly') { camera.position.set(E - T.cx, camera.position.y, -(N - T.cy)); groundWalker(true, m === 'fly' ? 25 : 0); }
+    if (faceE != null) { const y = camera.position.y; camera.lookAt(faceE - T.cx, y, -(faceN - T.cy)); }
+    kick();
+  }
+  function placeNear(E, N, yaw, k) {                          // a spot on a ring around (E, N), different for each player
+    let h = 0; for (const c of myId) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    const a = (k ?? h % 12) * Math.PI / 6 + (yaw || 0), r = 3 + ((h >>> 8) % 3) * 1.5;
+    let e = E + Math.sin(a) * r, n = N + Math.cos(a) * r;
+    if (!isFinite(heightAt(e, n))) { e = E; n = N; }
+    placeAt(e, n, E, 'walk', N);
+  }
+  function summoned(m) {
+    if (!T) return;
+    placeNear(m.E, m.N, m.y); toast('The host brought everyone here', 2500);
+  }
+  function goTo(id) {
+    if (id === myId || !T) return;
+    const s = avatars.get(id)?.snaps.at(-1);
+    if (!s) return toast('No position yet', 1200);
+    if (!isFinite(heightAt(s.E, s.N))) return toast('That person is outside the loaded area', 2000);
+    placeNear(s.E, s.N, s.y);
+  }
+
+  // ---------- my state ----------
+  function selfAbs() {
+    if (!T) return null;
+    if (mode === 'drive' && truck) return { m: 'drive', E: truck.pos.x + T.cx, N: T.cy - truck.pos.z, z: truck.pos.y - TRK.cgH + T.z0, y: truck.yaw };
+    if (mode === 'heli' && heli) return { m: 'heli', E: heli.pos.x + T.cx, N: T.cy - heli.pos.z, z: heli.pos.y - HELI.skidH + T.z0, y: heli.yaw };
+    camera.getWorldDirection(tf);
+    const yaw = Math.atan2(tf.x, -tf.z), pitch = Math.asin(Math.max(-1, Math.min(1, tf.y)));
+    if (mode === 'orbit') { const t = orbit.target; return { m: 'orbit', E: t.x + T.cx, N: T.cy - t.z, z: t.y / vex + T.z0, y: yaw, p: pitch }; }
+    const E = camera.position.x + T.cx, N = T.cy - camera.position.z;
+    return { m: mode, E, N, z: (camera.position.y - EYE * vex) / vex + T.z0, y: yaw, p: pitch };
+  }
+  function sendState(now) {
+    if (!active() || !T || !st.placed && st.role === 'guest') return;
+    const s = selfAbs(); if (!s) return;
+    const l = st.last;
+    const moved = !l || st.force || l.m !== s.m || Math.hypot(s.E - l.E, s.N - l.N) > 0.05 || Math.abs(s.z - l.z) > 0.05 || Math.abs(wrapPI(s.y - l.y)) > 0.03;
+    if (moved && now - st.lastSend >= 150) {
+      const r = v => Math.round(v * 100) / 100;
+      send({ t: 's', m: s.m, E: r(s.E), N: r(s.N), z: r(s.z), y: Math.round(s.y * 1000) / 1000, p: s.p != null ? Math.round(s.p * 1000) / 1000 : undefined });
+      st.last = s; st.lastSend = now; st.lastHb = now; st.force = false;
+    } else if (now - st.lastHb > 2000) { st.force = true; st.lastHb = now; }   // idle: re-send my position every 2 s (late joiners find me)
+  }
+
+  // ---------- avatars ----------
+  const AV_GEO = (() => {
+    const hat = new THREE.SphereGeometry(0.17, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+    return { legs: new THREE.BoxGeometry(0.34, 0.86, 0.22), torso: new THREE.BoxGeometry(0.5, 0.62, 0.3), arm: new THREE.BoxGeometry(0.12, 0.6, 0.12),
+             head: new THREE.SphereGeometry(0.13, 12, 8), hat, brim: new THREE.CylinderGeometry(0.22, 0.22, 0.025, 16), ring: new THREE.RingGeometry(0.45, 0.6, 24) };
+  })();
+  const AV_MAT = { dark: new THREE.MeshLambertMaterial({ color: 0x2b3035 }), skin: new THREE.MeshLambertMaterial({ color: 0xd9b38c }), hat: new THREE.MeshLambertMaterial({ color: 0xf6f6f0 }) };
+  function makeAvatar(id) {
+    const p = st.players.get(id), color = p ? p.color : '#cccccc';
+    const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+    const vest = new THREE.MeshLambertMaterial({ color });
+    const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); body.add(m); return m; };
+    add(AV_GEO.legs, AV_MAT.dark, 0, 0.43, 0); add(AV_GEO.torso, vest, 0, 1.17, 0);
+    add(AV_GEO.arm, vest, -0.32, 1.15, 0); add(AV_GEO.arm, vest, 0.32, 1.15, 0);
+    add(AV_GEO.head, AV_MAT.skin, 0, 1.62, 0); add(AV_GEO.hat, AV_MAT.hat, 0, 1.66, 0); add(AV_GEO.brim, AV_MAT.hat, 0, 1.665, -0.03);
+    const ring = new THREE.Mesh(AV_GEO.ring, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; g.add(ring);
+    const el = document.createElement('div'); el.className = 'avLbl'; el.style.background = color + 'cc';
+    const lbl = new CSS2DObject(el); lbl.position.y = 2.05; g.add(lbl);
+    g.visible = false; scene.add(g);
+    const mk = L.circleMarker([0, 0], { radius: 6, color: '#0f1418', weight: 1.5, fillColor: color, fillOpacity: 1, interactive: false });
+    const a = { g, body, lbl, el, snaps: [], mk, vest };
+    avatars.set(id, a); return a;
+  }
+  function dropAvatar(id) {
+    const a = avatars.get(id); if (!a) return;
+    scene.remove(a.g); a.el.remove(); a.vest.dispose(); a.g.children.forEach(o => o.material && o.material !== a.vest && !Object.values(AV_MAT).includes(o.material) && o.material.dispose());
+    map.removeLayer(a.mk); avatars.delete(id);
+  }
+  function snap(id, s) {
+    if (!st.players.has(id) || !Number.isFinite(s.E)) return;
+    const a = avatars.get(id) || makeAvatar(id);
+    a.snaps.push({ t: performance.now(), E: s.E, N: s.N, z: s.z, y: s.y || 0, m: s.m || 'walk' });
+    if (a.snaps.length > 8) a.snaps.shift();
+  }
+  let lastMap = 0, lastList = 0;
+  function frameAvatars(now) {
+    const rt = now - 160;
+    for (const [id, a] of avatars) {
+      const S = a.snaps; if (!S.length || !T) { a.g.visible = false; continue; }
+      let s0 = S[0], s1 = S[0];
+      for (let i = S.length - 1; i >= 0; i--) if (S[i].t <= rt) { s0 = S[i]; s1 = S[Math.min(i + 1, S.length - 1)]; break; }
+      const k = s1 === s0 ? 1 : Math.min(1, Math.max(0, (rt - s0.t) / (s1.t - s0.t)));
+      const E = s0.E + (s1.E - s0.E) * k, N = s0.N + (s1.N - s0.N) * k, z = s0.z + (s1.z - s0.z) * k, y = s0.y + wrapPI(s1.y - s0.y) * k;
+      const ok = E > T.x0 && E < T.x1 && N > T.y0 && N < T.y1;
+      a.g.visible = ok;
+      if (!ok) continue;
+      a.g.position.set(E - T.cx, (z - T.z0) * vex, -(N - T.cy));
+      a.body.rotation.y = -y;
+      // stay readable from far away (orbit): grow with distance, ≥ 1:1 up close
+      const d = camera.position.distanceTo(a.g.position);
+      a.g.scale.setScalar(Math.max(1, d / 90));
+      const p = st.players.get(id), m = s1.m;
+      const txt = `${ICON[m] && m !== 'walk' ? ICON[m] + ' ' : ''}${p ? p.name : '…'}`;
+      if (a.el.textContent !== txt) a.el.textContent = txt;
+      a.body.visible = m === 'walk' || m === 'fly' || m === 'orbit';
+      if (now - lastMap > 300) { a.mk.setLatLng(ll(E, N)); if (!map.hasLayer(a.mk)) a.mk.addTo(map); }
+    }
+    if (now - lastMap > 300) lastMap = now;
+    if (now - lastList > 2000 && avatars.size) { lastList = now; renderPlayers(); }
+  }
+
+  // ---------- ping ----------
+  function armPing(v) { st.pingArmed = v; $('pingBtn').classList.toggle('on', v); $('mpPing').classList.toggle('on', v); }
+  function pingHere() {                                       // walk / fly / vehicles: what you are looking at; orbit: arm a click
+    if (!active() || !T) return;
+    if (mode === 'orbit') { armPing(!st.pingArmed); if (st.pingArmed) toast(TOUCH ? 'Tap the terrain to ping' : 'Click the terrain to ping', 1800); return; }
+    const hit = pick(null);
+    if (!hit) return toast('Aim at the terrain to ping', 1500);
+    pingAt(hit.x + T.cx, T.cy - hit.z);
+  }
+  function pingAt(E, N) {
+    const z = heightAt(E, N); if (!isFinite(z)) return;
+    send({ t: 'ping', E: Math.round(E * 100) / 100, N: Math.round(N * 100) / 100, z: Math.round(z * 100) / 100 });
+    armPing(false); navigator.vibrate?.(15);
+  }
+  const PING_LIFE = 25;
+  function showPing(m) {
+    if (!T) return;
+    const color = new THREE.Color(m.color || '#ff5a5a');
+    const g = new THREE.Group();
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 60, 10, 1, true).translate(0, 30, 0),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.15;
+    const el = document.createElement('div'); el.className = 'pingLbl'; el.style.background = (m.color || '#ff5a5a') + 'dd'; el.textContent = `📍 ${m.name}`;
+    const lbl = new CSS2DObject(el); lbl.position.y = 8;
+    g.add(beam, ring, lbl);
+    g.position.set(m.E - T.cx, (m.z - T.z0) * vex, -(m.N - T.cy));
+    pingGroup.add(g);
+    const mk = L.circleMarker(ll(m.E, m.N), { radius: 9, color: '#fff', weight: 2, fillColor: m.color || '#ff5a5a', fillOpacity: 1 })
+      .bindTooltip(`📍 ${esc(m.name)}`, { className: 'sw', permanent: true, direction: 'top', offset: [0, -8] }).addTo(map);
+    pings.push({ g, el, mk, t0: performance.now(), ring, beam });
+    st.lastPing = m;
+    if (m.from !== myId) toast(`📍 ${m.name} pinged a spot${TOUCH ? '' : ' — Shift+G to look'}`, 3000);
+    kick();
+  }
+  function framePings(now) {
+    for (let i = pings.length - 1; i >= 0; i--) {
+      const p = pings[i], age = (now - p.t0) / 1000;
+      if (age > PING_LIFE) {
+        pingGroup.remove(p.g); p.el.remove(); map.removeLayer(p.mk);
+        p.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+        pings.splice(i, 1); continue;
+      }
+      const d = camera.position.distanceTo(p.g.position);
+      p.g.scale.set(Math.max(1, d / 60), Math.max(1, d / 300), Math.max(1, d / 60));
+      p.ring.scale.setScalar(1 + (age * 1.5) % 3);
+      p.ring.material.opacity = 0.9 * (1 - ((age * 1.5) % 3) / 3);
+      const fade = age > PING_LIFE - 4 ? (PING_LIFE - age) / 4 : 1;
+      p.beam.material.opacity = 0.5 * fade; p.el.style.opacity = fade;
+    }
+    pingGroup.scale.y = 1;
+  }
+  function lookAtPing() {
+    const m = st.lastPing; if (!m || !T) return;
+    const x = m.E - T.cx, y = (m.z - T.z0) * vex, z = -(m.N - T.cy);
+    if (mode === 'orbit') { orbit.target.set(x, y, z); orbit.update(); }
+    else if (mode === 'walk' || mode === 'fly') camera.lookAt(x, y + 1, z);
+    kick();
+  }
+
+  // ---------- QR / presenter card ----------
+  function drawQR() {
+    if (st.role !== 'host' || $('mpQR').classList.contains('hidden')) return;
+    const url = joinUrl(st.code);
+    let svg = '';
+    try { const q = qrcode(0, 'M'); q.addData(url); q.make(); svg = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); } catch (e) { svg = ''; }
+    $('mpQR').innerHTML = `<button class="x" id="mpQRx" title="Hide">✕</button><div class="k">Scan to join Slope Walk</div>${svg}
+      <div class="code">${esc(st.code)}</div><div class="url">${esc(url)}</div><div class="k" style="margin-top:6px">${st.players.size} in the room</div>`;
+    $('mpQRx').onclick = () => $('mpQR').classList.add('hidden');
+  }
+
+  // ---------- UI wiring ----------
+  $('mpHost').onclick = () => {
+    if (!T) return toast('Load an area first', 1500);
+    connect(rid(4), 'host');
+    $('mpQR').classList.remove('hidden'); drawQR();
+    if (PHONE) PHONEUI.drawer(false);
+  };
+  $('mpJoin').onclick = () => {
+    const c = $('mpCode').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (c.length < 4) return toast('Enter the 4-letter room code', 1500);
+    askName(c);
+  };
+  $('mpCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('mpJoin').click(); });
+  $('mpLeave').onclick = () => leave();
+  $('mpShowQR').onclick = () => { $('mpQR').classList.toggle('hidden'); drawQR(); };
+  $('mpSummon').onclick = () => {
+    const s = selfAbs(); if (!s) return;
+    let { E, N, z } = s;
+    if (s.m === 'orbit') { z = heightAt(E, N); }
+    send({ t: 'summon', E, N, z, y: s.y }); toast('Bringing everyone here…', 1500);
+  };
+  $('mpPing').onclick = e => { e.currentTarget.blur(); pingHere(); };
+  $('pingBtn').onclick = e => { e.currentTarget.blur(); pingHere(); };
+  addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || !active()) return;
+    if (e.code === 'KeyG' && !e.repeat) { if (e.shiftKey) lookAtPing(); else pingHere(); }
+  });
+  // orbit + armed: click terrain = ping (a click, not a drag); touch: long-press terrain = ping
+  let down = null, lp = 0;
+  renderer.domElement.addEventListener('pointerdown', e => {
+    down = [e.clientX, e.clientY, performance.now()];
+    if (e.pointerType === 'touch' && active() && mode === 'orbit') {
+      clearTimeout(lp); const x = e.clientX, y = e.clientY;
+      lp = setTimeout(() => { if (down && Math.hypot(down[0] - x, down[1] - y) < 12) { const r = renderer.domElement.getBoundingClientRect(), h = pick(x - r.left, y - r.top); if (h) pingAt(h.x + T.cx, T.cy - h.z); down = null; } }, 550);
+    }
+  });
+  renderer.domElement.addEventListener('pointermove', e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 12) clearTimeout(lp); });
+  renderer.domElement.addEventListener('pointerup', e => {
+    clearTimeout(lp);
+    if (!st.pingArmed || mode !== 'orbit' || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+    const r = renderer.domElement.getBoundingClientRect(), h = pick(e.clientX - r.left, e.clientY - r.top);
+    if (h) pingAt(h.x + T.cx, T.cy - h.z);
+  });
+
+  // name prompt (join by code / QR link)
+  function askName(code) {
+    const dlg = document.createElement('div'); dlg.id = 'mpDlg';
+    dlg.innerHTML = `<div class="card"><h2>Join Slope Walk</h2><div class="k">Room <span class="code">${esc(code)}</span></div>
+      <input type="text" id="mpDlgName" maxlength="24" placeholder="Your name" autocomplete="nickname" value="${esc(nameIn.value)}">
+      <button class="primary" id="mpDlgGo">Join</button><div class="k" style="margin-top:8px;font-size:11px">You'll appear to everyone with this name.</div></div>`;
+    document.body.appendChild(dlg);
+    const inp = $('mpDlgName'); setTimeout(() => inp.focus(), 50);
+    const go = () => {
+      const n = inp.value.trim(); if (!n) { inp.focus(); return; }
+      nameIn.value = n; nameIn.onchange(); dlg.remove();
+      if (PHONE) PHONEUI.drawer(false);
+      $('empty').querySelector('h1').insertAdjacentHTML('afterend', '<p id="mpWait" style="color:var(--acc)">Joining the room… the host\'s area will load here.</p>');
+      connect(code, 'guest');
+    };
+    $('mpDlgGo').onclick = go;
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  }
+  const qr = (Q.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (qr.length >= 4) setTimeout(() => askName(qr), 300);
+  addEventListener('beforeunload', () => { st.want = false; });
+
+  return {
+    get active() { return active(); }, get role() { return st.role; },
+    _drop() { const w = st.ws; if (!w) return; st.ws = null; try { w.close(4999); } catch (e) {} status('Connection lost — reconnecting…'); retry(); }, get _code() { return st.code; }, get _players() { return [...st.players.values()].map(p => p.name); }, get _avatars() { return [...avatars.entries()].map(([id, a]) => ({ id, vis: a.g.visible, x: a.g.position.x, z: a.g.position.z, n: a.snaps.length })); }, get _pings() { return pings.length; },
+    onTerrain, pingHere, _pingAt: (E, N) => pingAt(E, N),
+    frame(now) { if (st.queue && !loading) { const q = st.queue; st.queue = null; receiveArea(q); }   // an area that arrived while something else was loading
+      if (!active() && !avatars.size) return; sendState(now); frameAvatars(now); framePings(now); },
+    hostCanShare() { $('mpHost').disabled = !T; },
+  };
 })();
 
 
@@ -4323,9 +4786,9 @@ function loop(now) {
     if (orbit.update()) kick();
   }
   if (T) { updateReadout(now || 0); updateCamMarker(now || 0); }
-  TOD.frame(dt); WEATHER.frame(dt); WATER.frame(dt);
+  TOD.frame(dt); WEATHER.frame(dt); WATER.frame(dt); MP.frame(now || 0);
   const t = now || 0;
-  const animating = mode !== 'orbit' || WATER.on || WEATHER.on || TOD.playing || (t - PAD.lastUse < 1500);
+  const animating = mode !== 'orbit' || WATER.on || WEATHER.on || TOD.playing || MP.active || (t - PAD.lastUse < 1500);
   if (!(animating || dirty > 0 || t - lastInput < 1500 || t - lastDraw > 1000)) return;
   if (dirty > 0) dirty--;
   lastDraw = t;
@@ -4341,7 +4804,7 @@ requestAnimationFrame(loop);
   if (k && k.text) { try { parseKml(k.text, k.name); } catch (e) { console.warn(e); } }
 })();
 
-window.__slopeWalk = { AREA, JUMP, TP, get mode() { return mode; }, get truck() { return truck; }, get heli() { return heli; }, HELI, stepHeli, TRK, stepTruck, spawnTruck, groundY: (x, z) => groundY(x, z), setMode, renderer, pick, scene, cam: camera, parseGo, contourGroup, heightAt, get mesh() { return mesh; }, get T() { return T; }, get SITES() { return SITES; }, get INDEX() { return INDEX; }, indexEntries, goSite, loadArea, loadKmz };
+window.__slopeWalk = { MP, AREA, JUMP, TP, get mode() { return mode; }, get truck() { return truck; }, get heli() { return heli; }, HELI, stepHeli, TRK, stepTruck, spawnTruck, groundY: (x, z) => groundY(x, z), setMode, renderer, pick, scene, cam: camera, parseGo, contourGroup, heightAt, get mesh() { return mesh; }, get T() { return T; }, get SITES() { return SITES; }, get INDEX() { return INDEX; }, indexEntries, goSite, loadArea, loadKmz };
 </script>
 </body>
 </html>

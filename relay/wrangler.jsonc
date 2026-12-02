@@ -1,0 +1,12 @@
+{
+  // Slope Walk multiplayer relay: one Durable Object per room code.
+  "name": "slope-walk-relay",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "vars": {
+    // pages allowed to open rooms (comma-separated); localhost is for testing
+    "ALLOWED_ORIGINS": "https://jojocode1.github.io,http://localhost:8765"
+  }
+}
