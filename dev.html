@@ -248,6 +248,106 @@
   .lbl.sel{border-color:var(--acc);background:#3a2a12ee;color:#ffd9a0}
   .lbl.line{border-color:#e8603c}
   .lbl.poly{border-color:#4fd1c5}
+
+  /* ===== v16 layout: one glass bar on top, panels drop from it, full-screen map, round mini-map ===== */
+  :root{--side:0px}
+  #side{display:none!important}
+  #scrim{display:none!important}
+  #bar{display:none!important}
+  #top{position:fixed;z-index:25;top:calc(10px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));right:calc(10px + env(safe-area-inset-right));
+       height:56px;display:flex;align-items:center;gap:8px;padding:0 8px 0 16px;border-radius:999px;
+       background:rgba(14,19,23,.42);backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);border:1px solid rgba(255,255,255,.14);box-shadow:0 14px 30px -18px #000c}
+  #top .brand{font-weight:500;letter-spacing:-.01em;font-size:15px;color:#fff;display:flex;align-items:center;gap:8px;margin-right:6px;white-space:nowrap}
+  #top .brand span{color:inherit}
+  #top .sp{flex:1}
+  .gb{--gl:#3a464e;position:relative;isolation:isolate;overflow:hidden;height:40px;padding:0 15px;border-radius:999px;border:0!important;display:inline-flex;align-items:center;justify-content:center;gap:7px;
+      font:500 13.5px/1 system-ui,Segoe UI,Roboto,sans-serif;color:#f3f6f8;text-shadow:0 1px 1px rgba(10,14,18,.5);white-space:nowrap;cursor:pointer;
+      background:radial-gradient(90% 60% at 50% 118%,rgba(211,221,227,.26),transparent 70%),linear-gradient(180deg,color-mix(in oklab,var(--gl) 78%,#0d1114) 0%,var(--gl) 46%,color-mix(in oklab,var(--gl) 86%,#c9d3d9) 100%);
+      box-shadow:0 0 0 1px rgba(10,14,18,.45),inset 0 10px 14px -12px rgba(10,14,18,.8),0 12px 20px -16px #000}
+  .gb::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.4),inset 0 -1.5px 0 rgba(255,255,255,.2)}
+  .gb::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(100deg,transparent 32%,rgba(255,255,255,.22) 50%,transparent 68%) no-repeat;background-size:260% 100%;background-position:130% 0;transition:background-position 1s cubic-bezier(.22,1,.36,1)}
+  @media(hover:hover){.gb:hover::after{background-position:-30% 0}}
+  .gb.dark,.gb.open,.gb.on{--gl:#1f292f;color:#fff;font-weight:500}
+  .gb:disabled{opacity:.45;cursor:default}
+  .gb svg{width:16px;height:16px;flex:none}
+  .gb:focus-visible,.seg button:focus-visible{outline:2px solid rgba(255,255,255,.55);outline-offset:2px}
+  .seg{display:inline-flex;gap:3px;padding:3px;border-radius:999px;background:rgba(0,0,0,.28);box-shadow:inset 0 1px 3px #0008}
+  .seg button{height:34px;padding:0 13px;border-radius:999px;border:0;background:transparent;color:#dfe6ea;font:500 13px system-ui,Segoe UI,Roboto,sans-serif}
+  .seg button:hover{color:#fff;background:rgba(255,255,255,.06)}
+  .seg button.on{color:#fff;font-weight:500;background:linear-gradient(180deg,#3a464e,#28323a 50%,#4a565e);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.4),0 0 0 1px rgba(10,14,18,.5)}
+  body:not(.hasT) .seg{opacity:.45;pointer-events:none}
+  .pnl{position:fixed;z-index:26;top:calc(74px + env(safe-area-inset-top));width:min(340px,calc(100vw - 20px));max-height:calc(100vh - 100px);overflow:auto;
+       padding:12px 14px;border-radius:20px;background:rgba(16,22,27,.86);backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);
+       border:1px solid rgba(255,255,255,.12);box-shadow:0 24px 50px -24px #000;display:none}
+  .pnl.on{display:block}
+  .pnl h4{margin:2px 0 10px;font:600 11px system-ui,Segoe UI,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+  .pnl .sec{border:0;padding:0}
+  .pnl .sec h3{display:none}
+  .pnl .group{background:transparent;border:0;padding:4px 0;justify-content:space-between;flex-wrap:wrap}
+  .pnl .group label{padding:0}
+  .pnl .prow{display:flex;align-items:center;gap:10px;padding:4px 0}
+  .pnl .prow .k{flex:1}
+  .pnl hr{border:0;border-top:1px solid rgba(255,255,255,.08);margin:8px 0}
+  .pnl #sitesSec{min-height:0;max-height:none}
+  .pnl #siteList{max-height:46vh}
+  .pnl button.primary{background:var(--acc);color:#1a1205}
+  #fpanel{position:fixed;z-index:24;top:calc(76px + env(safe-area-inset-top));left:calc(14px + env(safe-area-inset-left));display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
+  #fpanel > *{pointer-events:auto}
+  /* full-screen map */
+  #mapOv{position:fixed;z-index:22;inset:calc(76px + env(safe-area-inset-top)) 14px 14px;border-radius:22px;overflow:hidden;border:1px solid rgba(255,255,255,.14);
+         box-shadow:0 30px 60px -20px #000;background:#0c1114;visibility:hidden;opacity:0;transform:scale(.985);transition:opacity .2s,transform .2s,visibility 0s .2s}
+  body.bigmap #mapOv{visibility:visible;opacity:1;transform:none;transition:opacity .2s,transform .2s}
+  #mapOv #mapWrap,body.bigmap #mapWrap{position:absolute!important;inset:0!important;height:auto!important;border:0!important;border-radius:0!important;z-index:auto!important}
+  #mapHead{position:absolute;z-index:600;left:12px;top:12px;right:12px;display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;pointer-events:none}
+  #mapHead > *{pointer-events:auto}
+  #mapHead .box{display:flex;gap:6px;align-items:center;padding:6px;border-radius:16px;background:rgba(16,22,27,.82);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.12)}
+  #mapHead #goRow{margin:0;width:min(420px,60vw)}
+  #mapHead #goRes{position:absolute;top:52px;left:12px;width:min(420px,60vw);background:rgba(16,22,27,.92);border-radius:12px}
+  #mapHead #goRes:empty{display:none}
+  #mapHead .note{color:var(--mute);font-size:12px;padding:0 6px}
+  #mapOv .mapBtns{top:auto;bottom:12px;right:12px}
+  #bigBtn{display:none}
+  /* round mini-map */
+  #mini{position:fixed;z-index:6;right:calc(16px + env(safe-area-inset-right));top:calc(80px + env(safe-area-inset-top));width:168px;height:168px;border-radius:50%;overflow:hidden;cursor:pointer;
+        border:2px solid rgba(255,255,255,.35);box-shadow:0 0 0 1px #0009,0 14px 30px -12px #000;background:#0c1114;display:none}
+  body.hasT:not(.bigmap):not(.presenter) #mini{display:block}
+  #mini canvas{width:100%;height:100%;display:block}
+  #mini .n{position:absolute;left:50%;top:5px;transform:translateX(-50%);font:700 10px system-ui,sans-serif;color:#fff;text-shadow:0 1px 2px #000}
+  #legend{top:calc(262px + env(safe-area-inset-top))}
+  /* tile info: collapsible */
+  #info{left:14px;bottom:14px;padding:6px 10px 8px;border-radius:14px;background:rgba(16,22,27,.84);backdrop-filter:blur(10px)}
+  #infoHd{display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--mute);font-size:11px;letter-spacing:.06em;text-transform:uppercase;user-select:none;padding:2px 0 4px}
+  #infoHd b{margin-left:auto;font-size:13px;color:var(--ink);transition:transform .2s}
+  #info.min{min-width:0;padding-bottom:4px}
+  #info.min table{display:none}
+  #info.min #infoHd b{transform:rotate(180deg)}
+  #read{border-radius:14px;background:rgba(16,22,27,.84);backdrop-filter:blur(10px)}
+  #toast{top:calc(80px + env(safe-area-inset-top))}
+  #followBar{top:calc(80px + env(safe-area-inset-top))}
+  #sayPop,#mpQR{top:calc(80px + env(safe-area-inset-top))}
+  #empty{left:0}
+  #empty .card{border:1px solid rgba(255,255,255,.14);background:rgba(16,22,27,.8);border-radius:22px}
+  body.presenter #top,body.presenter .pnl,body.presenter #fpanel,body.presenter #mapOv{display:none!important}
+  body.mp-guest #tLidar{display:none}
+  #pingBtn,#sayBtn{display:none}
+  body.mp #pingBtn,body.mp #sayBtn{display:inline-flex}
+  #pingBtn.on{--gl:#7a2b2b}
+  /* phone: icon-only bar that scrolls sideways, panels full width */
+  html.phone #top{height:50px;gap:6px;padding:0 6px 0 12px;overflow-x:auto;scrollbar-width:none}
+  html.phone #top::-webkit-scrollbar{display:none}
+  html.phone #top .brand{display:none}
+  html.phone .gb{height:38px;padding:0 11px;flex:none}
+  html.phone .gb .t{display:none}
+  html.phone .seg{flex:none}
+  html.phone .seg button{padding:0 9px;font-size:16px}
+  html.phone .pnl{left:10px!important;right:10px;width:auto;top:calc(68px + env(safe-area-inset-top));max-height:calc(100% - 150px)}
+  html.phone #mapOv{inset:calc(68px + env(safe-area-inset-top)) 8px 8px}
+  html.phone #mini{width:104px;height:104px;top:calc(68px + env(safe-area-inset-top));right:auto;left:calc(10px + env(safe-area-inset-left))}
+  html.phone body.mv-heli #tbtns{top:calc(180px + env(safe-area-inset-top))}
+  html.phone body.showinfo #info{top:calc(180px + env(safe-area-inset-top))}
+  html.phone #fpanel{top:calc(68px + env(safe-area-inset-top))}
+  html.phone #read{top:calc(68px + env(safe-area-inset-top))}
+  html.phone #info{top:calc(68px + env(safe-area-inset-top));bottom:auto}
 </style>
 <script type="importmap">
 { "imports": {
@@ -4825,6 +4925,7 @@ const fwd = new THREE.Vector3(), right = new THREE.Vector3(), mv = new THREE.Vec
 function loop(now) {
   requestAnimationFrame(loop);
   if (isBusy) { clock.getDelta(); return; }   // don't compete with tile decoding
+  LAYOUT.draw(now || 0);
   const dt = Math.min(clock.getDelta(), 0.1);
   const p = mergePads(readPad(), readTouch());
   if (p) padButtons(p);
@@ -4889,6 +4990,138 @@ requestAnimationFrame(loop);
 (async () => {
   const k = await kv.get('kmz');
   if (k && k.text) { try { parseKml(k.text, k.name); } catch (e) { console.warn(e); } }
+})();
+
+
+// ======================================================================
+//  v16 LAYOUT: one glass bar on top. Every control keeps its id and handlers; this only moves them into
+//  panels that drop from the bar. The map opens full screen; a round mini-map follows you on the terrain.
+// ======================================================================
+const LAYOUT = (() => {
+  const body = document.body, h = (tag, attrs = {}, html = '') => { const e = document.createElement(tag); for (const k in attrs) e.setAttribute(k, attrs[k]); e.innerHTML = html; return e; };
+  const ICO = {
+    folder: '<svg viewBox="0 0 20 20"><path d="M2 5h6l2 2h8v9H2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+    map: '<svg viewBox="0 0 20 20"><path d="M2 5l5-2 6 2 5-2v12l-5 2-6-2-5 2z M7 3v12 M13 5v12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
+    view: '<svg viewBox="0 0 20 20"><path d="M2 15l5-7 4 5 3-4 4 6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="14" cy="5" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
+    rain: '<svg viewBox="0 0 20 20"><path d="M5 11a3.5 3.5 0 0 1 .5-7 4.5 4.5 0 0 1 8.6 1.4A3 3 0 0 1 14.5 11z M6 14l-1 3 M10 14l-1 3 M14 14l-1 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    pin: '<svg viewBox="0 0 20 20"><path d="M10 18s6-5.5 6-10a6 6 0 0 0-12 0c0 4.5 6 10 6 10z" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="10" cy="8" r="2" fill="currentColor"/></svg>',
+    people: '<svg viewBox="0 0 20 20"><circle cx="7" cy="7" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="14" cy="8" r="2.1" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2 17c.5-3 2.5-4.5 5-4.5s4.5 1.5 5 4.5 M12 12.6c2.6-.3 4.6 1 5.2 4.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+    gear: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10 1v3M10 16v3M1 10h3M16 10h3M3.6 3.6l2.1 2.1M14.3 14.3l2.1 2.1M3.6 16.4l2.1-2.1M14.3 5.7l2.1-2.1" stroke="currentColor" stroke-width="1.7"/></svg>',
+  };
+  const top = h('header', { id: 'top' });
+  top.appendChild(h('div', { class: 'brand' }, '<svg width="20" height="20" viewBox="0 0 30 30" aria-hidden="true"><path d="M2 24 L10 12 L15 18 L21 8 L28 24 Z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/></svg>Slope Walk'));
+  const btn = (id, ico, text, title) => { const b = h('button', { id, class: 'gb', type: 'button', title: title || text, 'aria-label': text }, ICO[ico] + `<span class="t">${text}</span>`); top.appendChild(b); return b; };
+  const bL = btn('tLidar', 'folder', 'Load LiDAR');
+  const bM = btn('tMap', 'map', 'Map', 'Map (M)');
+  const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Mode' });
+  document.querySelectorAll('#bar [data-mode]').forEach(b => seg.appendChild(b));
+  top.appendChild(seg);
+  const bV = btn('tView', 'view', 'View');
+  const bW = btn('tWx', 'rain', 'Weather', 'Water, rain and time of day');
+  const bS = btn('tSites', 'pin', 'Sites');
+  const bP = btn('tMp', 'people', 'Multiplayer');
+  top.appendChild(h('div', { class: 'sp' }));
+  for (const id of ['pingBtn', 'sayBtn']) { const b = $(id); b.classList.add('gb'); top.appendChild(b); }
+  const bG = btn('tSet', 'gear', 'Settings');
+  document.body.appendChild(top);
+  // panels
+  const panels = {};
+  const pnl = (key, b, title) => { const p = h('div', { class: 'pnl', id: 'p_' + key, role: 'dialog', 'aria-label': title }, `<h4>${title}</h4>`); document.body.appendChild(p); panels[key] = { p, b }; return p; };
+  const pL = pnl('lidar', bL, 'LiDAR tiles'); pL.appendChild($('lidarSec'));
+  pL.appendChild(h('div', { class: 'stat' }, 'Tiles are read in your browser and never leave your computer.'));
+  const pV = pnl('view', bV, 'View');
+  pV.appendChild($('colour').parentElement); pV.appendChild($('sunGrp'));
+  for (const id of ['contours', 'vex', 'detail']) pV.appendChild($(id).closest('.group'));
+  const pW = pnl('wx', bW, 'Weather');
+  const row = (btnId, label) => { const r = h('div', { class: 'prow' }); const b = $(btnId); b.classList.add('gb'); r.appendChild(b); r.appendChild(h('span', { class: 'k' }, label)); return r; };
+  pW.appendChild(row('rainBtn', 'Water &amp; rain')); pW.appendChild($('rainGrp')); pW.appendChild(h('hr'));
+  pW.appendChild(row('todBtn', 'Day &amp; night')); pW.appendChild($('todGrp'));
+  const pS = pnl('sites', bS, 'Sites'); pS.appendChild($('sitesSec'));
+  const pP = pnl('mp', bP, 'Multiplayer'); pP.appendChild($('mpSec'));
+  const pG = pnl('set', bG, 'Settings');
+  for (const g of [...$('more').children]) if (!['fxRow', 'sunSlot'].includes(g.id)) pG.appendChild(g);
+  // things that float under the bar: patrol autopilot (heli)
+  const fp = h('div', { id: 'fpanel' }); if (PHONE) pG.insertBefore($('patrolGrp'), pG.children[1]); else fp.appendChild($('patrolGrp')); document.body.appendChild(fp);
+  // the old sun placement / ⚙ panel no longer exist
+  placeSun = () => {}; toggleMore = () => {};
+  let open = null;
+  function show(key) {
+    if (open) { panels[open].p.classList.remove('on'); panels[open].b.classList.remove('open'); }
+    open = open === key ? null : key;
+    if (!open) return;
+    const { p, b } = panels[key]; p.classList.add('on'); b.classList.add('open');
+    if (!PHONE) { const r = b.getBoundingClientRect(), w = p.offsetWidth; p.style.left = Math.max(10, Math.min(innerWidth - w - 10, r.left + r.width / 2 - w / 2)) + 'px'; }
+    if (body.classList.contains('bigmap')) toggleBig(false);
+  }
+  const close = () => { if (open) show(open); };
+  for (const k in panels) panels[k].b.onclick = e => { e.currentTarget.blur(); show(k); };
+  addEventListener('pointerdown', e => { if (open && !e.target.closest('.pnl,#top')) close(); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && open) close(); });
+  // loading from a panel → close it so you see the result
+  $('siteList').addEventListener('click', () => setTimeout(close, 50));
+  // ---------- full-screen map ----------
+  const ov = h('div', { id: 'mapOv' }); const head = h('div', { id: 'mapHead' });
+  const sBox = h('div', { class: 'box' }); sBox.appendChild($('goRow')); head.appendChild(sBox); head.appendChild($('goRes'));
+  const aBox = h('div', { class: 'box' }, '<span class="note">Click to load LiDAR in the orange square</span><label class="k">Area</label>');
+  aBox.appendChild($('radius')); aBox.appendChild($('loadHere')); head.appendChild(aBox);
+  const x = h('button', { class: 'gb', type: 'button', title: 'Close map (M / Esc)', style: 'margin-left:auto' }, '✕'); x.onclick = () => toggleBig(false); head.appendChild(x);
+  ov.appendChild($('mapWrap')); ov.appendChild(head); document.body.appendChild(ov);
+  const tb0 = toggleBig;
+  toggleBig = on => { tb0(on); const o = body.classList.contains('bigmap'); bM.classList.toggle('open', o); if (o) close(); };
+  bM.onclick = e => { e.currentTarget.blur(); toggleBig(); };
+  addEventListener('keydown', e => { if (e.key === 'Escape' && body.classList.contains('bigmap') && !e.target.closest('input')) toggleBig(false); });
+  setTimeout(() => map.invalidateSize(), 60);
+  // ---------- tile info: collapsible, remembered ----------
+  const info = $('info'), hd = h('div', { id: 'infoHd', title: 'Show / hide tile info' }, 'Tile info <b>▾</b>');
+  info.insertBefore(hd, info.firstChild);
+  const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  info.classList.toggle('min', lsGet('sw.infoMin') === '1');
+  hd.onclick = () => { info.classList.toggle('min'); lsSet('sw.infoMin', info.classList.contains('min') ? '1' : '0'); };
+  // ---------- start card ----------
+  const card = $('empty').querySelector('.card');
+  card.innerHTML = '<h1>Slope Walk</h1><p><b>1.</b> <b>Load LiDAR</b> from the bar and pick your DEM folder. Tiles are indexed by name and read only where you look.</p>' +
+    '<p><b>2.</b> Open <b>Map</b> and click where you want to go, or load a KMZ under <b>Sites</b>.</p><p style="font-size:12px">Your tiles are read in your browser and never leave your computer.</p>';
+  // ---------- round mini-map ----------
+  const mini = h('div', { id: 'mini', title: 'Open the map' }, '<canvas width="336" height="336"></canvas><span class="n">N</span>');
+  document.body.appendChild(mini); mini.onclick = () => toggleBig(true);
+  const cv = mini.querySelector('canvas'), cx = cv.getContext('2d'), nEl = mini.querySelector('.n');
+  let img = null, imgFor = null, last = 0;
+  function bake() {                                     // hillshade of the loaded area, once per terrain
+    const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), d = g.createImageData(S, S);
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+      const col = Math.min(T.nx - 2, Math.floor((i + 0.5) / S * T.nx)), r = Math.min(T.ny - 2, Math.floor((j + 0.5) / S * T.ny)), k = r * T.nx + col;
+      const a = T.H[k], b = T.H[k + 1], e = T.H[k + T.nx], o = (j * S + i) * 4;
+      if (!(a === a && b === b && e === e)) { d.data[o + 3] = 0; continue; }
+      const gx = (b - a) / T.cell, gy = (e - a) / T.cell, l = Math.max(0, Math.min(1, 0.62 + (-gx * 0.6 + gy * 0.6) * 0.9 - Math.hypot(gx, gy) * 0.15));
+      const v = 40 + 170 * l; d.data[o] = v; d.data[o + 1] = v + 3; d.data[o + 2] = v + 6; d.data[o + 3] = 255;
+    }
+    g.putImageData(d, 0, 0); return c;
+  }
+  const R_M = () => Math.min(400, Math.max(120, (T.x1 - T.x0) * 0.35));   // metres from centre to rim
+  function draw(now) {
+    body.classList.toggle('hasT', !!T);
+    if (!T || body.classList.contains('bigmap') || now - last < 90) return; last = now;
+    if (imgFor !== T) { img = bake(); imgFor = T; }
+    const W = cv.width, k = W / 2 / R_M();
+    const veh = mode === 'drive' && truck ? truck : mode === 'heli' && heli ? heli : null;
+    const pp = veh ? veh.pos : mode === 'orbit' ? orbit.target : camera.position;
+    camera.getWorldDirection(fwd);
+    const hd = veh ? veh.yaw : mode === 'orbit' ? Math.atan2(fwd.x, -fwd.z) : Math.atan2(fwd.x, -fwd.z);
+    const E = pp.x + T.cx, N = T.cy - pp.z;
+    cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = '#0c1114'; cx.fillRect(0, 0, W, W);
+    cx.translate(W / 2, W / 2); cx.rotate(-hd); cx.scale(k, k);
+    cx.drawImage(img, T.x0 - E, -(T.y1 - N), T.x1 - T.x0, T.y1 - T.y0);       // map metres: +x east, +y south
+    cx.strokeStyle = 'rgba(224,164,58,.85)'; cx.lineWidth = 2 / k; cx.strokeRect(T.x0 - E, -(T.y1 - N), T.x1 - T.x0, T.y1 - T.y0);
+    const dot = (e, n, r, fill, ring) => { cx.beginPath(); cx.arc(e - E, -(n - N), r / k, 0, 7); cx.fillStyle = fill; cx.fill(); if (ring) { cx.lineWidth = 1.5 / k; cx.strokeStyle = ring; cx.stroke(); } };
+    for (const s of SITES) { if (!s.box) continue; const e = (s.box[0] + s.box[2]) / 2, n = (s.box[1] + s.box[3]) / 2; if (Math.abs(e - E) < R_M() * 1.5 && Math.abs(n - N) < R_M() * 1.5) dot(e, n, 5, '#3aa0e0', '#fff'); }
+    try { for (const a of MP._avatars) if (a.vis) dot(a.x + T.cx, T.cy - a.z, 6, '#ffffff', '#0009'); } catch (e) {}
+    cx.setTransform(1, 0, 0, 1, 0, 0);
+    // you: an arrow pointing up (the map turns, you don't)
+    cx.translate(W / 2, W / 2); cx.scale(1.7, 1.7); cx.beginPath(); cx.moveTo(0, -16); cx.lineTo(11, 12); cx.lineTo(0, 6); cx.lineTo(-11, 12); cx.closePath();
+    cx.fillStyle = '#e0a43a'; cx.strokeStyle = '#fff'; cx.lineWidth = 3; cx.fill(); cx.stroke(); cx.setTransform(1, 0, 0, 1, 0, 0);
+    nEl.style.transformOrigin = `50% ${mini.clientHeight / 2 - 5}px`; nEl.style.transform = `translateX(-50%) rotate(${-hd}rad)`;
+  }
+  return { draw, show, close };
 })();
 
 window.__slopeWalk = { MP, AREA, JUMP, TP, get mode() { return mode; }, get truck() { return truck; }, get heli() { return heli; }, HELI, stepHeli, TRK, stepTruck, spawnTruck, groundY: (x, z) => groundY(x, z), setMode, renderer, pick, scene, cam: camera, parseGo, contourGroup, heightAt, get mesh() { return mesh; }, get T() { return T; }, get SITES() { return SITES; }, get INDEX() { return INDEX; }, indexEntries, goSite, loadArea, loadKmz };
