@@ -348,6 +348,26 @@
   html.phone #fpanel{top:calc(68px + env(safe-area-inset-top))}
   html.phone #read{top:calc(68px + env(safe-area-inset-top))}
   html.phone #info{top:calc(68px + env(safe-area-inset-top));bottom:auto}
+
+  /* ===== photo bubbles ===== */
+  #phView{position:fixed;inset:0;z-index:60;background:rgba(6,9,12,.82);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px}
+  #phView.hidden{display:none}
+  #phView img{max-width:min(94vw,1600px);max-height:calc(100vh - 150px);border-radius:16px;box-shadow:0 30px 60px -20px #000;object-fit:contain;background:#0c1114}
+  #phView .cap{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;color:#dfe6ea;font-size:13px}
+  #phView .cap b{color:#fff;font-weight:600}
+  #phView .cap .k{color:#9fb0ba}
+  #phView .nav{position:absolute;top:50%;transform:translateY(-50%)}
+  #phView .nav.l{left:18px} #phView .nav.r{right:18px}
+  #phView .x{position:absolute;top:18px;right:18px}
+  #phList{max-height:40vh;overflow:auto;margin:8px -6px 0;padding:0 6px}
+  #phList .it{display:flex;gap:10px;align-items:center;padding:5px 6px;border-radius:10px;cursor:pointer}
+  #phList .it:hover{background:rgba(255,255,255,.06)}
+  #phList .it.out{opacity:.55}
+  #phList canvas{width:38px;height:38px;border-radius:50%;flex:none;background:#1c252b}
+  #phList .t{font-size:12px;line-height:1.3;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #phList .s{font-size:11px;color:var(--mute)}
+  #phHint{position:fixed;left:50%;top:58%;transform:translateX(-50%);z-index:8;background:rgba(16,22,27,.82);border:1px solid rgba(255,255,255,.14);color:#fff;border-radius:999px;padding:5px 12px;font-size:12px;pointer-events:none}
+  #phHint.hidden{display:none}
 </style>
 <script type="importmap">
 { "imports": {
@@ -4974,9 +4994,9 @@ function loop(now) {
     if (orbit.update()) kick();
   }
   if (T) { updateReadout(now || 0); updateCamMarker(now || 0); }
-  TOD.frame(dt); WEATHER.frame(dt); WATER.frame(dt); MP.frame(now || 0);
+  TOD.frame(dt); WEATHER.frame(dt); PHOTOS.frame(dt); WATER.frame(dt); MP.frame(now || 0);
   const t = now || 0;
-  const animating = mode !== 'orbit' || WATER.on || WEATHER.on || TOD.playing || MP.active || (t - PAD.lastUse < 1500);
+  const animating = mode !== 'orbit' || PHOTOS.active || WATER.on || WEATHER.on || TOD.playing || MP.active || (t - PAD.lastUse < 1500);
   if (!(animating || dirty > 0 || t - lastInput < 1500 || t - lastDraw > 1000)) return;
   if (dirty > 0) dirty--;
   lastDraw = t;
@@ -5006,6 +5026,7 @@ const LAYOUT = (() => {
     rain: '<svg viewBox="0 0 20 20"><path d="M5 11a3.5 3.5 0 0 1 .5-7 4.5 4.5 0 0 1 8.6 1.4A3 3 0 0 1 14.5 11z M6 14l-1 3 M10 14l-1 3 M14 14l-1 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     pin: '<svg viewBox="0 0 20 20"><path d="M10 18s6-5.5 6-10a6 6 0 0 0-12 0c0 4.5 6 10 6 10z" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="10" cy="8" r="2" fill="currentColor"/></svg>',
     people: '<svg viewBox="0 0 20 20"><circle cx="7" cy="7" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="14" cy="8" r="2.1" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2 17c.5-3 2.5-4.5 5-4.5s4.5 1.5 5 4.5 M12 12.6c2.6-.3 4.6 1 5.2 4.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+    cam: '<svg viewBox="0 0 20 20"><path d="M3 6h3l1.5-2h5L14 6h3v10H3z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="10" cy="11" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
     gear: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10 1v3M10 16v3M1 10h3M16 10h3M3.6 3.6l2.1 2.1M14.3 14.3l2.1 2.1M3.6 16.4l2.1-2.1M14.3 5.7l2.1-2.1" stroke="currentColor" stroke-width="1.7"/></svg>',
   };
   const top = h('header', { id: 'top' });
@@ -5019,6 +5040,7 @@ const LAYOUT = (() => {
   const bV = btn('tView', 'view', 'View');
   const bW = btn('tWx', 'rain', 'Weather', 'Water, rain and time of day');
   const bS = btn('tSites', 'pin', 'Sites');
+  const bPh = btn('tPhotos', 'cam', 'Photos', 'Photos from a folder, placed on the terrain by their GPS');
   const bP = btn('tMp', 'people', 'Multiplayer');
   top.appendChild(h('div', { class: 'sp' }));
   for (const id of ['pingBtn', 'sayBtn']) { const b = $(id); b.classList.add('gb'); top.appendChild(b); }
@@ -5038,6 +5060,7 @@ const LAYOUT = (() => {
   pW.appendChild(row('todBtn', 'Day &amp; night')); pW.appendChild($('todGrp'));
   const pS = pnl('sites', bS, 'Sites'); pS.appendChild($('sitesSec'));
   const pP = pnl('mp', bP, 'Multiplayer'); pP.appendChild($('mpSec'));
+  pnl('photos', bPh, 'Photos');                                    // filled by PHOTOS
   const pG = pnl('set', bG, 'Settings');
   for (const g of [...$('more').children]) if (!['fxRow', 'sunSlot'].includes(g.id)) pG.appendChild(g);
   // things that float under the bar: patrol autopilot (heli)
@@ -5085,7 +5108,7 @@ const LAYOUT = (() => {
   const mini = h('div', { id: 'mini', title: 'Open the map' }, '<canvas width="336" height="336"></canvas><span class="n">N</span>');
   document.body.appendChild(mini); mini.onclick = () => toggleBig(true);
   const cv = mini.querySelector('canvas'), cx = cv.getContext('2d'), nEl = mini.querySelector('.n');
-  let img = null, imgFor = null, last = 0;
+  let img = null, imgFor = null, last = 0; const extra = [];
   function bake() {                                     // hillshade of the loaded area, once per terrain
     const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), d = g.createImageData(S, S);
     for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
@@ -5115,16 +5138,231 @@ const LAYOUT = (() => {
     const dot = (e, n, r, fill, ring) => { cx.beginPath(); cx.arc(e - E, -(n - N), r / k, 0, 7); cx.fillStyle = fill; cx.fill(); if (ring) { cx.lineWidth = 1.5 / k; cx.strokeStyle = ring; cx.stroke(); } };
     for (const s of SITES) { if (!s.box) continue; const e = (s.box[0] + s.box[2]) / 2, n = (s.box[1] + s.box[3]) / 2; if (Math.abs(e - E) < R_M() * 1.5 && Math.abs(n - N) < R_M() * 1.5) dot(e, n, 5, '#3aa0e0', '#fff'); }
     try { for (const a of MP._avatars) if (a.vis) dot(a.x + T.cx, T.cy - a.z, 6, '#ffffff', '#0009'); } catch (e) {}
+    for (const d of extra) for (const q of d()) dot(q[0], q[1], q[2], q[3], q[4]);
     cx.setTransform(1, 0, 0, 1, 0, 0);
     // you: an arrow pointing up (the map turns, you don't)
     cx.translate(W / 2, W / 2); cx.scale(1.7, 1.7); cx.beginPath(); cx.moveTo(0, -16); cx.lineTo(11, 12); cx.lineTo(0, 6); cx.lineTo(-11, 12); cx.closePath();
     cx.fillStyle = '#e0a43a'; cx.strokeStyle = '#fff'; cx.lineWidth = 3; cx.fill(); cx.stroke(); cx.setTransform(1, 0, 0, 1, 0, 0);
     nEl.style.transformOrigin = `50% ${mini.clientHeight / 2 - 5}px`; nEl.style.transform = `translateX(-50%) rotate(${-hd}rad)`;
   }
-  return { draw, show, close };
+  return { draw, show, close, dots: f => extra.push(f) };
 })();
 
-window.__slopeWalk = { MP, AREA, JUMP, TP, get mode() { return mode; }, get truck() { return truck; }, get heli() { return heli; }, HELI, stepHeli, TRK, stepTruck, spawnTruck, groundY: (x, z) => groundY(x, z), setMode, renderer, pick, scene, cam: camera, parseGo, contourGroup, heightAt, get mesh() { return mesh; }, get T() { return T; }, get SITES() { return SITES; }, get INDEX() { return INDEX; }, indexEntries, goSite, loadArea, loadKmz };
+
+// ======================================================================
+//  PHOTOS: link a folder of JPEGs; each photo with GPS becomes a glass bubble on the terrain (or in the air,
+//  where its altitude is well above the ground). Bubbles bob, drift apart, and get nudged by you.
+//  Click one to open the photo. Files are read in the browser and never uploaded.
+// ======================================================================
+const PHOTOS = (() => {
+  const P = $('p_photos');
+  P.insertAdjacentHTML('beforeend', `
+    <div class="row"><button class="primary" id="phOpen">Link photo folder…</button><button id="phShow" class="hidden">Hide bubbles</button></div>
+    <div class="stat" id="phStat">JPEG photos with GPS. Read in your browser, never uploaded.</div>
+    <div class="group" title="Photo altitudes can use a different height datum from the LiDAR. Shift them here if aerial bubbles sit too high or low."><label>Altitude shift</label>
+      <input type="range" id="phAlt" min="-40" max="40" step="1" value="0"><span id="phAltV">0 m</span></div>
+    <div id="phList"></div>`);
+  const inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.setAttribute('webkitdirectory', ''); inp.className = 'hidden'; document.body.appendChild(inp);
+  document.body.insertAdjacentHTML('beforeend', `<div id="phView" class="hidden" role="dialog" aria-label="Photo">
+      <button class="gb x" id="phX" title="Close (Esc)">✕</button><button class="gb nav l" id="phPrev" title="Previous (←)">‹</button><button class="gb nav r" id="phNext" title="Next (→)">›</button>
+      <img id="phImg" alt=""><div class="cap" id="phCap"></div></div><div id="phHint" class="hidden">Click to open photo</div>`);
+  let list = [], shown = true, altShift = 0, cur = -1, url = null;
+  const group = new THREE.Group(); scene.add(group);
+  const lineMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, depthWrite: false });
+
+  // ---------- EXIF (GPS + date + orientation) from the first 256 KB ----------
+  async function exif(file) {
+    const b = new DataView(await file.slice(0, 262144).arrayBuffer());
+    if (b.byteLength < 4 || b.getUint16(0) !== 0xFFD8) return null;
+    let o = 2;
+    while (o + 4 < b.byteLength) {
+      const m = b.getUint16(o), len = b.getUint16(o + 2);
+      if (m === 0xFFE1 && b.getUint32(o + 4) === 0x45786966) return tiff(b, o + 10);
+      if ((m & 0xFF00) !== 0xFF00 || m === 0xFFDA) break;
+      o += 2 + len;
+    }
+    return null;
+  }
+  function tiff(b, t) {
+    const le = b.getUint16(t) === 0x4949, u16 = o => b.getUint16(o, le), u32 = o => b.getUint32(o, le);
+    const rat = o => { const d = u32(o + 4); return d ? u32(o) / d : NaN; };
+    const ifd = off => { const out = {}; if (off <= 0 || t + off + 2 > b.byteLength) return out; const n = u16(t + off);
+      for (let i = 0; i < n; i++) { const e = t + off + 2 + i * 12; if (e + 12 > b.byteLength) break;
+        const tag = u16(e), type = u16(e + 2), cnt = u32(e + 4), vo = (type === 5 || type === 10 || (type === 2 && cnt > 4) || (type === 3 && cnt > 2) || (type === 4 && cnt > 1)) ? t + u32(e + 8) : e + 8;
+        try {
+          if (type === 5) out[tag] = Array.from({ length: cnt }, (_, k) => rat(vo + k * 8));
+          else if (type === 2) out[tag] = String.fromCharCode(...Array.from({ length: Math.max(0, cnt - 1) }, (_, k) => b.getUint8(vo + k)));
+          else if (type === 3) out[tag] = u16(vo); else if (type === 4) out[tag] = u32(vo); else if (type === 1 || type === 7) out[tag] = b.getUint8(vo);
+        } catch (err) {} }
+      return out; };
+    const i0 = ifd(u32(t + 4)), g = ifd(i0[0x8825] || 0), x = ifd(i0[0x8769] || 0);
+    const dms = a => a && a.length === 3 ? a[0] + a[1] / 60 + a[2] / 3600 : NaN;
+    let lat = dms(g[2]), lon = dms(g[4]);
+    if (g[1] === 'S') lat = -lat; if (g[3] === 'W') lon = -lon;
+    const alt = g[6] ? g[6][0] * (g[5] === 1 ? -1 : 1) : NaN, dir = g[17] ? g[17][0] : NaN;
+    return { lat, lon, alt, dir, date: x[0x9003] || i0[0x0132] || '', orient: i0[0x0112] || 1 };
+  }
+
+  // ---------- bubble texture: the photo in a circle under a glass highlight ----------
+  async function bubbleTex(rec) {
+    const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+    try {
+      const bm = await createImageBitmap(rec.file, { resizeWidth: 320, resizeQuality: 'medium', imageOrientation: 'from-image' });
+      const k = Math.max(S / bm.width, S / bm.height), w = bm.width * k, h = bm.height * k;
+      g.save(); g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 6, 0, 7); g.clip(); g.drawImage(bm, (S - w) / 2, (S - h) / 2, w, h); bm.close && bm.close();
+    } catch (e) { g.save(); g.fillStyle = '#33424b'; g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 6, 0, 7); g.fill(); }
+    // glass: dark rim at the edge, a soft top-left highlight, a thin bright rim
+    let gr = g.createRadialGradient(S / 2, S / 2, S * 0.32, S / 2, S / 2, S / 2 - 6); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(10,20,26,.45)'); g.fillStyle = gr; g.fillRect(0, 0, S, S);
+    gr = g.createRadialGradient(S * 0.34, S * 0.28, 2, S * 0.34, S * 0.28, S * 0.36); gr.addColorStop(0, 'rgba(255,255,255,.75)'); gr.addColorStop(0.35, 'rgba(255,255,255,.18)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, S, S);
+    g.restore();
+    g.lineWidth = 6; g.strokeStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 6, 0, 7); g.stroke();
+    g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 14, Math.PI * 0.15, Math.PI * 0.85); g.stroke();
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    rec.thumb = c; return tex;
+  }
+
+  // ---------- load a folder ----------
+  inp.onchange = async e => {
+    const files = [...e.target.files].filter(f => /\.jpe?g$/i.test(f.name)); e.target.value = '';
+    if (!files.length) { $('phStat').textContent = 'No JPEG photos in that folder.'; return; }
+    clear(); let n = 0, noGps = 0;
+    for (const f of files) {
+      let x = null; try { x = await exif(f); } catch (err) {}
+      if (!x || !isFinite(x.lat) || !isFinite(x.lon) || (x.lat === 0 && x.lon === 0)) { noGps++; continue; }
+      list.push({ file: f, name: f.name, ...x }); if (++n % 25 === 0) $('phStat').textContent = `Reading… ${n}`;
+    }
+    list.sort((a, b) => (a.date || a.name).localeCompare(b.date || b.name));
+    $('phStat').innerHTML = `<b>${list.length}</b> photo${list.length === 1 ? '' : 's'} with GPS` + (noGps ? ` · ${noGps} without GPS skipped` : '') + ' · read in your browser, never uploaded';
+    $('phShow').classList.remove('hidden');
+    await place();
+    if (!T && list.length) toast('Photos linked. Load LiDAR around them to see the bubbles (click one in the list).', 4000);
+  };
+  $('phOpen').onclick = e => { e.currentTarget.blur(); inp.click(); };
+  $('phShow').onclick = e => { e.currentTarget.blur(); shown = !shown; group.visible = shown; e.currentTarget.textContent = shown ? 'Hide bubbles' : 'Show bubbles'; kick(); };
+  $('phAlt').oninput = e => { altShift = +e.target.value; $('phAltV').textContent = (altShift > 0 ? '+' : '') + altShift + ' m'; for (const r of list) r.base = null; kick(); };
+
+  function clear() {
+    for (const r of list) { if (r.sp) { r.sp.material.map.dispose(); r.sp.material.dispose(); } if (r.line) r.line.geometry.dispose(); }
+    group.clear(); list = []; $('phList').innerHTML = '';
+  }
+  // bubbles for the photos over the loaded terrain; the list shows all of them
+  let placedFor = null;
+  async function place() {
+    placedFor = T;
+    for (const r of list) { if (r.sp) { group.remove(r.sp); r.sp.material.map.dispose(); r.sp.material.dispose(); r.sp = null; } if (r.line) { group.remove(r.line); r.line.geometry.dispose(); r.line = null; } }
+    for (const r of list) {
+      [r.E, r.N] = utm(r.lat, r.lon); r.in = !!T && r.E > T.x0 && r.E < T.x1 && r.N > T.y0 && r.N < T.y1;
+      r.base = null; r.o = new THREE.Vector3(); r.v = new THREE.Vector3(); r.ph = Math.random() * 6.28;
+    }
+    renderList();
+    let k = 0;
+    for (const r of list) {
+      if (!r.in) continue;
+      const mat = new THREE.SpriteMaterial({ map: await bubbleTex(r), transparent: true, depthWrite: false });
+      r.sp = new THREE.Sprite(mat); r.sp.renderOrder = 5; r.sp.userData.rec = r; group.add(r.sp);
+      r.line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), lineMat); r.line.frustumCulled = false; group.add(r.line);
+      const c = $('phList').querySelector(`[data-i="${list.indexOf(r)}"] canvas`); if (c) c.getContext('2d').drawImage(r.thumb, 0, 0, 76, 76);
+      if (++k % 8 === 0) { kick(); await tick(); }
+    }
+    kick();
+  }
+  function renderList() {
+    $('phList').innerHTML = list.map((r, i) => `<div class="it${r.in ? '' : ' out'}" data-i="${i}"><canvas width="76" height="76"></canvas><div style="min-width:0"><div class="t">${esc(r.name)}</div>
+      <div class="s">${r.date ? esc(r.date.slice(0, 16).replace(/^(\d{4}):(\d\d):(\d\d)/, '$1-$2-$3')) + ' · ' : ''}${r.in ? 'on this terrain' : 'outside the loaded area'}</div></div></div>`).join('');
+  }
+  $('phList').addEventListener('click', async e => {
+    const it = e.target.closest('.it'); if (!it) return; const r = list[+it.dataset.i];
+    LAYOUT.close();
+    if (r.in) { open(list.indexOf(r)); return; }
+    if (typeof flyToLL === 'function') await flyToLL(r.lat, r.lon, r.name);
+  });
+
+  // ---------- height: on the ground, or in the air when the photo was taken well above it ----------
+  function baseY(r) {
+    const g = heightAt(r.E, r.N); if (!isFinite(g)) return null;
+    const a = r.alt + altShift; r.aerial = isFinite(a) && a - g > 12;
+    r.agl = isFinite(a) ? a - g : NaN;
+    return { ground: g, z: r.aerial ? a : g + 2.4 };
+  }
+  // ---------- bubble physics: spring home, bob, keep apart, get nudged by the camera ----------
+  const tmp = new THREE.Vector3();
+  let activeT = 0;
+  function frame(dt) {
+    if (placedFor !== T && list.length) { place(); return; }
+    if (!T || !shown || !group.children.length) { activeT = 0; return; }
+    const t = performance.now() / 1000, cam = camera.position, R = list.filter(r => r.sp);
+    let near = false;
+    for (const r of R) {
+      if (!r.base) r.base = baseY(r); if (!r.base) continue;
+      const hx = r.E - T.cx, hz = T.cy - r.N, hy = (r.base.z - T.z0) * vex;
+      const d = cam.distanceTo(tmp.set(hx + r.o.x, hy + r.o.y, hz + r.o.z));
+      const size = Math.max(r.aerial ? 7 : 3.2, d * 0.03);            // stays readable from far away
+      r.size = size;
+      // forces
+      const f = tmp.set(-r.o.x * 6, -r.o.y * 6, -r.o.z * 6);         // spring home
+      if (d < size * 4) {                                             // you come close: it drifts away and wobbles
+        near = true; const k = (1 - d / (size * 4)) * 30;
+        f.x += (hx + r.o.x - cam.x) / Math.max(d, 0.1) * k; f.z += (hz + r.o.z - cam.z) / Math.max(d, 0.1) * k; f.y += 4 * k / 30;
+      }
+      for (const q of R) if (q !== r && q.size) {                    // neighbours push apart (last frame's positions)
+        const A = r.sp.position, B = q.sp.position, dx = A.x - B.x, dy = A.y - B.y, dz = A.z - B.z, dd = Math.hypot(dx, dy, dz), m = (r.size + q.size) * 0.55;
+        if (dd < m) { const k = (m - dd) / m * 40, n = dd > 1e-3 ? 1 / dd : 0; f.x += (n ? dx * n : Math.cos(r.ph)) * k; f.y += dy * n * k * 0.5; f.z += (n ? dz * n : Math.sin(r.ph)) * k; }
+      }
+      r.v.addScaledVector(f, dt); r.v.multiplyScalar(Math.max(0, 1 - dt * 3.2)); r.o.addScaledVector(r.v, dt);
+      const bob = Math.sin(t * 0.9 + r.ph) * size * 0.06;
+      r.sp.position.set(hx + r.o.x, hy + r.o.y + bob + size * 0.5, hz + r.o.z);
+      const w = 1 + 0.05 * Math.sin(t * 2.3 + r.ph) + Math.min(0.15, r.v.length() * 0.02);
+      r.sp.scale.set(size * w, size / w, 1);
+      // tether to the ground for bubbles in the air
+      const pa = r.line.geometry.attributes.position;
+      pa.setXYZ(0, r.sp.position.x, r.sp.position.y - size * 0.5, r.sp.position.z); pa.setXYZ(1, hx, (r.base.ground - T.z0) * vex, hz); pa.needsUpdate = true;
+      r.line.visible = r.aerial;
+    }
+    activeT = near ? t + 2 : activeT;
+    // walk / fly: aim at a bubble with the crosshair
+    if (plc.isLocked) { const h = hit(null); $('phHint').classList.toggle('hidden', !h); } else $('phHint').classList.add('hidden');
+  }
+  // ---------- picking ----------
+  const rc = new THREE.Raycaster(), v2 = new THREE.Vector2();
+  function hit(e) {
+    if (!group.visible || !group.children.length) return null;
+    if (e) { const r = renderer.domElement.getBoundingClientRect(); v2.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); } else v2.set(0, 0);
+    rc.setFromCamera(v2, camera); rc.camera = camera;
+    const hs = rc.intersectObjects(list.filter(r => r.sp).map(r => r.sp), false);
+    return hs.length && hs[0].distance < 600 ? hs[0].object.userData.rec : null;
+  }
+  let down = null;
+  renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; }, true);
+  renderer.domElement.addEventListener('click', e => {
+    if (plc.isLocked || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+    const r = hit(e); if (r) { e.stopImmediatePropagation(); open(list.indexOf(r)); }
+  }, true);
+  document.addEventListener('click', e => { if (!plc.isLocked) return; const r = hit(null); if (r) { e.stopImmediatePropagation(); plc.unlock(); open(list.indexOf(r)); } }, true);
+
+  // ---------- viewer ----------
+  const ins = () => list.map((r, i) => r.in ? i : -1).filter(i => i >= 0);
+  function open(i) {
+    const r = list[i]; if (!r) return; cur = i;
+    if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(r.file); $('phImg').src = url; $('phImg').alt = r.name;
+    if (!r.base && T && r.in) r.base = baseY(r);
+    const bits = [`<b>${esc(r.name)}</b>`];
+    if (r.date) bits.push(`<span class="k">${esc(r.date.replace(/^(\d{4}):(\d\d):(\d\d)/, '$1-$2-$3'))}</span>`);
+    bits.push(`<span class="k">${r.lat.toFixed(5)}, ${r.lon.toFixed(5)}</span>`);
+    if (isFinite(r.alt)) bits.push(`<span class="k">${r.alt.toFixed(0)} m${isFinite(r.agl) ? ` · ${r.agl > 12 ? r.agl.toFixed(0) + ' m above ground' : 'on the ground'}` : ''}</span>`);
+    if (isFinite(r.dir)) bits.push(`<span class="k">facing ${r.dir.toFixed(0)}°</span>`);
+    $('phCap').innerHTML = bits.join(' · ');
+    $('phView').classList.remove('hidden');
+  }
+  const close = () => { $('phView').classList.add('hidden'); if (url) { URL.revokeObjectURL(url); url = null; } $('phImg').removeAttribute('src'); cur = -1; };
+  const step = d => { const I = ins(); if (!I.length) return; const k = I.indexOf(cur); open(I[(k + d + I.length) % I.length]); };
+  $('phX').onclick = close; $('phPrev').onclick = () => step(-1); $('phNext').onclick = () => step(1);
+  $('phView').addEventListener('click', e => { if (e.target.id === 'phView') close(); });
+  addEventListener('keydown', e => { if (cur < 0) return; if (e.key === 'Escape') { close(); e.stopImmediatePropagation(); } else if (e.key === 'ArrowLeft') step(-1); else if (e.key === 'ArrowRight') step(1); }, true);
+  LAYOUT.dots(() => shown ? list.filter(r => r.in).map(r => [r.E, r.N, 4, r.aerial ? '#bfe3ff' : '#ffffff', '#0009']) : []);
+  return { frame, get active() { return performance.now() / 1000 < activeT || (shown && group.children.length > 0 && !!T); }, get list() { return list; }, open, exif };
+})();
+
+window.__slopeWalk = { PHOTOS, MP, AREA, JUMP, TP, get mode() { return mode; }, get truck() { return truck; }, get heli() { return heli; }, HELI, stepHeli, TRK, stepTruck, spawnTruck, groundY: (x, z) => groundY(x, z), setMode, renderer, pick, scene, cam: camera, parseGo, contourGroup, heightAt, get mesh() { return mesh; }, get T() { return T; }, get SITES() { return SITES; }, get INDEX() { return INDEX; }, indexEntries, goSite, loadArea, loadKmz };
 </script>
 </body>
 </html>
