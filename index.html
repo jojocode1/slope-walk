@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Slope Walk v15b — LiDAR DEM site viewer</title>
+<title>Slope Walk v15c — LiDAR DEM site viewer</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -54,6 +54,38 @@
   #goRes .r{padding:4px 8px;border-radius:6px;cursor:pointer;font-size:12px}
   #goRes .r:hover{background:#1a2329}
   #side{overflow-y:auto}
+  #sayBtn{display:none;font-size:15px;line-height:1;padding:6px 9px;background:var(--panel);border:1px solid var(--line);border-radius:9px}
+  body.mp #sayBtn{display:block}
+  #sayPop{position:fixed;z-index:70;top:calc(60px + env(safe-area-inset-top));left:calc(50% + var(--side)/2);transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;box-shadow:0 8px 30px #0008;width:min(360px,92vw)}
+  #sayPop.hidden{display:none}
+  #sayPop .emos{display:flex;justify-content:space-between;margin-bottom:8px}
+  #sayPop .emos button{font-size:24px;padding:4px 8px;background:none;border:1px solid transparent;border-radius:10px}
+  #sayPop .emos button:active{border-color:var(--acc)}
+  #sayPop input{flex:1;min-width:0}
+  #feed{position:fixed;left:calc(var(--side) + 14px);bottom:calc(64px + env(safe-area-inset-bottom));z-index:9;display:flex;flex-direction:column;gap:4px;pointer-events:none;max-width:min(420px,70vw)}
+  #feed .ln{background:#0f1418d9;color:#fff;border-radius:9px;padding:4px 10px;font-size:13px;line-height:1.35;transition:opacity .8s;word-wrap:break-word}
+  #feed .ln b{font-weight:600}
+  #feed .ln.fade{opacity:0}
+  html.phone #feed{left:10px;bottom:calc(150px + env(safe-area-inset-bottom));max-width:60vw}
+  #mpNet{position:fixed;top:calc(10px + env(safe-area-inset-top));right:12px;z-index:80;background:#b3402bf0;color:#fff;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:600}
+  #mpNet.hidden{display:none}
+  .emoFloat{font-size:30px;line-height:1;pointer-events:none;animation:emoUp 3s ease-out forwards;filter:drop-shadow(0 2px 3px #0009)}
+  @keyframes emoUp{0%{transform:translateY(0) scale(.6);opacity:0}12%{transform:translateY(-8px) scale(1.15);opacity:1}75%{opacity:1}100%{transform:translateY(-46px) scale(1);opacity:0}}
+  .mpP .kick{margin-left:auto;padding:0 7px;font-size:11px;line-height:18px;border-radius:6px;background:none;border:1px solid var(--line);color:var(--mut)}
+  .mpP .kick.sure{background:#b3402b;color:#fff;border-color:#b3402b}
+  #mpLock.on,#mpPresent.on{background:var(--acc);color:#111;border-color:var(--acc)}
+  /* presenter view: nothing but the scene, a corner join card and the feed */
+  body.presenter #side,body.presenter #bar,body.presenter #more,body.presenter #info,body.presenter #read,body.presenter #help,body.presenter #legend,body.presenter #mapWrap{display:none!important}
+  body.presenter{--side:0px}
+  body.presenter #mpQR{display:block!important;top:auto;bottom:24px;left:auto;right:24px;transform:none;padding:14px 18px}
+  body.presenter #mpQR svg{width:190px;height:190px}
+  body.presenter #mpQR .code{font-size:44px}
+  body.presenter #feed{left:24px;bottom:24px;max-width:46vw}
+  body.presenter #feed .ln{font-size:20px;padding:7px 14px;border-radius:12px}
+  body.presenter .avLbl{font-size:14px}
+  #presX{display:none}
+  body.presenter #presX{display:block;position:fixed;top:14px;right:14px;z-index:90;opacity:.35}
+  body.presenter #presX:hover{opacity:1}
   #followBar{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:60;display:flex;gap:10px;align-items:center;background:#0f1418e6;border:1px solid var(--acc);color:#fff;border-radius:999px;padding:6px 8px 6px 14px;font-size:13px;box-shadow:0 4px 18px #0007}
   #followBar.hidden{display:none}
   #followBar button{padding:4px 12px;border-radius:999px}
@@ -314,6 +346,10 @@
         <button id="mpShowQR" class="hostOnly" title="Show the join QR code">QR</button>
         <button id="mpLeave">Leave</button>
       </div>
+      <div class="row hostOnly" style="margin-top:6px">
+        <button id="mpLock" title="Stop new people joining (people already in can still reconnect)">🔒 Lock room</button>
+        <button id="mpPresent" title="Big join card and message feed for the projector (Esc to exit)">🎤 Presenter view</button>
+      </div>
     </div>
   </div>
 
@@ -381,6 +417,7 @@
     <button id="multi" title="Multi-direction hillshade: lights from four directions so features at any orientation show">Multi</button>
   </div>
   <button id="pingBtn" title="Ping: drop a beacon everyone in the room sees (G)">📍</button>
+  <button id="sayBtn" title="React or send a short message (Enter)">💬</button>
   <button id="waterBtn" title="Water: animated flow lines &amp; pond surfaces (drainage screening)">💧</button>
   <div class="group hidden" id="patrolGrp" title="Patrol autopilot: fly a KMZ line (e.g. a pipeline centreline) hands-free. Any flight input takes over. Key P / D-pad ▲">
     <label>Patrol</label>
@@ -473,6 +510,13 @@
 <div id="help" class="hidden"></div>
 <div id="traceInfo" class="hidden"></div>
 <div id="mpQR" class="hidden"></div>
+<div id="feed"></div>
+<button id="presX" title="Leave presenter view (Esc)">✕ Presenter</button>
+<div id="mpNet" class="hidden">Reconnecting…</div>
+<div id="sayPop" class="hidden">
+  <div class="emos"><button data-e="👍">👍</button><button data-e="👀">👀</button><button data-e="⚠️">⚠️</button><button data-e="❓">❓</button><button data-e="👏">👏</button><button data-e="😂">😂</button></div>
+  <div class="row"><input type="text" id="sayIn" maxlength="140" placeholder="Message everyone…" autocomplete="off"><button class="primary" id="saySend">Send</button></div>
+</div>
 <div id="busy"><div id="busyT">Loading…</div></div>
 <input type="file" id="fileIn" multiple accept=".tif,.tiff,image/tiff" class="hidden">
 <input type="file" id="dirIn" webkitdirectory class="hidden">
@@ -3745,7 +3789,7 @@ const MP = (() => {
   if (!myId) { myId = rid(10); try { sessionStorage.setItem('sw.mpid', myId); } catch (e) {} }
   const st = { ws: null, code: '', role: null, want: false, tries: 0, color: '#e0a43a', hostId: null, hostOnline: false,
                players: new Map(), expect: null, sentFor: null, lastSend: 0, last: null, lastHb: 0, pingArmed: false,
-               queue: null, placed: false, lastPing: null, env: null, envSent: '', envT: 0, following: false, followAt: null };
+               queue: null, placed: false, lastPing: null, env: null, envSent: '', envT: 0, following: false, followAt: null, areaSig: '', locked: false, kickArm: null, presenter: false };
   const avatars = new Map();             // id → { g, lbl, snaps: [{t, E, N, z, y, m}], mk }
   const pingGroup = new THREE.Group(); scene.add(pingGroup);
   const pings = [];
@@ -3760,6 +3804,7 @@ const MP = (() => {
   // ---------- connection ----------
   function connect(code, role) {
     st.code = code; st.role = role; st.want = true; st.placed = false;
+    try { sessionStorage.setItem('sw.mproom', JSON.stringify({ code, role })); } catch (e) {}
     document.body.classList.add('mp'); document.body.classList.toggle('mp-host', role === 'host'); document.body.classList.toggle('mp-guest', role === 'guest');
     $('mpStart').classList.add('hidden'); $('mpLive').classList.remove('hidden');
     open();
@@ -3771,19 +3816,27 @@ const MP = (() => {
     try { ws = new WebSocket(`${RELAY}/room/${st.code}`); } catch (e) { status('Could not reach the relay'); return retry(); }
     ws.binaryType = 'arraybuffer';
     st.ws = ws;
-    ws.onopen = () => { st.tries = 0; send({ t: 'hello', id: myId, name: myName(), role: st.role, ver: 1 }); };
+    ws.onopen = () => { st.tries = 0; send({ t: 'hello', id: myId, name: myName(), role: st.role, ver: 1, have: T && T === st.areaT ? st.areaSig : '' }); net(true); };
     ws.onmessage = e => { try { onMsg(e.data); } catch (err) { console.error('mp', err); } };
-    ws.onclose = e => { if (st.ws === ws) { st.ws = null; if (st.want) { status('Connection lost — reconnecting…'); retry(); } } };
+    ws.onclose = e => { if (st.ws === ws) { st.ws = null; if (st.want) { status('Connection lost — reconnecting…'); net(false); retry(); } } };
     ws.onerror = () => {};
   }
   function retry() {
     if (!st.want) return;
     const d = Math.min(15000, 1000 * 2 ** st.tries++);
-    setTimeout(() => { if (st.want && !st.ws) open(); }, d);
+    clearTimeout(st.retryT); st.retryT = setTimeout(() => { if (st.want && !st.ws) open(); }, d);
   }
+  function net(ok) { $('mpNet').classList.toggle('hidden', ok || !st.want); }
+  // phones sleep and switch networks: try again straight away when the page comes back or the network returns
+  const nudge = () => { if (st.want && (!st.ws || st.ws.readyState > 1)) { st.ws = null; st.tries = 0; clearTimeout(st.retryT); open(); } };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') nudge(); });
+  addEventListener('online', nudge);
+  addEventListener('pageshow', e => { if (e.persisted) nudge(); });
   const send = o => { if (st.ws && st.ws.readyState === 1) st.ws.send(typeof o === 'string' || o instanceof Uint8Array ? o : JSON.stringify(o)); };
   function leave(quiet) {
-    st.want = false;
+    st.want = false; clearTimeout(st.retryT); net(true);
+    try { sessionStorage.removeItem('sw.mproom'); } catch (e) {}
+    presenter(false); st.locked = false; $('mpLock').classList.remove('on'); $('mpLock').textContent = '🔒 Lock room'; $('sayPop').classList.add('hidden');
     if (st.ws) { try { st.ws.close(1000); } catch (e) {} st.ws = null; }
     for (const id of [...avatars.keys()]) dropAvatar(id);
     st.players.clear(); st.role = null; st.code = '';
@@ -3802,7 +3855,7 @@ const MP = (() => {
     const m = JSON.parse(data);
     switch (m.t) {
       case 'welcome':
-        st.force = true;
+        st.force = true; setLocked(!!m.locked);
         st.color = m.color; st.hostId = m.host; st.hostOnline = m.hostOnline;
         roster(m.players);
         for (const [id, s] of Object.entries(m.states || {})) if (id !== myId) snap(id, s);
@@ -3826,6 +3879,10 @@ const MP = (() => {
       case 'ping': showPing(m); break;
       case 'summon': if (st.role === 'guest') summoned(m); break;
       case 'env': if (st.role === 'guest') gotEnv(m.env); break;
+      case 'lock': setLocked(m.on); if (st.role === 'guest') toast(m.on ? 'The host locked the room' : 'The room is open again', 1800); break;
+      case 'kicked': leave(true); toast('The host removed you from the room', 5000); break;
+      case 'chat': say(m, esc(m.text)); break;
+      case 'emo': say(m, m.e, true); break;
       case 'follow': if (st.role === 'guest') { if (m.on) startFollow(true); else stopFollow('The host stopped Follow me'); } break;
       case 'err': toast(m.msg, 4000); if (m.fatal) leave(true); break;
     }
@@ -3841,12 +3898,19 @@ const MP = (() => {
   function renderPlayers() {
     const n = st.players.size, me = st.players.get(myId);
     const roomTxt = `Room <b style="letter-spacing:.1em;color:var(--acc)">${esc(st.code)}</b> · ${n} ${n === 1 ? 'person' : 'people'}`;
-    status(st.role === 'host' ? `${roomTxt} · you are hosting` : `${roomTxt}${st.hostOnline ? '' : ' · host offline'}`);
+    status((st.role === 'host' ? `${roomTxt} · you are hosting` : `${roomTxt}${st.hostOnline ? '' : ' · host offline'}`) + (st.locked ? ' · 🔒 locked' : ''));
     $('mpPlayers').innerHTML = [...st.players.values()].map(p => {
       const s = avatars.get(p.id)?.snaps.at(-1);
-      return `<div class="mpP" data-id="${esc(p.id)}"><i style="background:${esc(p.color)}"></i>${esc(p.name)}${p.id === myId ? ' (you)' : ''}${p.host ? ' ⭐' : ''}<span class="k">${s ? (s.m === 'watch' ? '👁' : ICON[s.m] || '') : ''}</span></div>`;
+      return `<div class="mpP" data-id="${esc(p.id)}"><i style="background:${esc(p.color)}"></i>${esc(p.name)}${p.id === myId ? ' (you)' : ''}${p.host ? ' ⭐' : ''}<span class="k">${s ? (s.m === 'watch' ? '👁' : ICON[s.m] || '') : ''}</span>${st.role === 'host' && p.id !== myId ? `<button class="kick${st.kickArm === p.id ? ' sure' : ''}" data-kick="${esc(p.id)}" title="Remove from the room">${st.kickArm === p.id ? 'Remove?' : '✕'}</button>` : ''}</div>`;
     }).join('');
     for (const el of $('mpPlayers').querySelectorAll('.mpP')) el.onclick = () => goTo(el.dataset.id);
+    for (const b of $('mpPlayers').querySelectorAll('.kick')) b.onclick = e => {   // two taps: ✕ then Remove?
+      e.stopPropagation();
+      const id = b.dataset.kick;
+      if (st.kickArm === id) { st.kickArm = null; const n = st.players.get(id)?.name; send({ t: 'kick', id }); toast(`Removed ${n || 'them'}`, 1500); }
+      else { st.kickArm = id; clearTimeout(st.kickT); st.kickT = setTimeout(() => { st.kickArm = null; renderPlayers(); }, 3000); }
+      renderPlayers();
+    };
     if (st.role === 'host') drawQR();
   }
 
@@ -3861,17 +3925,24 @@ const MP = (() => {
       if (forT !== T) return;
       send({ t: 'area', name: p.name, size: p.bytes.byteLength });
       send(p.bytes);
-      st.sentFor = forT;
+      st.sentFor = forT; st.areaT = forT; st.areaSig = `${p.name.slice(0, 80)}:${p.bytes.byteLength}`;
     } catch (err) { console.error(err); toast('Could not share the area: ' + err.message, 4000); }
   }
   async function receiveArea(buf) {
+    const sig = st.expect ? `${st.expect.name}:${st.expect.size}` : '';
     st.expect = null;
-    if (st.role === 'host') return;
+    if (st.role === 'host') {                                  // I reloaded the page: take my area back from the room
+      if (T) return;
+      const ok = await AREA.openBuffer(buf, 'Shared area', false);
+      if (ok) { st.sentFor = T; st.areaT = T; st.areaSig = sig; st.placed = true; }
+      return;
+    }
     if (loading) { st.queue = buf; return; }                                  // newest one wins
     const prev = selfAbs();
     busy(null);
     const ok = await AREA.openBuffer(buf, 'Shared area', false);   // not kept on guests' devices after they leave
     if (!ok) return;
+    st.areaT = T; st.areaSig = sig;
     if (PHONE) PHONEUI.drawer(false);
     // stay where you were if it's inside the new area, else start next to the host
     const h = avatars.get(st.hostId)?.snaps.at(-1);
@@ -4087,6 +4158,62 @@ const MP = (() => {
     toast(st.followOn ? 'Everyone is following you' : 'Follow me off', 1800);
   };
 
+  // ---------- lock, messages, reactions, presenter ----------
+  function setLocked(v) {
+    st.locked = !!v;
+    $('mpLock').classList.toggle('on', st.locked); $('mpLock').textContent = st.locked ? '🔓 Unlock room' : '🔒 Lock room';
+    renderPlayers();
+  }
+  function feedLine(html) {
+    const f = $('feed'), el = document.createElement('div'); el.className = 'ln'; el.innerHTML = html;
+    f.appendChild(el);
+    while (f.children.length > (st.presenter ? 8 : 5)) f.firstChild.remove();
+    setTimeout(() => el.classList.add('fade'), st.presenter ? 16000 : 9000);
+    setTimeout(() => el.remove(), st.presenter ? 17000 : 10000);
+  }
+  function say(m, html, isEmo) {
+    const who = `<b style="color:${esc(m.color || '#fff')}">${esc(m.name || '?')}</b>`;
+    feedLine(isEmo ? `${who} ${html}` : `${who}: ${html}`);
+    if (isEmo) {                                                       // float it over their walker / vehicle
+      const a = m.from === myId ? null : avatars.get(m.from);
+      if (a && a.g.visible) {
+        const el = document.createElement('div'); el.className = 'emoFloat'; el.textContent = m.e;
+        const o = new CSS2DObject(el); o.position.y = a.lbl.position.y + 0.9; a.g.add(o);
+        setTimeout(() => { a.g.remove(o); el.remove(); }, 3000);
+      }
+    } else if (m.from !== myId) navigator.vibrate?.(10);
+    kick();
+  }
+  function openSay(v = $('sayPop').classList.contains('hidden')) {
+    $('sayPop').classList.toggle('hidden', !v);
+    $('sayBtn').classList.toggle('on', v);
+    if (v && !TOUCH) setTimeout(() => $('sayIn').focus(), 30);
+    if (!v) $('sayIn').blur();
+  }
+  function sendSay() {
+    const t = $('sayIn').value.trim(); if (!t) return openSay(false);
+    send({ t: 'chat', text: t }); $('sayIn').value = ''; openSay(false);
+  }
+  function presenter(v) {
+    st.presenter = !!v && st.role === 'host';
+    document.body.classList.toggle('presenter', st.presenter);
+    $('mpPresent').classList.toggle('on', st.presenter);
+    if (st.presenter) { $('mpQR').classList.remove('hidden'); drawQR(); }
+    dispatchEvent(new Event('resize'));
+  }
+  $('sayBtn').onclick = e => { e.currentTarget.blur(); openSay(); };
+  for (const b of $('sayPop').querySelectorAll('[data-e]')) b.onclick = () => { send({ t: 'emo', e: b.dataset.e }); openSay(false); };
+  $('saySend').onclick = sendSay;
+  $('sayIn').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') sendSay(); if (e.key === 'Escape') openSay(false); });
+  $('mpLock').onclick = e => { e.currentTarget.blur(); send({ t: 'lock', on: !st.locked }); };
+  $('mpPresent').onclick = e => { e.currentTarget.blur(); presenter(!st.presenter); };
+  $('presX').onclick = () => presenter(false);
+  addEventListener('keydown', e => {
+    if (!active() || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+    if (e.key === 'Enter' && !e.repeat) { e.preventDefault(); if (document.pointerLockElement) document.exitPointerLock(); openSay(true); }
+    if (e.key === 'Escape' && st.presenter) presenter(false);
+  });
+
   // ---------- ping ----------
   function armPing(v) { st.pingArmed = v; $('pingBtn').classList.toggle('on', v); $('mpPing').classList.toggle('on', v); }
   function pingHere() {                                       // walk / fly / vehicles: what you are looking at; orbit: arm a click
@@ -4221,11 +4348,18 @@ const MP = (() => {
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
   }
   const qr = (Q.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (qr.length >= 4) setTimeout(() => askName(qr), 300);
+  let back = null; try { back = JSON.parse(sessionStorage.getItem('sw.mproom') || 'null'); } catch (e) {}
+  if (back && back.code && nameIn.value.trim() && (!qr || qr === back.code)) {   // page reloaded mid-session: straight back in
+    setTimeout(() => {
+      if (back.role === 'guest') $('empty').querySelector('h1').insertAdjacentHTML('afterend', '<p id="mpWait" style="color:var(--acc)">Rejoining the room…</p>');
+      connect(back.code, back.role); toast(`Rejoining room ${back.code}…`, 2000);
+    }, 300);
+  } else if (qr.length >= 4) setTimeout(() => askName(qr), 300);
   addEventListener('beforeunload', () => { st.want = false; });
 
   return {
     get active() { return active(); }, get role() { return st.role; },
+    _say: (t) => send({ t: 'chat', text: t }), _emo: (e) => send({ t: 'emo', e }), get _locked() { return st.locked; }, get _feed() { return [...$('feed').children].map(x => x.textContent); },
     _drop() { const w = st.ws; if (!w) return; st.ws = null; try { w.close(4999); } catch (e) {} status('Connection lost — reconnecting…'); retry(); }, get _code() { return st.code; }, get _players() { return [...st.players.values()].map(p => p.name); }, get _avatars() { return [...avatars.entries()].map(([id, a]) => ({ id, vis: a.g.visible, x: a.g.position.x, z: a.g.position.z, n: a.snaps.length })); }, get _pings() { return pings.length; }, get _follow() { return st.following; }, _env: () => ({ tod: TOD.env(), rain: WEATHER.env() }), get _veh() { return [...avatars.values()].map(a => a.veh ? a.veh.m + ':' + a.veh.g.visible + ':' + (a.veh.g.position.y).toFixed(2) : 'none'); },
     onTerrain, pingHere, _pingAt: (E, N) => pingAt(E, N),
     frame(now) { if (st.queue && !loading) { const q = st.queue; st.queue = null; receiveArea(q); }   // an area that arrived while something else was loading

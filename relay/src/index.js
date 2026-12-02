@@ -1,4 +1,4 @@
-// Slope Walk relay (MP1)
+// Slope Walk relay (MP1–MP3)
 // One Durable Object per room code. It holds the room in memory only: who is in it, the host, the current
 // area package (forwarded to late joiners) and everyone's latest position. Nothing is written to storage.
 //
@@ -8,6 +8,9 @@
 //                     s     {m, E, N, z, y, p, ...}                     my state (≈6 Hz while moving)
 //                     ping  {E, N, z}                                   drop a beacon for everyone
 //                     summon{E, N, z, y}                                host only: bring everyone here
+//                     env   {env}   follow {on}                       host only: shared sky/rain, Follow me
+//                     lock  {on}    kick {id}                           host only: lock the room, remove someone
+//                     chat  {text}  emo {e}                             short message / emoji reaction
 //                     hb    {}                                          keep-alive when idle
 //   server → client   welcome {you, host, players, hasArea}  · roster {players}  · area {name, size, from} + binary
 //                     S {p: {id: state}}  (batched ≤ 10 Hz)  · ping {from, E, N, z}  · summon {...}  · err {msg}
@@ -43,6 +46,9 @@ export class Room {
     this.pending = {};               // id → latest state, flushed in batches
     this.timer = null;
     this.colorNext = 0;
+    this.locked = false;
+    this.known = new Set();          // ids that have been in the room (they may come back while it's locked)
+    this.banned = new Set();         // ids the host removed
   }
 
   async fetch(req) {
@@ -99,6 +105,9 @@ export class Room {
       case 'hello': {
         const id = String(m.id || '').slice(0, 32).replace(/[^\w-]/g, '');
         if (!id) return this.send(info, { t: 'err', msg: 'missing id' });
+        if (this.banned.has(id)) { this.send(info, { t: 'kicked' }); return info.ws.close(4003, 'removed'); }
+        const isHostBack = id === this.hostId;
+        if (this.locked && !this.known.has(id) && !isHostBack) { this.send(info, { t: 'err', msg: 'This room is locked', fatal: true }); return info.ws.close(4004, 'locked'); }
         if (this.roster().length >= MAX_PLAYERS && ![...this.peers].some(p => p.id === id)) { this.send(info, { t: 'err', msg: 'Room is full', fatal: true }); return info.ws.close(4001, 'full'); }
         for (const p of this.peers) if (p !== info && p.id === id) { p.id = null; try { p.ws.close(4000, 'replaced'); } catch (e) {} }   // same player reconnecting
         info.id = id;
@@ -108,9 +117,12 @@ export class Room {
           if (this.hostId && this.hostId !== id && this.hostOnline()) { info.role = 'guest'; this.send(info, { t: 'err', msg: 'This room already has a host — joined as a guest' }); }
           else this.hostId = id;
         }
-        info.color = COLORS[this.colorNext++ % COLORS.length];
-        this.send(info, { t: 'welcome', you: id, color: info.color, host: this.hostId, hostOnline: this.hostOnline(), players: this.roster(), hasArea: !!this.area, states: this.pending, env: this.env || null, follow: this.follow || null });
-        if (this.area && this.area.from !== id) { this.send(info, { t: 'area', name: this.area.name, size: this.area.size, from: this.area.from }); this.send(info, this.area.buf); }
+        info.color = (this.colorOf ||= new Map()).get(id) || COLORS[this.colorNext++ % COLORS.length];   // same colour when you come back
+        this.colorOf.set(id, info.color);
+        this.known.add(id);
+        this.send(info, { t: 'welcome', you: id, color: info.color, host: this.hostId, hostOnline: this.hostOnline(), players: this.roster(), hasArea: !!this.area, states: this.pending, env: this.env || null, follow: this.follow || null, locked: this.locked });
+        if (this.area && m.have !== `${this.area.name}:${this.area.size}`) {   // skipped if they already have this exact area
+          this.send(info, { t: 'area', name: this.area.name, size: this.area.size, from: this.area.from }); this.send(info, this.area.buf); }
         this.broadcast({ t: 'roster', players: this.roster(), host: this.hostId, hostOnline: this.hostOnline() });
         return;
       }
@@ -148,6 +160,30 @@ export class Room {
         this.follow = m.on ? { on: true, at: Date.now() } : null;
         this.broadcast({ t: 'follow', on: !!m.on }, info);
         return;
+      case 'lock':
+        if (info.id !== this.hostId) return;
+        this.locked = !!m.on;
+        this.broadcast({ t: 'lock', on: this.locked });
+        return;
+      case 'kick': {
+        if (info.id !== this.hostId || !m.id || m.id === info.id) return;
+        this.banned.add(String(m.id));
+        for (const p of this.peers) if (p.id === m.id) { this.send(p, { t: 'kicked' }); try { p.ws.close(4003, 'removed'); } catch (e) {} this.leave(p); }
+        return;
+      }
+      case 'chat': case 'emo': {
+        const now = Date.now();
+        if (now - (info.lastSay || 0) < 700) return;
+        info.lastSay = now;
+        if (m.t === 'chat') {
+          const text = String(m.text || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 140);
+          if (text) this.broadcast({ t: 'chat', from: info.id, name: info.name, color: info.color, text });
+        } else {
+          const e = String(m.e || '');
+          if (['👍', '👀', '⚠️', '❓', '👏', '😂'].includes(e)) this.broadcast({ t: 'emo', from: info.id, name: info.name, color: info.color, e });
+        }
+        return;
+      }
       case 'hb':
         return;
     }
@@ -173,6 +209,6 @@ export class Room {
       delete this.pending[info.id];
       this.broadcast({ t: 'roster', players: this.roster(), host: this.hostId, hostOnline: this.hostOnline(), left: info.id });
     }
-    if (!this.roster().length) { this.area = null; this.env = null; this.follow = null; this.pending = {}; this.hostId = null; this.colorNext = 0; }   // empty room: forget everything
+    if (!this.roster().length) { this.area = null; this.env = null; this.follow = null; this.locked = false; this.known.clear(); this.banned.clear(); this.colorOf?.clear(); this.pending = {}; this.hostId = null; this.colorNext = 0; }   // empty room: forget everything
   }
 }
