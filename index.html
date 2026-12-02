@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Slope Walk v15a — LiDAR DEM site viewer</title>
+<title>Slope Walk v15b — LiDAR DEM site viewer</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -54,6 +54,11 @@
   #goRes .r{padding:4px 8px;border-radius:6px;cursor:pointer;font-size:12px}
   #goRes .r:hover{background:#1a2329}
   #side{overflow-y:auto}
+  #followBar{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:60;display:flex;gap:10px;align-items:center;background:#0f1418e6;border:1px solid var(--acc);color:#fff;border-radius:999px;padding:6px 8px 6px 14px;font-size:13px;box-shadow:0 4px 18px #0007}
+  #followBar.hidden{display:none}
+  #followBar button{padding:4px 12px;border-radius:999px}
+  #mpFollow.on{background:var(--acc);color:#111;border-color:var(--acc)}
+  body.mp-envlock #todBtn,body.mp-envlock #rainBtn,body.mp-envlock #todGrp,body.mp-envlock #rainGrp{pointer-events:none;opacity:.55}
   #sitesSec{flex:1;display:flex;flex-direction:column;min-height:240px}
   #siteList{flex:1;overflow:auto;margin:8px -6px 0;padding:0 6px}
   .site{padding:6px 8px;border-radius:7px;cursor:pointer;display:flex;gap:8px;align-items:flex-start;border:1px solid transparent}
@@ -305,12 +310,14 @@
       <div class="row" style="margin-top:6px">
         <button id="mpPing" title="Drop a beacon everyone sees (G)">📍 Ping</button>
         <button id="mpSummon" class="hostOnly" title="Move every guest to where you are">Bring everyone here</button>
+        <button id="mpFollow" class="hostOnly" title="Everyone's camera follows you until you stop (or they tap Stop)">👁 Follow me</button>
         <button id="mpShowQR" class="hostOnly" title="Show the join QR code">QR</button>
         <button id="mpLeave">Leave</button>
       </div>
     </div>
   </div>
 
+  <div id="followBar" class="hidden"><span id="followTxt">👁 Following</span><button id="followStop">Stop</button></div>
   <div class="sec" id="sitesSec">
     <h3>Sites</h3>
     <div class="row">
@@ -3738,7 +3745,7 @@ const MP = (() => {
   if (!myId) { myId = rid(10); try { sessionStorage.setItem('sw.mpid', myId); } catch (e) {} }
   const st = { ws: null, code: '', role: null, want: false, tries: 0, color: '#e0a43a', hostId: null, hostOnline: false,
                players: new Map(), expect: null, sentFor: null, lastSend: 0, last: null, lastHb: 0, pingArmed: false,
-               queue: null, placed: false, lastPing: null };
+               queue: null, placed: false, lastPing: null, env: null, envSent: '', envT: 0, following: false, followAt: null };
   const avatars = new Map();             // id → { g, lbl, snaps: [{t, E, N, z, y, m}], mk }
   const pingGroup = new THREE.Group(); scene.add(pingGroup);
   const pings = [];
@@ -3783,6 +3790,8 @@ const MP = (() => {
     document.body.classList.remove('mp', 'mp-host', 'mp-guest');
     $('mpStart').classList.remove('hidden'); $('mpLive').classList.add('hidden'); $('mpQR').classList.add('hidden');
     armPing(false); TOUCHUI.applyMode(mode);
+    stopFollow(); st.env = null; st.envSent = ''; st.followOn = false; document.body.classList.remove('mp-envlock');
+    $('mpFollow').classList.remove('on'); $('mpFollow').textContent = '👁 Follow me';
     if (!quiet) toast('Left the room', 1500);
   }
   function status(t) { $('mpStat').innerHTML = t; }
@@ -3797,11 +3806,14 @@ const MP = (() => {
         st.color = m.color; st.hostId = m.host; st.hostOnline = m.hostOnline;
         roster(m.players);
         for (const [id, s] of Object.entries(m.states || {})) if (id !== myId) snap(id, s);
+        if (st.role === 'host') st.envSent = '';                          // re-send my sky/rain to the room
+        else { if (m.env) gotEnv(m.env); if (m.follow?.on) st.followAt = true; }
         if (st.role === 'host') { if (!m.hasArea || st.sentFor !== T) shareArea(); }
         else if (!m.hasArea) status(st.hostOnline ? 'Waiting for the host to share an area…' : 'Waiting for the host…');
         break;
       case 'roster':
         st.hostId = m.host; st.hostOnline = m.hostOnline;
+        if (st.following && !st.hostOnline) stopFollow('The host went offline');
         if (m.left && m.left !== myId) { const p = st.players.get(m.left); if (p) toast(`${p.name} left`, 1500); dropAvatar(m.left); }
         roster(m.players, true);
         break;
@@ -3813,6 +3825,8 @@ const MP = (() => {
       case 'S': for (const [id, s] of Object.entries(m.p)) if (id !== myId) snap(id, s); break;
       case 'ping': showPing(m); break;
       case 'summon': if (st.role === 'guest') summoned(m); break;
+      case 'env': if (st.role === 'guest') gotEnv(m.env); break;
+      case 'follow': if (st.role === 'guest') { if (m.on) startFollow(true); else stopFollow('The host stopped Follow me'); } break;
       case 'err': toast(m.msg, 4000); if (m.fatal) leave(true); break;
     }
   }
@@ -3830,7 +3844,7 @@ const MP = (() => {
     status(st.role === 'host' ? `${roomTxt} · you are hosting` : `${roomTxt}${st.hostOnline ? '' : ' · host offline'}`);
     $('mpPlayers').innerHTML = [...st.players.values()].map(p => {
       const s = avatars.get(p.id)?.snaps.at(-1);
-      return `<div class="mpP" data-id="${esc(p.id)}"><i style="background:${esc(p.color)}"></i>${esc(p.name)}${p.id === myId ? ' (you)' : ''}${p.host ? ' ⭐' : ''}<span class="k">${s ? ICON[s.m] || '' : ''}</span></div>`;
+      return `<div class="mpP" data-id="${esc(p.id)}"><i style="background:${esc(p.color)}"></i>${esc(p.name)}${p.id === myId ? ' (you)' : ''}${p.host ? ' ⭐' : ''}<span class="k">${s ? (s.m === 'watch' ? '👁' : ICON[s.m] || '') : ''}</span></div>`;
     }).join('');
     for (const el of $('mpPlayers').querySelectorAll('.mpP')) el.onclick = () => goTo(el.dataset.id);
     if (st.role === 'host') drawQR();
@@ -3867,6 +3881,8 @@ const MP = (() => {
     else placeNear(T.center[0], T.center[1], 0);
     st.placed = true;
     renderPlayers();
+    if (st.env) applyEnv();
+    if (st.followAt === true) startFollow(false);
     if (st.queue) { const q = st.queue; st.queue = null; receiveArea(q); }
   }
   function placeAt(E, N, faceE, m = 'walk', faceN) {
@@ -3897,10 +3913,11 @@ const MP = (() => {
   }
 
   // ---------- my state ----------
+  const ea = new THREE.Euler();
   function selfAbs() {
     if (!T) return null;
-    if (mode === 'drive' && truck) return { m: 'drive', E: truck.pos.x + T.cx, N: T.cy - truck.pos.z, z: truck.pos.y - TRK.cgH + T.z0, y: truck.yaw };
-    if (mode === 'heli' && heli) return { m: 'heli', E: heli.pos.x + T.cx, N: T.cy - heli.pos.z, z: heli.pos.y - HELI.skidH + T.z0, y: heli.yaw };
+    if (mode === 'drive' && truck) { ea.setFromQuaternion(truckGroup.quaternion, 'YXZ'); return { m: 'drive', E: truck.pos.x + T.cx, N: T.cy - truck.pos.z, z: truck.pos.y - TRK.cgH + T.z0, y: truck.yaw, p: ea.x, r: ea.z }; }
+    if (mode === 'heli' && heli) { ea.setFromQuaternion(heliGroup.quaternion, 'YXZ'); return { m: 'heli', E: heli.pos.x + T.cx, N: T.cy - heli.pos.z, z: heli.pos.y - HELI.skidH + T.z0, y: heli.yaw, p: ea.x, r: ea.z }; }
     camera.getWorldDirection(tf);
     const yaw = Math.atan2(tf.x, -tf.z), pitch = Math.asin(Math.max(-1, Math.min(1, tf.y)));
     if (mode === 'orbit') { const t = orbit.target; return { m: 'orbit', E: t.x + T.cx, N: T.cy - t.z, z: t.y / vex + T.z0, y: yaw, p: pitch }; }
@@ -3909,12 +3926,13 @@ const MP = (() => {
   }
   function sendState(now) {
     if (!active() || !T || !st.placed && st.role === 'guest') return;
-    const s = selfAbs(); if (!s) return;
+    let s = selfAbs(); if (!s) return;
+    if (st.following) s = { ...(st.last && st.last.m !== 'orbit' ? st.last : s), m: 'watch' };   // watching the host: my walker steps out of the way
     const l = st.last;
-    const moved = !l || st.force || l.m !== s.m || Math.hypot(s.E - l.E, s.N - l.N) > 0.05 || Math.abs(s.z - l.z) > 0.05 || Math.abs(wrapPI(s.y - l.y)) > 0.03;
+    const moved = !l || st.force || l.m !== s.m || Math.hypot(s.E - l.E, s.N - l.N) > 0.05 || Math.abs(s.z - l.z) > 0.05 || Math.abs(wrapPI(s.y - l.y)) > 0.03 || Math.abs((s.p || 0) - (l.p || 0)) > 0.03 || Math.abs((s.r || 0) - (l.r || 0)) > 0.03;
     if (moved && now - st.lastSend >= 150) {
       const r = v => Math.round(v * 100) / 100;
-      send({ t: 's', m: s.m, E: r(s.E), N: r(s.N), z: r(s.z), y: Math.round(s.y * 1000) / 1000, p: s.p != null ? Math.round(s.p * 1000) / 1000 : undefined });
+      send({ t: 's', m: s.m, E: r(s.E), N: r(s.N), z: r(s.z), y: Math.round(s.y * 1000) / 1000, p: s.p != null ? Math.round(s.p * 1000) / 1000 : undefined, r: s.r != null ? Math.round(s.r * 1000) / 1000 : undefined });
       st.last = s; st.lastSend = now; st.lastHb = now; st.force = false;
     } else if (now - st.lastHb > 2000) { st.force = true; st.lastHb = now; }   // idle: re-send my position every 2 s (late joiners find me)
   }
@@ -3940,18 +3958,35 @@ const MP = (() => {
     const lbl = new CSS2DObject(el); lbl.position.y = 2.05; g.add(lbl);
     g.visible = false; scene.add(g);
     const mk = L.circleMarker([0, 0], { radius: 6, color: '#0f1418', weight: 1.5, fillColor: color, fillOpacity: 1, interactive: false });
-    const a = { g, body, lbl, el, snaps: [], mk, vest };
+    const a = { g, body, lbl, el, snaps: [], mk, vest, ring, veh: null };
     avatars.set(id, a); return a;
+  }
+  // other people's trucks and helicopters: copies of my own models, minus the lights (lights are costly per pixel)
+  function vehicleFor(a, m) {
+    if (a.veh && a.veh.m === m) return a.veh;
+    if (a.veh) { a.g.remove(a.veh.g); a.veh.dispose(); a.veh = null; }
+    const src = m === 'drive' ? truckGroup : heliGroup;
+    const g = src.clone(true);
+    const kill = []; g.traverse(o => { if (o.isLight || (o.isMesh && o.material && o.material.opacity < 0.1 && o.material.transparent)) kill.push(o); });
+    for (const o of kill) { o.parent.remove(o); if (o.target) o.target.parent?.remove(o.target); }
+    g.visible = true; g.position.set(0, 0, 0); g.quaternion.identity();
+    // my colour on the paint: one tinted copy of the accent material
+    const accentHex = 0xe0a43a, mine = new THREE.MeshLambertMaterial({ color: a.vest.color });
+    g.traverse(o => { if (o.isMesh && o.material && o.material.color && o.material.color.getHex() === accentHex) o.material = mine; });
+    const rotor = m === 'heli' ? g.children[heliGroup.children.indexOf(heliParts.rotor)] : null;
+    const veh = { m, g, rotor, lift: m === 'drive' ? TRK.cgH : HELI.skidH, lblY: m === 'drive' ? 3.0 : 3.4, dispose: () => mine.dispose() };
+    a.g.add(g); a.veh = veh; return veh;
   }
   function dropAvatar(id) {
     const a = avatars.get(id); if (!a) return;
     scene.remove(a.g); a.el.remove(); a.vest.dispose(); a.g.children.forEach(o => o.material && o.material !== a.vest && !Object.values(AV_MAT).includes(o.material) && o.material.dispose());
+    if (a.veh) a.veh.dispose();
     map.removeLayer(a.mk); avatars.delete(id);
   }
   function snap(id, s) {
     if (!st.players.has(id) || !Number.isFinite(s.E)) return;
     const a = avatars.get(id) || makeAvatar(id);
-    a.snaps.push({ t: performance.now(), E: s.E, N: s.N, z: s.z, y: s.y || 0, m: s.m || 'walk' });
+    a.snaps.push({ t: performance.now(), E: s.E, N: s.N, z: s.z, y: s.y || 0, p: s.p || 0, r: s.r || 0, m: s.m || 'walk' });
     if (a.snaps.length > 8) a.snaps.shift();
   }
   let lastMap = 0, lastList = 0;
@@ -3963,15 +3998,27 @@ const MP = (() => {
       for (let i = S.length - 1; i >= 0; i--) if (S[i].t <= rt) { s0 = S[i]; s1 = S[Math.min(i + 1, S.length - 1)]; break; }
       const k = s1 === s0 ? 1 : Math.min(1, Math.max(0, (rt - s0.t) / (s1.t - s0.t)));
       const E = s0.E + (s1.E - s0.E) * k, N = s0.N + (s1.N - s0.N) * k, z = s0.z + (s1.z - s0.z) * k, y = s0.y + wrapPI(s1.y - s0.y) * k;
-      const ok = E > T.x0 && E < T.x1 && N > T.y0 && N < T.y1;
+      const pt = s0.p + (s1.p - s0.p) * k, rl = s0.r + (s1.r - s0.r) * k;
+      const ok = s1.m !== 'watch' && E > T.x0 && E < T.x1 && N > T.y0 && N < T.y1;
       a.g.visible = ok;
-      if (!ok) continue;
+      if (!ok) { if (map.hasLayer(a.mk)) map.removeLayer(a.mk); continue; }
       a.g.position.set(E - T.cx, (z - T.z0) * vex, -(N - T.cy));
       a.body.rotation.y = -y;
-      // stay readable from far away (orbit): grow with distance, ≥ 1:1 up close
+      const p = st.players.get(id), m = s1.m, inVeh = m === 'drive' || m === 'heli';
       const d = camera.position.distanceTo(a.g.position);
-      a.g.scale.setScalar(Math.max(1, d / 90));
-      const p = st.players.get(id), m = s1.m;
+      if (inVeh) {
+        const v = vehicleFor(a, m);
+        v.g.visible = true; v.g.position.y = v.lift; v.g.rotation.set(pt, -y, rl, 'YXZ');
+        if (v.rotor) v.rotor.rotation.y = -now * 0.04;          // always spinning: parked helis send no rotor speed
+        a.g.scale.setScalar(Math.max(1, d / 400));
+        a.lbl.position.y = v.lblY + 1;
+      } else {
+        if (a.veh) a.veh.g.visible = false;
+        // stay readable from far away (orbit): grow with distance, ≥ 1:1 up close
+        a.g.scale.setScalar(Math.max(1, d / 90));
+        a.lbl.position.y = 2.05;
+      }
+      a.ring.visible = m !== 'heli';
       const txt = `${ICON[m] && m !== 'walk' ? ICON[m] + ' ' : ''}${p ? p.name : '…'}`;
       if (a.el.textContent !== txt) a.el.textContent = txt;
       a.body.visible = m === 'walk' || m === 'fly' || m === 'orbit';
@@ -3980,6 +4027,65 @@ const MP = (() => {
     if (now - lastMap > 300) lastMap = now;
     if (now - lastList > 2000 && avatars.size) { lastList = now; renderPlayers(); }
   }
+
+  // ---------- shared sky & rain (host decides) ----------
+  function envNow() { return { tod: TOD.env(), rain: WEATHER.env() }; }
+  function frameEnv(now) {
+    if (st.role !== 'host' || now - st.envT < 1000) return;
+    st.envT = now;
+    const e = envNow(), j = JSON.stringify(e);
+    if (j !== st.envSent) { send({ t: 'env', env: e }); st.envSent = j; }
+  }
+  function gotEnv(e) { st.env = e; document.body.classList.add('mp-envlock'); if (T) applyEnv(); }
+  function applyEnv() {
+    const e = st.env; if (!e || !T) return;
+    try { if (e.rain) WEATHER.setEnv(e.rain); if (e.tod) TOD.setEnv(e.tod); } catch (err) { console.warn('env', err); }
+  }
+
+  // ---------- follow me ----------
+  const FOLLOW_DIST = { walk: 14, fly: 22, orbit: 30, drive: 26, heli: 55 };
+  function startFollow(announce) {
+    if (st.role !== 'guest') return;
+    if (!T || !st.placed) { st.followAt = true; return; }             // start once I have the area
+    const a = avatars.get(st.hostId), s = a?.snaps.at(-1);
+    if (!a || !s) { st.followAt = true; return; }
+    st.followAt = null; st.following = true; st.followLast = null;
+    if (mode !== 'orbit') setMode('orbit');
+    const host = st.players.get(st.hostId);
+    $('followTxt').textContent = `👁 Following ${host ? host.name : 'the host'}`;
+    $('followBar').classList.remove('hidden');
+    if (announce) toast(`Following ${host ? host.name : 'the host'} — drag to look around, Stop to roam`, 3500);
+  }
+  function stopFollow(msg) {
+    st.followAt = null;
+    if (!st.following) return;
+    st.following = false; $('followBar').classList.add('hidden');
+    if (msg) toast(msg, 2000);
+  }
+  const fv = new THREE.Vector3();
+  function frameFollow() {
+    if (st.followAt === true && st.placed && avatars.get(st.hostId)?.snaps.length) startFollow(false);
+    if (!st.following) return;
+    if (mode !== 'orbit') return stopFollow();                          // I picked another mode myself
+    const a = avatars.get(st.hostId); if (!a || !a.g.visible) return;
+    const s = a.snaps.at(-1);
+    fv.copy(a.g.position); fv.y += (s.m === 'heli' ? HELI.skidH : s.m === 'drive' ? 1.2 : 1.0);
+    if (!st.followLast) {                                               // first frame: sit behind and above the host
+      const dist = FOLLOW_DIST[s.m] || 20, y = s.y || 0;
+      camera.position.set(fv.x - Math.sin(y) * dist, fv.y + dist * 0.55, fv.z + Math.cos(y) * dist);
+      st.followLast = fv.clone();
+    } else camera.position.add(tf.subVectors(fv, st.followLast));      // carry my viewpoint along with the host
+    st.followLast.copy(fv);
+    orbit.target.copy(fv); orbit.update();
+  }
+  $('followStop').onclick = e => { e.currentTarget.blur(); stopFollow(); };
+  $('mpFollow').onclick = e => {
+    e.currentTarget.blur();
+    st.followOn = !st.followOn; e.currentTarget.classList.toggle('on', st.followOn);
+    e.currentTarget.textContent = st.followOn ? '👁 Stop follow' : '👁 Follow me';
+    send({ t: 'follow', on: st.followOn });
+    toast(st.followOn ? 'Everyone is following you' : 'Follow me off', 1800);
+  };
 
   // ---------- ping ----------
   function armPing(v) { st.pingArmed = v; $('pingBtn').classList.toggle('on', v); $('mpPing').classList.toggle('on', v); }
@@ -4120,10 +4226,10 @@ const MP = (() => {
 
   return {
     get active() { return active(); }, get role() { return st.role; },
-    _drop() { const w = st.ws; if (!w) return; st.ws = null; try { w.close(4999); } catch (e) {} status('Connection lost — reconnecting…'); retry(); }, get _code() { return st.code; }, get _players() { return [...st.players.values()].map(p => p.name); }, get _avatars() { return [...avatars.entries()].map(([id, a]) => ({ id, vis: a.g.visible, x: a.g.position.x, z: a.g.position.z, n: a.snaps.length })); }, get _pings() { return pings.length; },
+    _drop() { const w = st.ws; if (!w) return; st.ws = null; try { w.close(4999); } catch (e) {} status('Connection lost — reconnecting…'); retry(); }, get _code() { return st.code; }, get _players() { return [...st.players.values()].map(p => p.name); }, get _avatars() { return [...avatars.entries()].map(([id, a]) => ({ id, vis: a.g.visible, x: a.g.position.x, z: a.g.position.z, n: a.snaps.length })); }, get _pings() { return pings.length; }, get _follow() { return st.following; }, _env: () => ({ tod: TOD.env(), rain: WEATHER.env() }), get _veh() { return [...avatars.values()].map(a => a.veh ? a.veh.m + ':' + a.veh.g.visible + ':' + (a.veh.g.position.y).toFixed(2) : 'none'); },
     onTerrain, pingHere, _pingAt: (E, N) => pingAt(E, N),
     frame(now) { if (st.queue && !loading) { const q = st.queue; st.queue = null; receiveArea(q); }   // an area that arrived while something else was loading
-      if (!active() && !avatars.size) return; sendState(now); frameAvatars(now); framePings(now); },
+      if (!active() && !avatars.size) return; sendState(now); frameEnv(now); frameFollow(); frameAvatars(now); framePings(now); },
     hostCanShare() { $('mpHost').disabled = !T; },
   };
 })();
@@ -4263,7 +4369,16 @@ const TOD = (() => {
     get night() { return st.night; },
     refresh: apply,
     fogFix() { if (scene.fog) scene.fog.color.copy(SKY); atmosFog(); },
-    reapply() { if (st.on) apply(); else restore(); },   // rebuild sky/light from scratch (weather changed)
+    reapply() { if (st.on) apply(); else restore(); },
+    env() { return { on: st.on, min: Math.round(st.min), date: $('todDate').value }; },
+    setEnv(e) {                                          // multiplayer: the host's clock
+      if (!!e.on !== st.on) setOn(!!e.on);
+      if (!st.on) return;
+      st.play = false; $('todPlay').textContent = '▶';
+      if (e.date && /^\d{4}-\d\d-\d\d$/.test(e.date)) $('todDate').value = e.date;
+      if (Number.isFinite(e.min)) { st.min = Math.max(0, Math.min(1435, e.min)); $('tod').value = st.min; }
+      apply();
+    },   // rebuild sky/light from scratch (weather changed)
     lampToggle() {
       if (!st.on) { toast('Turn on 🌗 day & night first', 1500); return; }
       if (!PERF.spot) { toast('Lights are off on phones to keep it smooth', 1800); return; }
@@ -4580,14 +4695,14 @@ const WEATHER = (() => {
     const k = on ? r : 0;
     f.color.copy(SKY); f.near = f.base[0] * (1 - 0.8 * k); f.far = f.base[1] * (1 - 0.7 * k);
   };
-  function setOn(v) {
+  function setOn(v, quiet) {
     if (v && !T) { toast('Load terrain first', 1500); return; }
     on = v; lines.visible = v;
     $('rainBtn').classList.toggle('on', v); $('rainGrp').classList.toggle('hidden', !v);
     WATER.setRain(v ? r : 0);
     if (v) {
       WATER.startRain(); WATER.ensureOn();
-      toast('Rain: smaller channels light up as it gets heavier and ponds fill over time. Screening visual, not a runoff model.', 5000);
+      if (!quiet) toast('Rain: smaller channels light up as it gets heavier and ponds fill over time. Screening visual, not a runoff model.', 5000);
     }
     TOD.reapply();
   }
@@ -4596,6 +4711,12 @@ const WEATHER = (() => {
   const drift = new THREE.Vector3();
   return {
     get on() { return on; },
+    env() { return { on, r: Math.round(r * 100) / 100 }; },
+    setEnv(e) {                                          // multiplayer: the host's rain
+      const nr = Math.max(0.05, Math.min(1, +e.r || 0.5));
+      if (nr !== r) { r = nr; $('rain').value = Math.round(r * 100); $('rainV').textContent = label(r); if (on) { WATER.setRain(r); TOD.reapply(); } }
+      if (!!e.on !== on) setOn(!!e.on, true);
+    },
     frame(dt) {
       // wet ground darkens while it rains and dries slowly after
       wet += ((on ? r : 0) - wet) * Math.min(1, dt * (on ? 0.12 : 0.025));

@@ -109,7 +109,7 @@ export class Room {
           else this.hostId = id;
         }
         info.color = COLORS[this.colorNext++ % COLORS.length];
-        this.send(info, { t: 'welcome', you: id, color: info.color, host: this.hostId, hostOnline: this.hostOnline(), players: this.roster(), hasArea: !!this.area, states: this.pending });
+        this.send(info, { t: 'welcome', you: id, color: info.color, host: this.hostId, hostOnline: this.hostOnline(), players: this.roster(), hasArea: !!this.area, states: this.pending, env: this.env || null, follow: this.follow || null });
         if (this.area && this.area.from !== id) { this.send(info, { t: 'area', name: this.area.name, size: this.area.size, from: this.area.from }); this.send(info, this.area.buf); }
         this.broadcast({ t: 'roster', players: this.roster(), host: this.hostId, hostOnline: this.hostOnline() });
         return;
@@ -120,7 +120,7 @@ export class Room {
         return;
       case 's': {
         const st = { m: String(m.m || 'walk').slice(0, 8) };
-        for (const k of ['E', 'N', 'z', 'y', 'p']) if (Number.isFinite(m[k])) st[k] = m[k];
+        for (const k of ['E', 'N', 'z', 'y', 'p', 'r']) if (Number.isFinite(m[k])) st[k] = m[k];
         if (m.v && typeof m.v === 'object') st.v = m.v;
         this.pending[info.id] = st;
         this.schedule();
@@ -136,6 +136,17 @@ export class Room {
       case 'summon':
         if (info.id !== this.hostId) return;
         if ([m.E, m.N, m.z].every(Number.isFinite)) this.broadcast({ t: 'summon', E: m.E, N: m.N, z: m.z, y: Number.isFinite(m.y) ? m.y : 0 }, info);
+        return;
+      case 'env': {                                          // host's time of day / rain; kept for late joiners
+        if (info.id !== this.hostId || !m.env || typeof m.env !== 'object') return;
+        this.env = m.env;
+        this.broadcast({ t: 'env', env: m.env }, info);
+        return;
+      }
+      case 'follow':                                         // host: "follow me" on/off
+        if (info.id !== this.hostId) return;
+        this.follow = m.on ? { on: true, at: Date.now() } : null;
+        this.broadcast({ t: 'follow', on: !!m.on }, info);
         return;
       case 'hb':
         return;
@@ -162,6 +173,6 @@ export class Room {
       delete this.pending[info.id];
       this.broadcast({ t: 'roster', players: this.roster(), host: this.hostId, hostOnline: this.hostOnline(), left: info.id });
     }
-    if (!this.roster().length) { this.area = null; this.pending = {}; this.hostId = null; this.colorNext = 0; }   // empty room: forget everything
+    if (!this.roster().length) { this.area = null; this.env = null; this.follow = null; this.pending = {}; this.hostId = null; this.colorNext = 0; }   // empty room: forget everything
   }
 }
