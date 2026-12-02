@@ -3730,7 +3730,7 @@ const AREA = (() => {
 // ======================================================================
 // Positions travel as absolute E / N / elevation (true metres), so they survive area changes and Vert ×.
 // Each device runs its own movement; others are drawn ≈150 ms in the past and blended between updates.
-const RELAY = (Q.get('relay') || 'wss://slope-walk-relay.jojocode1.workers.dev').replace(/\/$/, '');
+const RELAY = (Q.get('relay') || 'wss://slope-walk-relay.josephdtnguyen.workers.dev').replace(/\/$/, '');
 const MP = (() => {
   const ALPH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   const rid = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => ALPH[b % ALPH.length]).join('');
