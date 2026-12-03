@@ -364,23 +364,38 @@
   #phView .nav{position:fixed;top:46%;transform:translateY(-50%)}
   #phView .nav.l{left:18px} #phView .nav.r{right:18px}
   #phView .x{position:fixed;top:18px;right:18px}
-  /* gallery ring: nearby photos on an arc under the open one */
-  #phRingG{position:fixed;left:50%;bottom:0;width:0;height:0;z-index:2}
-  #phRingG button{position:absolute;width:46px;height:46px;margin:-23px 0 0 -23px;padding:0;border:0;border-radius:50%;overflow:hidden;cursor:pointer;background:#1c252b;
-    box-shadow:0 0 0 1px rgba(255,255,255,.18),0 6px 14px -6px #000;opacity:0;transform:translate(var(--x),var(--y)) scale(.6);transition:transform .45s cubic-bezier(.16,1,.3,1) var(--d),opacity .3s ease var(--d),box-shadow .2s}
-  #phView.on #phRingG button{opacity:.85;transform:translate(var(--x),var(--y)) scale(1)}
-  #phRingG button:hover,#phRingG button:focus-visible{opacity:1;box-shadow:0 0 0 2px #4fd1c5,0 6px 14px -6px #000;outline:0}
-  #phRingG button.cur{opacity:1;box-shadow:0 0 0 2px #fff,0 0 14px rgba(79,209,197,.7)}
-  #phRingG img{width:100%;height:100%;object-fit:cover;display:block}
-  #phView .cap{bottom:96px}
-  #phImg{top:43%;height:calc(100vh - 230px)}
+  /* reel: every photo on this terrain in time order, under the open one; fades away when you stop touching anything */
+  #phReel{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:8px 14px;border-radius:20px;z-index:2;max-width:min(94vw,1000px);
+    background:rgba(15,20,24,.6);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 0 0 1px rgba(255,255,255,.1),0 18px 36px -20px #000;transition:opacity .45s ease,transform .45s cubic-bezier(.16,1,.3,1)}
+  #phReel.idle{opacity:0;transform:translateX(-50%) translateY(18px);pointer-events:none}
+  #phReelS{display:flex;gap:8px;align-items:center;overflow-x:auto;scrollbar-width:none;padding:6px 6px;min-width:0;height:76px}
+  #phReelS::-webkit-scrollbar{display:none}
+  #phReelS button{flex:none;width:52px;height:52px;padding:0;border:0;border-radius:12px;overflow:hidden;cursor:pointer;background:#1c252b;opacity:.6;box-shadow:0 0 0 1px rgba(255,255,255,.18);transition:width .2s,height .2s,opacity .2s,box-shadow .2s}
+  #phReelS button.cur{width:64px;height:64px;opacity:1;box-shadow:0 0 0 2px #fff,0 0 0 5px rgba(58,160,224,.55)}
+  #phReelS button:hover,#phReelS button:focus-visible{opacity:1;outline:0}
+  #phReelS img{width:100%;height:100%;object-fit:cover;display:block}
+  #phReelN{display:flex;flex-direction:column;gap:2px;padding-left:12px;border-left:1px solid rgba(255,255,255,.12);white-space:nowrap;color:#e6ecef}
+  #phReelN b{font-size:15px;font-weight:600} #phReelN span{font-size:11.5px;color:#a9b6be}
+  html.phone #phReelS{display:none}
+  html.phone #phReel{padding:6px 12px} html.phone #phReelN{border:0;padding:0}
+  #phTag{position:fixed;z-index:8;pointer-events:none;transform:translate(-50%,-100%);padding:6px 10px;border-radius:10px;background:rgba(15,20,24,.66);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    box-shadow:0 0 0 1px rgba(255,255,255,.1);font-size:12px;line-height:1.35;white-space:nowrap;color:#e6ecef}
+  #phTag .s{color:#b7c4cc} #phTag.hidden{display:none}
+  #phYears{flex-wrap:wrap}
+  #phList .grp{display:flex;align-items:center;gap:8px;padding:7px 6px 5px;font-size:12px;font-weight:600;cursor:pointer;border-radius:8px;color:#dfe6ea}
+  #phList .grp:hover{background:rgba(255,255,255,.05)}
+  #phList .grp .n{margin-left:auto;font-weight:400;color:var(--mute);font-size:11px}
+  #phList .grp .ch{transition:transform .2s;opacity:.7} #phList .grp.open .ch{transform:rotate(90deg)}
+  #phView .cap{bottom:118px}
+  #phImg{top:42%;height:calc(100vh - 260px)}
+  html.phone #phView .cap{bottom:64px} html.phone #phImg{height:calc(100vh - 150px)}
   #phView .nav{top:43%}
   #phView .side{position:fixed;left:18px;top:18px;display:flex;gap:8px}
   /* sightline view: the photo shrinks to a card so the terrain (and the view cone) shows */
   #phView.pip{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;pointer-events:none}
   #phView.pip > *{pointer-events:auto}
   #phView.pip #phImg{left:auto;right:18px;top:auto;bottom:18px;width:min(34vw,520px);height:min(26vw,360px);transform:none;animation:none;border-radius:14px;box-shadow:0 20px 40px -14px #000;background:#0c1114}
-  #phView.pip .cap,#phView.pip #phRingG,#phView.pip .nav{display:none}
+  #phView.pip .cap,#phView.pip #phReel,#phView.pip .nav{display:none}
   #phView.pip .x{top:auto;right:26px;bottom:calc(min(26vw,360px) + 28px)}
   #phView.pip .side{left:auto;top:auto;right:78px;bottom:calc(min(26vw,360px) + 28px)}
   #phList{max-height:40vh;overflow:auto;margin:8px -6px 0;padding:0 6px}
@@ -475,7 +490,8 @@
   #p_mp #mpLive .row button.danger:hover{border-color:rgba(255,140,120,.5)!important}
   #p_mp #mpHost{height:38px}
   /* photos panel: just link + show/hide */
-  #p_photos .group,#phList{display:none!important}
+  #p_photos .group:not(#phYearsG),#phList{display:none!important}
+  #phYearsG.hidden{display:none}
   /* fullscreen */
   #tFull.hidden{display:none}
   #tFull .t{display:none}
@@ -5729,7 +5745,8 @@ const PHOTOS = (() => {
   const P = $('p_photos');
   P.insertAdjacentHTML('beforeend', `
     <div class="row"><button class="primary" id="phOpen">Link photo folder…</button><button id="phShow" class="hidden">Hide bubbles</button></div>
-    <div class="stat" id="phStat">JPEG photos with GPS. Read in your browser, never uploaded.</div>
+    <div class="stat" id="phStat">JPEG photos with GPS. Pick a top folder: year and site folders inside it are read too. Read in your browser, never uploaded.</div>
+    <div class="group hidden" id="phYearsG"><label>Years</label><div class="seg" role="group" aria-label="Years shown" id="phYears"></div></div>
     <div class="group" title="Photo altitudes can use a different height datum from the LiDAR. Shift them here if aerial bubbles sit too high or low."><label>Altitude shift</label>
       <input type="range" id="phAlt" min="-40" max="40" step="1" value="0"><span id="phAltV">0 m</span></div>
     <div class="group"><label>Open photos</label><div class="seg" role="group" aria-label="How photos open" id="phStyle"><button type="button" data-s="bloom" class="on">Bloom</button><button type="button" data-s="flip">Flip</button></div></div>
@@ -5738,14 +5755,20 @@ const PHOTOS = (() => {
   document.body.insertAdjacentHTML('beforeend', `<div id="phView" class="hidden" role="dialog" aria-label="Photo">
       <button class="gb x" id="phX" title="Close (Esc / B)">✕</button><div class="side"><button class="gb" id="phSight" title="Show where this photo looks on the terrain (S)"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17L3 5a11 11 0 0 1 14 0z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="10" cy="17" r="1.6" fill="currentColor"/></svg><span class="t">Sightline</span></button></div><button class="gb nav l" id="phPrev" title="Previous (←)">‹</button><button class="gb nav r" id="phNext" title="Next (→)">›</button>
       <img id="phImg" alt=""><div class="cap" id="phCap"></div>
-      <div id="phRingG" aria-label="Nearby photos"></div></div>
-    <div id="phRing"></div><div id="phHint" class="hidden">Click to open photo</div>`);
+      <div id="phReel" aria-label="Photos on this terrain"><div id="phReelS"></div><div id="phReelN"><b id="phReelC"></b><span id="phReelH"></span></div></div></div>
+    <div id="phRing"></div><div id="phHint" class="hidden">Click to open photo</div><div id="phTag" class="hidden"></div>`);
   let list = [], shown = true, altShift = 0, cur = -1, url = null, style = 'bloom';
   try { style = localStorage.getItem('sw.phStyle') || 'bloom'; } catch (e) {}
   const segSet = () => document.querySelectorAll('#phStyle button').forEach(b => b.classList.toggle('on', b.dataset.s === style));
   segSet(); $('phStyle').onclick = e => { const b = e.target.closest('button'); if (!b) return; style = b.dataset.s; segSet(); try { localStorage.setItem('sw.phStyle', style); } catch (err) {} };
   const group = new THREE.Group(); scene.add(group);
-  const lineMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, depthWrite: false });
+  // ground pin: a white ring with a blue dot, always facing you (a flat disc would sink into steep ground)
+  const pinMat = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+    const gr = g.createRadialGradient(32, 32, 8, 32, 32, 31); gr.addColorStop(0, 'rgba(0,0,0,.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    g.fillStyle = '#f4f8fa'; g.beginPath(); g.arc(32, 32, 15, 0, 7); g.fill(); g.fillStyle = '#3aa0e0'; g.beginPath(); g.arc(32, 32, 7, 0, 7); g.fill();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }); })();
+  const wedgeMat = new THREE.MeshBasicMaterial({ color: 0xcfe6f5, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'], compass = d => DIRS[Math.round(((d % 360) + 360) % 360 / 45) % 8];
 
   // ---------- EXIF (GPS + date + orientation) from the first 256 KB ----------
   async function exif(file) {
@@ -5808,24 +5831,42 @@ const PHOTOS = (() => {
       let x = null; try { x = await exif(f); } catch (err) {}
       if (run !== linkGen) return;
       if (!x || !isFinite(x.lat) || !isFinite(x.lon) || (x.lat === 0 && x.lon === 0)) { noGps++; return; }
-      list.push({ file: f, name: f.name, ...x }); if (++n % 25 === 0) $('phStat').textContent = `Reading… ${n}`;
+      list.push({ file: f, name: f.name, ...x, ...where(f, x) }); if (++n % 25 === 0) $('phStat').textContent = `Reading… ${n} of ${files.length}`;
     });
     if (run !== linkGen) return;                        // another folder was linked meanwhile
     reading = false;
     list.sort((a, b) => (a.date || a.name).localeCompare(b.date || b.name));
-    $('phStat').innerHTML = `<b>${list.length}</b> photo${list.length === 1 ? '' : 's'} with GPS` + (noGps ? ` · ${noGps} without GPS skipped` : '') + ' · read in your browser, never uploaded';
+    const nG = new Set(list.map(r => r.grp)).size; hideYears.clear(); open_.clear(); buildYears();
+    $('phStat').innerHTML = `<b>${list.length}</b> photo${list.length === 1 ? '' : 's'} with GPS` + (nG > 1 ? ` in ${nG} folders` : '') + (noGps ? ` · ${noGps} without GPS skipped` : '') + ' · read in your browser, never uploaded';
     $('phShow').classList.remove('hidden');
     await place();
     if (!T && list.length) toast('Photos linked. Load LiDAR around them to see the bubbles (click one in the list).', 4000);
   };
   $('phOpen').onclick = e => { e.currentTarget.blur(); inp.click(); };
+  // top/2024/Site A/IMG.jpg → year 2024, site "Site A". A year folder anywhere in the path counts; otherwise the photo's own date.
+  function where(f, x) {
+    const dirs = (f.webkitRelativePath || '').split('/').slice(1, -1), yi = dirs.findIndex(d => /^(19|20)\d\d$/.test(d));
+    const year = yi >= 0 ? dirs[yi] : (/^\d{4}/.test(x.date || '') ? x.date.slice(0, 4) : 'Undated');
+    const site = dirs.filter((d, i) => i !== yi).join(' / ');
+    return { year, site, grp: year + (site ? ' · ' + site : '') };
+  }
+  // years: one chip each (only when there's more than one); a hidden year drops its bubbles but stays in the list
+  const hideYears = new Set(), open_ = new Set();
+  const shows = r => !hideYears.has(r.year);
+  function buildYears() {
+    const ys = [...new Set(list.map(r => r.year))].sort().reverse();
+    $('phYearsG').classList.toggle('hidden', ys.length < 2);
+    $('phYears').innerHTML = ys.map(y => `<button type="button" data-y="${esc(y)}" class="${hideYears.has(y) ? '' : 'on'}">${esc(y)}</button>`).join('');
+  }
+  $('phYears').onclick = e => { const b = e.target.closest('button'); if (!b) return; b.blur(); const y = b.dataset.y;
+    if (hideYears.has(y)) hideYears.delete(y); else hideYears.add(y); buildYears(); place(); };
   $('phShow').onclick = e => { e.currentTarget.blur(); shown = !shown; group.visible = shown; e.currentTarget.textContent = shown ? 'Hide bubbles' : 'Show bubbles'; kick(); };
   $('phAlt').oninput = e => { altShift = +e.target.value; $('phAltV').textContent = (altShift > 0 ? '+' : '') + altShift + ' m'; for (const r of list) r.base = null; kick(); };
 
   function clear() {
     gen++;                                              // cancel any placement still decoding
-    for (const r of list) { if (r.sp) { r.sp.material.map.dispose(); r.sp.material.dispose(); } if (r.line) r.line.geometry.dispose(); }
-    group.clear(); list = []; $('phList').innerHTML = '';
+    dropBubbles(list);
+    group.clear(); list = []; $('phList').innerHTML = ''; $('phYearsG').classList.add('hidden');
   }
   async function pool(items, n, fn) {                  // run fn over items, at most n at a time
     let i = 0;
@@ -5835,16 +5876,23 @@ const PHOTOS = (() => {
   let placedFor = null;
   let linkGen = 0, reading = false;                     // folder reads have their own number, so a placement starting meanwhile can't cancel them
   let gen = 0;                                          // each placement run has a number; an older run that wakes up late throws its work away
-  function dropBubbles(L) { for (const r of L) { if (r.sp) { group.remove(r.sp); r.sp.material.map.dispose(); r.sp.material.dispose(); r.sp = null; } if (r.line) { group.remove(r.line); r.line.geometry.dispose(); r.line = null; } } }
+  function dropBubbles(L) { for (const r of L) {
+    if (r.sp) { group.remove(r.sp); r.sp.material.map.dispose(); r.sp.material.dispose(); r.sp = null; }
+    if (r.line) { group.remove(r.line); r.line.geometry.dispose(); r.line.material.dispose(); r.line = null; }
+    if (r.pin) { group.remove(r.pin); r.pin = null; }                                     // shared material
+    if (r.wedge) { group.remove(r.wedge); r.wedge.geometry.dispose(); r.wedge = null; }
+    if (r.lab) { group.remove(r.lab); r.lab.material.map.dispose(); r.lab.material.dispose(); r.lab = null; r.labFor = null; } } }
   async function place() {
     const my = ++gen, L = list;
     placedFor = T;
     dropBubbles(L);
     for (const r of list) {
-      [r.E, r.N] = utm(r.lat, r.lon); r.in = !!T && r.E > T.x0 && r.E < T.x1 && r.N > T.y0 && r.N < T.y1;
+      [r.E, r.N] = utm(r.lat, r.lon); r.in = !!T && r.E > T.x0 && r.E < T.x1 && r.N > T.y0 && r.N < T.y1 && shows(r);
       r.base = null; r.o = new THREE.Vector3(); r.v = new THREE.Vector3(); r.ph = Math.random() * 6.28; r.wob = 0.05; r.hov = 0; r.pop = 0;
     }
     renderList();
+    const nIn = list.filter(r => r.in).length;
+    if (nIn > 150) toast(`${nIn} photos on this terrain. Turn off some years in Photos to keep it smooth.`, 4500);
     let k = 0, stale = false;
     await pool(list.filter(r => r.in), 3, async r => {
       if (stale) return;
@@ -5852,20 +5900,32 @@ const PHOTOS = (() => {
       if (my !== gen || L !== list) { tex.dispose(); stale = true; return; }  // superseded by a newer link / area while the photo was decoding
       const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
       r.sp = new THREE.Sprite(mat); r.sp.renderOrder = 5; r.sp.userData.rec = r; group.add(r.sp);
-      r.line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 12 }, () => new THREE.Vector3())), lineMat); r.line.frustumCulled = false; group.add(r.line);
-      const c = $('phList').querySelector(`[data-i="${list.indexOf(r)}"] canvas`); if (c) c.getContext('2d').drawImage(r.thumb, 0, 0, 76, 76);
+      r.line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 12 }, () => new THREE.Vector3())), new THREE.LineBasicMaterial({ color: 0xf4f8fa, transparent: true, opacity: 0.8, depthWrite: false })); r.line.frustumCulled = false; group.add(r.line);
+      r.pin = new THREE.Sprite(pinMat); r.pin.renderOrder = 4; group.add(r.pin);
+      listThumb(r);
       if (++k % 8 === 0) { kick(); await tick(); if (my !== gen || L !== list) stale = true; }
     });
     if (!stale) kick();
   }
+  // the list: one row per folder (year · site), opened by a click; rows inside only exist while open, so thousands of photos stay light
   function renderList() {
-    $('phList').innerHTML = list.map((r, i) => `<div class="it${r.in ? '' : ' out'}" data-i="${i}"><canvas width="76" height="76"></canvas><div style="min-width:0"><div class="t">${esc(r.name)}</div>
-      <div class="s">${r.date ? esc(r.date.slice(0, 16).replace(/^(\d{4}):(\d\d):(\d\d)/, '$1-$2-$3')) + ' · ' : ''}${r.in ? 'on this terrain' : 'outside the loaded area'}</div></div></div>`).join('');
+    const G = new Map(); list.forEach((r, i) => { if (!G.has(r.grp)) G.set(r.grp, []); G.get(r.grp).push(i); });
+    const keys = [...G.keys()].sort((a, b) => b.localeCompare(a)), one = keys.length === 1;
+    $('phList').innerHTML = keys.map(k => { const ix = G.get(k), here = ix.filter(i => list[i].in).length, op = one || open_.has(k) || (!open_.size && here > 0 && here < 60);
+      if (op) open_.add(k);
+      return (one ? '' : `<div class="grp${op ? ' open' : ''}" data-g="${esc(k)}"><span class="ch">›</span><span>${esc(k)}</span><span class="n">${ix.length}${here ? ` · ${here} here` : ''}</span></div>`) +
+        (op ? ix.map(i => { const r = list[i]; return `<div class="it${r.in ? '' : ' out'}" data-i="${i}"><canvas width="76" height="76"></canvas><div style="min-width:0"><div class="t">${esc(r.name)}</div>
+      <div class="s">${r.date ? esc(r.date.slice(0, 16).replace(/^(\d{4}):(\d\d):(\d\d)/, '$1-$2-$3')) + ' · ' : ''}${r.in ? 'on this terrain' : shows(r) ? 'outside the loaded area' : 'year hidden'}</div></div></div>`; }).join('') : '');
+    }).join('');
+    for (const r of list) if (r.thumb) listThumb(r);
   }
+  function listThumb(r) { const c = $('phList').querySelector(`[data-i="${list.indexOf(r)}"] canvas`); if (c && r.thumb) c.getContext('2d').drawImage(r.thumb, 0, 0, 76, 76); }
   $('phList').addEventListener('click', async e => {
+    const g = e.target.closest('.grp'); if (g) { const k = g.dataset.g; if (open_.has(k)) open_.delete(k); else open_.add(k); if (!open_.size) open_.add('\u0000'); renderList(); return; }
     const it = e.target.closest('.it'); if (!it) return; const r = list[+it.dataset.i];
     LAYOUT.close();
     if (r.in) { open(list.indexOf(r)); return; }
+    if (!shows(r)) { hideYears.delete(r.year); buildYears(); }
     if (typeof flyToLL === 'function') await flyToLL(r.lat, r.lon, r.name);
   });
 
@@ -5889,9 +5949,39 @@ const PHOTOS = (() => {
     r.v.x += (n ? dx * n : Math.cos(r.ph)) * k; r.v.y += (n ? dy * n : 0) * k * 0.4 + up * k; r.v.z += (n ? dz * n : Math.sin(r.ph)) * k;
     r.wob = Math.min(0.09, r.wob + k * 0.002); return true;
   }
+  // a fan on the ground at the pin, pointing where the camera faced; it follows the terrain so it doesn't sink into slopes
+  function wedge(r, ox, oz) {
+    const h0 = r.dir * Math.PI / 180, half = 0.5, L = 9, A = 8, pos = [];
+    const pt = (rad, a) => { const x = ox + Math.sin(h0 + a) * rad, z = oz - Math.cos(h0 + a) * rad, g = groundY(x, z); return isFinite(g) ? [x, g * vex + 0.25, z] : null; };
+    for (let j = 0; j < A; j++) { const a0 = -half + 2 * half * j / A, a1 = -half + 2 * half * (j + 1) / A;
+      for (const [r0, r1] of [[0, L / 2], [L / 2, L]]) { const p00 = pt(r0, a0), p01 = pt(r0, a1), p10 = pt(r1, a0), p11 = pt(r1, a1); if (!p00 || !p01 || !p10 || !p11) continue;
+        pos.push(...p00, ...p10, ...p11, ...p00, ...p11, ...p01); } }
+    if (!pos.length) return null;
+    const gm = new THREE.BufferGeometry(); gm.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    const m = new THREE.Mesh(gm, wedgeMat); m.renderOrder = 3; return m;
+  }
+  function textSprite(txt) {
+    const c = document.createElement('canvas'); c.width = 200; c.height = 64; const g = c.getContext('2d');
+    g.fillStyle = 'rgba(15,20,24,.7)'; g.beginPath(); g.roundRect(4, 6, 192, 52, 26); g.fill(); g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 2; g.stroke();
+    g.fillStyle = '#f4f8fa'; g.font = '600 26px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 100, 33);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false })); sp.renderOrder = 6; return sp;
+  }
+  // the hover tag over a bubble: name, date, which way it faces, how far away
+  function tagFor(r) {
+    const el = $('phTag'), b = r && cur < 0 ? bubbleOnScreen(r) : null;
+    if (!b) { el.classList.add('hidden'); return; }
+    if (el.dataset.i !== String(list.indexOf(r))) {
+      el.dataset.i = list.indexOf(r);
+      const dt = r.date ? r.date.slice(0, 10).replace(/^(\d{4}):(\d\d):(\d\d)/, '$1-$2-$3') : '';
+      el.innerHTML = `<div><b>${esc(r.name)}</b></div><div class="s">${[dt, isFinite(r.dir) ? 'facing ' + compass(r.dir) + ' ' + Math.round(r.dir) + '°' : '', '<span class="m"></span>'].filter(Boolean).join(' · ')}</div>`;
+    }
+    const m = el.querySelector('.m'); if (m) m.textContent = Math.round(Math.hypot(camera.position.x - (r.E - T.cx), camera.position.z - (T.cy - r.N))) + ' m';
+    el.style.left = b.x + 'px'; el.style.top = (b.y - b.r - 8) + 'px'; el.classList.remove('hidden');
+  }
   function frame(dt) {
     if (placedFor !== T && list.length && !reading) { place(); return; }
-    if (!T || !shown || !group.children.length) { activeT = 0; return; }
+    if (!T || !shown || !group.children.length) { activeT = 0; $('phTag').classList.add('hidden'); return; }
     dt = Math.min(dt, 0.05);
     const t = performance.now() / 1000, cam = camera.position, R = list.filter(r => r.sp);
     let near = false; onScreen = 0; frus.setFromProjectionMatrix(pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -5899,7 +5989,7 @@ const PHOTOS = (() => {
       if (!r.base) r.base = baseY(r); if (!r.base) continue;
       home.set(r.E - T.cx, (r.base.z - T.z0) * vex, T.cy - r.N);
       const d = cam.distanceTo(r.sp.position);
-      const size = Math.max(4.5, d * 0.035); r.size = size;                 // same look for every bubble; grows with distance so far ones stay readable
+      const size = Math.max(Math.min(4.5, d * 0.12), d * 0.035); r.size = size;   // grows with distance so far ones stay readable; shrinks up close so one can't fill the view
       // buoyant drift: a slow wandering target around home
       const wx = Math.sin(t * 0.23 + r.ph) + 0.5 * Math.sin(t * 0.51 + r.ph * 2.1), wz = Math.cos(t * 0.19 + r.ph * 1.3) + 0.5 * Math.sin(t * 0.43 + r.ph);
       const tx = wx * size * 0.12, tz = wz * size * 0.12, ty = Math.sin(t * 0.9 + r.ph) * size * 0.07 + size * 0.5;
@@ -5927,15 +6017,30 @@ const PHOTOS = (() => {
       r.hov += ((hovered === r ? 1 : 0) - r.hov) * Math.min(1, dt * 8); r.pop *= Math.exp(-dt * 6);
       const ws = r.wob * Math.sin(t * 8.5 + r.ph), sc = size * (1 + 0.08 * r.hov + 0.18 * r.pop);
       r.sp.scale.set(sc * (1 + ws), sc * (1 - ws * 0.8), 1);
-      // tether for bubbles in the air: hangs with a little sag and follows the sway
+      // string down to a pin at the exact photo spot: hangs with a little sag and follows the sway. Aerial photos get a straight dashed drop line
+      // and a height tag instead. Strings fade out with distance so a field of bubbles doesn't turn into a web.
       const pa = r.line.geometry.attributes.position, gx0 = home.x, gz0 = home.z, gY = (r.base.ground - T.z0) * vex, topY = py - sc * 0.5;
-      for (let i = 0; i < 12; i++) { const u = i / 11, sag = Math.sin(u * Math.PI) * size * 0.25;
-        pa.setXYZ(i, px + (gx0 - px) * u * u + Math.sin(t * 1.3 + r.ph) * sag * 0.3, topY + (gY - topY) * u, pz + (gz0 - pz) * u * u + Math.cos(t * 1.1 + r.ph) * sag * 0.3); }
-      pa.needsUpdate = true; r.line.visible = r.aerial;
+      for (let i = 0; i < 12; i++) { const u = i / 11, sag = r.aerial ? 0 : Math.sin(u * Math.PI) * size * 0.25, e = r.aerial ? u : u * u;
+        pa.setXYZ(i, px + (gx0 - px) * e + Math.sin(t * 1.3 + r.ph) * sag * 0.3, topY + (gY - topY) * u, pz + (gz0 - pz) * e + Math.cos(t * 1.1 + r.ph) * sag * 0.3); }
+      pa.needsUpdate = true;
+      const fade = Math.max(0, Math.min(1, 1 - (d - 160) / 340));
+      if (r.aerial !== r.wasAerial) { r.wasAerial = r.aerial; r.line.material.dispose();
+        r.line.material = r.aerial ? new THREE.LineDashedMaterial({ color: 0xf4f8fa, transparent: true, depthWrite: false, dashSize: 2.2, gapSize: 1.8 }) : new THREE.LineBasicMaterial({ color: 0xf4f8fa, transparent: true, depthWrite: false }); }
+      if (r.aerial) r.line.computeLineDistances();
+      r.line.material.opacity = 0.8 * fade; r.line.visible = fade > 0.02;
+      const ps = Math.max(0.9, size * 0.16); r.pin.scale.set(ps, ps, 1); r.pin.position.set(gx0, gY + ps * 0.35, gz0); r.pin.visible = d < 900;
+      if (r.aerial) {
+        const tag = Math.round(r.agl) + ' m up';
+        if (r.labFor !== tag) { if (r.lab) { group.remove(r.lab); r.lab.material.map.dispose(); r.lab.material.dispose(); } r.lab = textSprite(tag); r.labFor = tag; group.add(r.lab); }
+        const lw = size * 0.7; r.lab.scale.set(lw, lw * 0.32, 1); r.lab.position.set(gx0, gY + (topY - gY) * 0.45, gz0); r.lab.material.opacity = fade; r.lab.visible = fade > 0.02;
+      } else if (r.lab) { group.remove(r.lab); r.lab.material.map.dispose(); r.lab.material.dispose(); r.lab = null; r.labFor = null; }
+      if (!r.wedge && isFinite(r.dir) && !r.aerial) { r.wedge = wedge(r, gx0, gz0); if (r.wedge) group.add(r.wedge); }
+      if (r.wedge) r.wedge.visible = d < 500;
     }
     activeT = near ? t + 2 : activeT;
     // walk / fly: aim at a bubble with the crosshair
     if (aimMode()) { const h = hit(null); hovered = h; $('phHint').classList.toggle('hidden', !h || cur >= 0); $('phHint').textContent = PAD.idx != null ? 'A or click: open photo' : 'Click or Enter: open photo'; } else $('phHint').classList.add('hidden');
+    tagFor(hovered && hovered.sp ? hovered : null);
   }
   // ---------- picking ----------
   const rc = new THREE.Raycaster(), v2 = new THREE.Vector2();
@@ -5997,24 +6102,40 @@ const PHOTOS = (() => {
     if (PAD.idx != null) bits.push('<span class="k">B close · ◀ ▶ photos · X sightline</span>');
     $('phCap').innerHTML = bits.join(' · ');
   }
-  // ---------- gallery ring: up to 9 nearby photos on an arc, ordered west → east so ◀ ▶ move across the ground ----------
-  let ringList = [];
-  function buildRing(r) {
-    const near = list.filter(q => q.in).sort((a, b) => Math.hypot(a.E - r.E, a.N - r.N) - Math.hypot(b.E - r.E, b.N - r.N)).slice(0, 9).sort((a, b) => a.E - b.E);
-    ringList = near.length > 1 ? near : [];
-    const n = ringList.length, h = (n - 1) / 2 || 1;
-    $('phRingG').innerHTML = ringList.map((q, k) => { const u = (k - (n - 1) / 2) / h;
-      if (!q.thumbUrl && q.thumb) q.thumbUrl = q.thumb.toDataURL('image/jpeg', 0.7);
-      return `<button type="button" data-i="${list.indexOf(q)}" title="${esc(q.name)}" style="--x:${(k - (n - 1) / 2) * 60}px;--y:${-40 - 18 * (1 - u * u)}px;--d:${(Math.abs(k - (n - 1) / 2) * 40) | 0}ms">${q.thumbUrl ? `<img src="${q.thumbUrl}" alt="">` : ''}</button>`; }).join('');
+  // ---------- reel: every shown photo on this terrain in time order. Thumbs load as they scroll into view. ----------
+  let reelList = [], reelT = 0;
+  const reelIO = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { reelIO.unobserve(e.target); reelThumb(e.target); } }, { root: $('phReelS'), rootMargin: '0px 200px' });
+  function buildReel() {
+    reelList = list.filter(q => q.in);
+    reelIO.disconnect();
+    $('phReelS').innerHTML = reelList.map(q => `<button type="button" data-i="${list.indexOf(q)}" aria-label="${esc(q.name)}" title="${esc(q.name)}">${q.thumbUrl ? `<img src="${q.thumbUrl}" alt="">` : ''}</button>`).join('');
+    if (!PHONE) for (const b of $('phReelS').children) if (!b.firstChild) reelIO.observe(b);
   }
-  async function ringThumbs() {
-    for (const b of $('phRingG').querySelectorAll('button')) { if (b.querySelector('img')) continue; const q = list[+b.dataset.i]; if (!q) continue;
-      try { if (!q.thumbUrl) { const bm = await createImageBitmap(q.file, { resizeWidth: 120, resizeQuality: 'low', imageOrientation: 'from-image' }); const c = document.createElement('canvas'), m = Math.min(bm.width, bm.height); c.width = c.height = 92;
-        c.getContext('2d').drawImage(bm, (bm.width - m) / 2, (bm.height - m) / 2, m, m, 0, 0, 92, 92); bm.close && bm.close(); q.thumbUrl = c.toDataURL('image/jpeg', 0.7); }
-        b.innerHTML = `<img src="${q.thumbUrl}" alt="">`; } catch (e) {} }
+  async function reelThumb(b) {
+    const q = list[+b.dataset.i]; if (!q || b.firstChild) return;
+    try { if (!q.thumbUrl) { const bm = await createImageBitmap(q.file, { resizeWidth: 160, resizeQuality: 'low', imageOrientation: 'from-image' }); const c = document.createElement('canvas'), m = Math.min(bm.width, bm.height); c.width = c.height = 128;
+      c.getContext('2d').drawImage(bm, (bm.width - m) / 2, (bm.height - m) / 2, m, m, 0, 0, 128, 128); bm.close && bm.close(); q.thumbUrl = c.toDataURL('image/jpeg', 0.72); }
+      if (b.isConnected && !b.firstChild) b.innerHTML = `<img src="${q.thumbUrl}" alt="">`; } catch (e) {}
   }
-  function markRing() { $('phRingG').querySelectorAll('button').forEach(b => b.classList.toggle('cur', +b.dataset.i === cur)); }
-  $('phRingG').addEventListener('click', e => { const b = e.target.closest('button'); if (b) open(+b.dataset.i); });
+  function markReel() {
+    const S = $('phReelS'), k = reelList.indexOf(list[cur]);
+    let cb = null; for (const b of S.children) { const on = +b.dataset.i === cur; b.classList.toggle('cur', on); if (on) cb = b; }
+    if (cb) S.scrollTo({ left: cb.offsetLeft - S.clientWidth / 2 + 32, behavior: reduce ? 'auto' : 'smooth' });
+    $('phReelC').textContent = reelList.length ? `${k + 1} / ${reelList.length}` : '';
+    $('phReelH').textContent = PAD.idx != null ? 'D-pad ◀ ▶' : TOUCH ? 'swipe or ‹ ›' : '← → to step';
+  }
+  function wakeReel(ms = 2500) { const el = $('phReel'); el.classList.remove('idle'); clearTimeout(reelT); if (!el.matches(':hover')) reelT = setTimeout(() => el.classList.add('idle'), ms); }
+  $('phReelS').addEventListener('click', e => { const b = e.target.closest('button'); if (b) open(+b.dataset.i); });
+  $('phReel').addEventListener('pointerenter', () => { clearTimeout(reelT); $('phReel').classList.remove('idle'); });
+  $('phReel').addEventListener('pointerleave', wakeReel);
+  $('phView').addEventListener('pointermove', wakeReel);
+  // stepping in orbit: the view behind the photo glides to that photo's pin, so closing it leaves you looking at the spot
+  function glideTo(r) {
+    if (mode !== 'orbit' || !T || !r || !r.in || pip) return;
+    if (!r.base) r.base = baseY(r); if (!r.base) return;
+    const q1 = new THREE.Vector3(r.E - T.cx, (r.base.ground - T.z0) * vex, T.cy - r.N);
+    camTw = { t0: performance.now(), p0: camera.position.clone(), q0: orbit.target.clone(), p1: camera.position.clone().add(q1.clone().sub(orbit.target)), q1 };
+  }
   // ---------- flip: the bubble turns over like a card while it travels to the middle and grows into the photo ----------
   function flip(b, out) {
     const img = $('phImg'); if (anim) anim.cancel(); if (reduce) return Promise.resolve();
@@ -6080,8 +6201,9 @@ const PHOTOS = (() => {
     await new Promise(res => { img.onload = img.onerror = res; img.src = u; img.alt = r.name; });
     if (url) URL.revokeObjectURL(url); url = u;
     caption(r); $('phSight').disabled = !(isFinite(r.dir) && T && r.in);
-    if (was < 0 || !ringList.includes(r)) { buildRing(r); ringThumbs(); }
-    markRing();
+    if (was < 0 || !reelList.includes(r)) buildReel();
+    markReel(); wakeReel(was < 0 ? 4500 : 2500); if (was >= 0) glideTo(r);
+    $('phTag').classList.add('hidden');
     if (pip) setPip(true);
     const v = $('phView');
     if (was < 0) {
@@ -6098,20 +6220,26 @@ const PHOTOS = (() => {
     v.classList.remove('on');
     await (style === 'flip' ? flip(bubbleOnScreen(r), true) : bloom(bubbleOnScreen(r), true));
     v.classList.add('hidden'); if (anim) { anim.cancel(); anim = null; }
-    if (url) { URL.revokeObjectURL(url); url = null; } $('phImg').removeAttribute('src'); cur = -1; ringList = [];
+    if (url) { URL.revokeObjectURL(url); url = null; } $('phImg').removeAttribute('src'); cur = -1; reelList = []; reelIO.disconnect(); $('phReelS').innerHTML = ''; clearTimeout(reelT);
     if (r) { r.pop = 0.6; r.wob = 0.08; }
   }
-  const step = d => { const L = ringList.length ? ringList : list.filter(q => q.in); if (!L.length) return; const k = L.indexOf(list[cur]); open(list.indexOf(L[(k + d + L.length) % L.length])); };
+  const step = d => { const L = reelList.length ? reelList : list.filter(q => q.in); if (!L.length) return; const k = L.indexOf(list[cur]); open(list.indexOf(L[(k + d + L.length) % L.length])); };
+  let sw = null;
+  $('phImg').addEventListener('touchstart', e => { sw = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
+  $('phImg').addEventListener('touchend', e => { if (!sw || pip) return; const t = e.changedTouches[0], dx = t.clientX - sw[0], dy = t.clientY - sw[1]; sw = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { swiped = performance.now(); step(dx < 0 ? 1 : -1); } }, { passive: true });
+  let swiped = 0;
   const closeClick = () => { if (aimMode() && !TOUCH && !plc.isLocked) try { plc.lock(); } catch (err) {} relock = false; close(); };   // a click is a gesture: re-take the mouse
   $('phX').onclick = closeClick; $('phPrev').onclick = () => step(-1); $('phNext').onclick = () => step(1);
-  $('phView').addEventListener('click', e => { if (!pip && (e.target.id === 'phView' || e.target.id === 'phImg')) closeClick(); else if (pip && e.target.id === 'phImg') setPip(false); });
-  addEventListener('keydown', e => { if (cur < 0) return;
+  $('phView').addEventListener('click', e => { if (performance.now() - swiped < 400) return; if (!pip && (e.target.id === 'phView' || e.target.id === 'phImg')) closeClick(); else if (pip && e.target.id === 'phImg') setPip(false); });
+  addEventListener('keydown', e => { if (cur < 0) return; wakeReel();
     if (e.key === 'Escape') { if (pip) setPip(false); else close(); e.stopImmediatePropagation(); }
     else if (e.key === 'ArrowLeft') step(-1); else if (e.key === 'ArrowRight') step(1);
     else if (e.key === 's' || e.key === 'S') { setPip(!pip); e.stopImmediatePropagation(); } }, true);
   // controller while a photo is open: B back (sightline → photo → terrain), ◀ ▶ / LB RB step, X sightline. Nothing else moves.
   function padView(p) {
     if (cur < 0) return false;
+    if (p.pressed(14) || p.pressed(15) || p.pressed(4) || p.pressed(5)) wakeReel();
     if (p.pressed(1)) { if (pip) setPip(false); else close(); }
     else if (p.pressed(14) || p.pressed(4)) step(-1);
     else if (p.pressed(15) || p.pressed(5)) step(1);
