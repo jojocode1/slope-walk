@@ -3133,6 +3133,7 @@ function makeTruck({ paint = '#f1f2ee', stripe = '#3aa0e0' } = {}) {
     [1.84, .05, 2.25, 0, 1.33, 1.72, I], ...[-1, 1].map(sx => [.08, .34, 2.3, sx * .94, 1.5, 1.72, W]), ...[-1, 1].map(sx => [.1, .05, 2.32, sx * .94, 1.69, 1.72, K]),
     [1.96, .36, .08, 0, 1.5, 2.87, W], [1.84, .34, .06, 0, 1.5, .6, W], [1.8, .3, .46, 0, 1.68, .88, S], [1.82, .03, .48, 0, 1.84, .88, '#c3c9cd'],
     [.5, .3, .36, .45, 1.5, 2.3, '#d9483b'], [.52, .06, .38, .45, 1.68, 2.3, '#f1f2ee'],
+    [.09, .09, .34, 0, .56, 3.18, K], [.12, .12, .12, 0, .64, 3.32, S], [.04, .06, .04, 0, .58, 3.32, S],   // receiver + hitch ball
     ...[-1, 1].flatMap(sx => [[.26, .3, .03, sx * .86, .5, -1.3, K], [.26, .3, .03, sx * .86, .5, 2.42, K]]),
     [1.84, .22, .36, 0, 1.42, -1.12, I], [1.8, .06, 1.9, 0, .74, -.35, D],
     ...[-1, 1].flatMap(sx => [[.56, .14, .52, sx * .45, .93, -.2, I], [.56, .7, .14, sx * .45, 1.32, .14, I], [.32, .16, .12, sx * .45, 1.76, .16, I]]),
@@ -3311,6 +3312,67 @@ function makeArgo({ paint = '#5c625f' } = {}) {
     t += dt; if (speed) { off -= speed * dt; layLugs(); for (const w of wheels) w.rotation.x -= speed * dt / ARGO_D.wheelR; }
     fl.rotation.y = Math.sin(t * 3.1) * .35 + Math.sin(t * 7.3) * .08; bea.visible = (t * 1.4) % 1 < .5; });
 }
+// ---------- tandem-axle deck trailer with an Argo strapped on (towed by the truck) ----------
+//  local frame: origin = the coupler on the truck's hitch ball, forward −Z (toward the truck), the trailer trails along +Z.
+//  TRAILER.L = coupler → axle centre (the no-slip point the trailer pivots about); TRAILER.h = ball height above ground.
+const TRAILER_D = { L: 3.4, h: .58, wheelR: .33, half: 1.08, axles: [3.05, 3.75], deckTop: .62 };
+function makeTrailer({ paint = '#3b4248', argoPaint = '#5c625f', cargo = true } = {}) {
+  const root = new THREE.Group(), g = new THREE.Group(); g.position.y = -TRAILER_D.h; root.add(g);      // author in ground units
+  const paintMat = new THREE.MeshLambertMaterial({ color: paint }), P = 'P', K = '#1f2326', S = '#a3abb0', Y = '#f2c300', D = TRAILER_D.deckTop;
+  g.add(paintable([
+    [.12, .1, .12, 0, .58, 0, S], [.16, .14, .34, 0, .58, .2, K],                                        // coupler on the ball
+    [.08, .1, 1.5, -.42, .55, .9, P], [.08, .1, 1.5, .42, .55, .9, P], [.9, .1, .1, 0, .55, 1.25, P],    // A-frame tongue
+    [.06, .42, .06, -.25, .34, .55, K], [.16, .04, .16, -.25, .12, .55, K], [.1, .08, .1, -.25, .6, .55, S],   // jack
+    [.03, .03, .55, -.12, .5, .3, '#5b6166'], [.03, .03, .55, .12, .5, .3, '#5b6166'],                   // safety chains
+    [2.0, .1, 4.4, 0, D - .05, 3.4, '#4a3a28'], ...Array.from({ length: 11 }, (_, i) => [2.0, .012, .03, 0, D + .002, 1.3 + i * .42, '#3a2c1d']),   // wood deck
+    ...[-1, 1].map(sx => [.1, .16, 4.4, sx * 1.0, D - .08, 3.4, P]), [2.0, .16, .1, 0, D - .08, 1.2, P], [2.0, .16, .1, 0, D - .08, 5.6, P],     // frame
+    ...[-1, 1].flatMap(sx => [[.32, .05, 1.5, sx * 1.15, .82, 3.4, P], [.32, .22, .05, sx * 1.15, .72, 2.66, P], [.32, .22, .05, sx * 1.15, .72, 4.14, P]]),   // fenders
+    ...[-1, 1].map(sx => [.06, .06, 4.4, sx * .99, D + .2, 3.4, K]), ...[1.4, 2.5, 3.6, 4.7].flatMap(z => [[.06, .22, .06, -.99, D + .1, z, K], [.06, .22, .06, .99, D + .1, z, K]]),   // side rail
+    [2.0, .9, .05, 0, D + .45, 5.68, '#2c3237'], ...[0, 1, 2, 3, 4].map(i => [1.9, .03, .06, 0, D + .1 + i * .18, 5.69, S]),   // ramp gate, folded up
+    [.08, .26, .05, -.95, D - .05, 5.72, K], [.08, .26, .05, .95, D - .05, 5.72, K],
+    ...[-1, 1].map(sx => [.5, .03, .9, sx * .55, .35, 3.4, '#2b3136']),                                    // leaf springs
+  ], paintMat));
+  g.add(lit(redMat, [[.14, .08, .04, -.92, D - .1, 5.74], [.14, .08, .04, .92, D - .1, 5.74]]), lit(amberMat, [[.07, .05, .04, -1.28, .86, 2.64], [.07, .05, .04, 1.28, .86, 2.64]]));
+  const tyre = cached('tyreTr', () => new THREE.CylinderGeometry(TRAILER_D.wheelR, TRAILER_D.wheelR, .22, 18).rotateZ(Math.PI / 2)), rim = cached('rimTr', () => new THREE.CylinderGeometry(.18, .18, .23, 10).rotateZ(Math.PI / 2)), hub = cached('hubTr', () => new THREE.BoxGeometry(.24, .05, .26));
+  const tm = new THREE.MeshLambertMaterial({ color: '#17191b' }), rm = new THREE.MeshLambertMaterial({ color: '#c3c9cd' }), wheels = [];
+  for (const z of TRAILER_D.axles) for (const sx of [-1, 1]) { const w = new THREE.Group(); w.add(mesh(tyre, tm), mesh(rim, rm), mesh(hub, tm)); w.position.set(sx * TRAILER_D.half, TRAILER_D.wheelR, z); g.add(w); wheels.push(w); }
+  // the Argo, strapped down: four ratchet straps from the deck edge to the tub, chocks at the tracks
+  let argo = null;
+  if (cargo) {
+    argo = makeArgo({ paint: argoPaint }); argo.root.position.set(0, D + ARGO_D.cgH, 3.3); g.add(argo.root);
+    const st = [];
+    for (const [sx, z, tz] of [[-1, 1.9, 2.15], [1, 1.9, 2.15], [-1, 4.7, 4.45], [1, 4.7, 4.45]]) {
+      st.push(strap(new THREE.Vector3(sx * .98, D + .02, z), new THREE.Vector3(sx * .78, D + .55, tz), .05, .012, Y));
+      st.push(paintGeo(new THREE.BoxGeometry(.07, .05, .1).translate(sx * .9, D + .25, (z + tz) / 2), '#8d969b'));   // ratchet
+    }
+    st.push(vox([[.5, .1, .14, -.72, D + .05, 1.95, K], [.5, .1, .14, .72, D + .05, 1.95, K], [.5, .1, .14, -.72, D + .05, 4.62, K], [.5, .1, .14, .72, D + .05, 4.62, K]]));
+    g.add(mesh(mergeGeometries(st)));
+  }
+  let roll = 0;
+  return { root, wheels, argo, paintMat, setPaint: c => paintMat.color.set(c), update(dt, { speed = 0 } = {}) { roll -= speed * dt / TRAILER_D.wheelR; for (const w of wheels) w.rotation.x = roll; } };
+}
+// trailer kinematics: the axle can't slide sideways, so each step it is pulled straight toward the hitch (a tractrix).
+// st: { x, z } axle position (world) — pass null to start straight behind. H: hitch (world), F: truck forward (world, unit).
+// Returns the new state with yaw (heading the trailer faces), the hitch angle and whether it jackknifed (clamped at ~80°).
+function towStep(st, H, F) {
+  const L = TRAILER_D.L;
+  if (!st) st = { x: H.x - F.x * L, z: H.z - F.z * L, jack: false };
+  let dx = H.x - st.x, dz = H.z - st.z, d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
+  const fl = Math.hypot(F.x, F.z) || 1, fx = F.x / fl, fz = F.z / fl;
+  let ang = Math.atan2(fx * dz - fz * dx, fx * dx + fz * dz);          // hitch angle: trailer vs truck
+  st.jack = Math.abs(ang) > 1.4;
+  if (st.jack) { const a = Math.sign(ang) * 1.4, c = Math.cos(a), s = Math.sin(a); dx = fx * c - fz * s; dz = fx * s + fz * c; ang = a; }
+  st.x = H.x - dx * L; st.z = H.z - dz * L; st.dx = dx; st.dz = dz; st.ang = ang;
+  return st;
+}
+// place a trailer: coupler on H, axle on the ground at st (gL / gR: ground heights under the left / right wheels)
+function poseTrailer(tr, st, H, gL, gR) {
+  const r = tr.root, R = TRAILER_D, ay = (gL + gR) / 2 + R.wheelR;
+  r.position.copy(H); r.up.set(0, 1, 0);
+  r.lookAt(st.x, ay + (R.h - R.wheelR), st.z);           // +Z toward the axle; lifted by (ball − axle height) so a level ball and axle give a level deck
+  r.rotateZ(Math.atan2(gR - gL, R.half * 2));
+}
+
 // getting in and out: walk from the door to beside the seat, then step / climb up and turn to face forward while sitting down
 function boardPose(veh, i, u) {
   const st = veh.seats[i], d = veh.doors[i], side = Math.sign(d.x) || 1, gy = veh.groundY;
@@ -3322,12 +3384,12 @@ function boardPose(veh, i, u) {
   const yaw = u < .5 ? y0 : y0 + (y1 - y0) * b;
   return { x, y, z: st.p.z, yaw, sit: sm(.55, 1, u), speed: u < .5 ? 1.3 : 0 };
 }
-  return { makeCharacter, makeTruck, makeHeli, makeArgo, boardPose, HATS, GESTURES, TRK_D, HELI_D, ARGO_D, vox, plain, bodyMat };
+  return { makeTrailer, towStep, poseTrailer, TRAILER_D, makeCharacter, makeTruck, makeHeli, makeArgo, boardPose, HATS, GESTURES, TRK_D, HELI_D, ARGO_D, vox, plain, bodyMat };
 })();
 const PAINT0 = { truck: '#f1f2ee', heli: '#d8453c', argo: '#5c625f' };
 const ME = (() => {                                       // my crew member and vehicles (kept in this browser only)
   let o = {}; try { o = JSON.parse(localStorage.getItem('sw.crew') || '{}') || {}; } catch (e) {}
-  return { b: o.b === 'f' ? 'f' : 'm', g: ['camera', 'clipboard', 'pack'].includes(o.g) ? o.g : 'none', veh: o.veh === 'argo' ? 'argo' : 'truck', paint: Object.assign({}, PAINT0, o.paint || {}) };
+  return { b: o.b === 'f' ? 'f' : 'm', g: ['camera', 'clipboard', 'pack'].includes(o.g) ? o.g : 'none', veh: o.veh === 'argo' ? 'argo' : 'truck', tow: o.tow !== false, paint: Object.assign({}, PAINT0, o.paint || {}) };
 })();
 const saveMe = () => { try { localStorage.setItem('sw.crew', JSON.stringify(ME)); } catch (e) {} };
 const CREWENV = { outfit: 'none', rain: false };          // what everyone wears: rain jackets in the rain, parkas on winter dates
@@ -3469,14 +3531,17 @@ function stepTruck(s, h, inp) {
     if (inp.throttle > 0 && v < -0.3) Fbrake = inp.throttle * grip;     // gas while rolling back = brake
     if (inp.handbrake) Fbrake = -sgn * grip * 0.8;
   }
-  const Fgrav = -TRK.mass * G * Math.sin(s.pitch);                        // nose-up slope pulls back
-  const Frr = s.airborne ? 0 : -sgn * TRK.crr * N;
-  const Fdrag = -0.6 * TRK.cdA * v * Math.abs(v);
-  let vNew = v + (Fdrive + Fgrav + Frr + Fdrag) / TRK.mass * h;
-  // brakes can stop the truck but never push it backwards
-  if (Fbrake) { const dv = Fbrake / TRK.mass * h; vNew = Math.abs(dv) >= Math.abs(vNew) && Math.sign(dv) !== Math.sign(vNew) ? 0 : vNew + dv; }
+  const mT = TOW.load(), MT = TRK.mass + mT;                                // towing: trailer + Argo ≈ 1.7 t more to pull up hills and get rolling
+  if (mT && Fdrive > 0 && v > 25) Fdrive = 0;                              // 90 km/h towing limit
+  if (TOW.jacked && v < -0.2) Fbrake = grip;                               // jackknifed: can't keep backing up
+  const Fgrav = -MT * G * Math.sin(s.pitch);                               // nose-up slope pulls back
+  const Frr = s.airborne ? 0 : -sgn * (TRK.crr * N + 0.015 * mT * G);
+  const Fdrag = -0.6 * (TRK.cdA + (mT ? 1.2 : 0)) * v * Math.abs(v);
+  let vNew = v + (Fdrive + Fgrav + Frr + Fdrag) / MT * h;
+  // brakes can stop the truck but never push it backwards (the trailer's surge brakes take most of their own weight)
+  if (Fbrake) { const dv = Fbrake * (1 + 0.55 * mT / TRK.mass) / MT * h; vNew = Math.abs(dv) >= Math.abs(vNew) && Math.sign(dv) !== Math.sign(vNew) ? 0 : vNew + dv; }
   // parked: no input and the slope is within grip → hold still (automatic park brake)
-  if (!s.airborne && Math.abs(vNew) < 0.05 && !inp.throttle && !inp.brake && Math.abs(Fgrav) < grip) vNew = 0;
+  if (!s.airborne && Math.abs(vNew) < 0.05 && !inp.throttle && !inp.brake && Math.abs(Fgrav) < grip * (1 + mT / TRK.mass)) vNew = 0;
   s.acc = (vNew - v) / h; s.v = vNew;
 
   // yaw from the steering geometry (only with wheels on the ground)
@@ -3521,11 +3586,12 @@ function poseTruck(s) {
 
 // ---------- third-person camera ----------
 const DCAM = { yawOff: 0, pitch: 0.3, dist: 13, view: 'chase', lastInput: 0, look: new THREE.Vector3() };
+function towCam() { if (ME.tow && driveKind === 'truck') { DCAM.dist = Math.max(DCAM.dist, DCAM.view === 'high' ? 40 : 21); DCAM.pitch = Math.max(DCAM.pitch, DCAM.view === 'high' ? 0.9 : 0.34); } }   // towing: back far enough to see truck and trailer
 const DCAM_VIEWS = { chase: { pitch: 0.3, dist: 13 }, high: { pitch: 0.9, dist: 34 } };
 function cycleDriveCam() {
   if (mode === 'heli') { const o = HCAM.order; return setHeliView(o[(o.indexOf(HCAM.view) + 1) % o.length]); }
   DCAM.view = DCAM.view === 'chase' ? 'high' : 'chase';
-  Object.assign(DCAM, DCAM_VIEWS[DCAM.view]); DCAM.yawOff = 0;
+  Object.assign(DCAM, DCAM_VIEWS[DCAM.view]); DCAM.yawOff = 0; towCam();
   toast(DCAM.view === 'chase' ? 'Camera: chase' : 'Camera: high chase', 1200);
 }
 function driveCamera(s, h, snap) {
@@ -3576,7 +3642,7 @@ function enterDrive(prev, at) {
     if (!truck) { toast('No ground here to place the truck.'); setMode('orbit'); return; }
     truck.T = T;
   }
-  Object.assign(DCAM, DCAM_VIEWS[DCAM.view]); DCAM.yawOff = 0;
+  Object.assign(DCAM, DCAM_VIEWS[DCAM.view]); DCAM.yawOff = 0; towCam();
   poseTruck(truck); driveCamera(truck, 0, true);
 }
 function leaveDrive(next) {
@@ -5000,7 +5066,19 @@ const MP = (() => {
     const veh = { m, k, v, g: v.root, lift: k === 'heli' ? CREW.HELI_D.skidH : k === 'argo' ? CREW.ARGO_D.cgH : CREW.TRK_D.cgH, lblY: k === 'heli' ? 3.4 : k === 'argo' ? 2.6 : 3.0 };
     a.g.add(v.root); a.veh = veh; return veh;
   }
+  // their trailer: the same no-slip follow, worked out here from their truck's motion (nothing extra is sent)
+  const _H = new THREE.Vector3(), _F = new THREE.Vector3(), HITCH_L = new THREE.Vector3(0, -0.32, 3.32);
+  function towFor(a, v, dt) {
+    if (v.k !== 'truck' || !a.prof.tw) { if (a.trl) { scene.remove(a.trl.tr.root); a.trl = null; } return; }
+    if (!a.trl) { a.trl = { tr: CREW.makeTrailer({}), st: null }; scene.add(a.trl.tr.root); }
+    v.g.updateMatrixWorld(true); _H.copy(HITCH_L); v.g.localToWorld(_H); _F.set(0, 0, -1).transformDirection(v.g.matrixWorld);
+    const S = a.trl.st = CREW.towStep(a.trl.st, _H, _F), R = CREW.TRAILER_D.half, px = -S.dz, pz = S.dx;
+    const gl = groundY(S.x + px * R, S.z + pz * R), gr = groundY(S.x - px * R, S.z - pz * R), g0 = isFinite(gl) ? gl : isFinite(gr) ? gr : 0;
+    CREW.poseTrailer(a.trl.tr, S, _H, (isFinite(gl) ? gl : g0) * vex, (isFinite(gr) ? gr : g0) * vex);
+    a.trl.tr.update(dt, { speed: a.spd });
+  }
   function dropVeh(a) {
+    if (a.trl) { scene.remove(a.trl.tr.root); a.trl = null; }
     if (!a.veh) return;
     if (a.ch && a.ch.root.parent === a.veh.g) { a.body.add(a.ch.root); a.ch.root.position.set(0, 0, 0); a.ch.root.rotation.set(0, Math.PI, 0); }
     a.veh.g.removeFromParent(); a.veh = null; a.exit = null;
@@ -5059,6 +5137,7 @@ const MP = (() => {
         v.g.visible = true; v.g.position.y = v.lift; v.g.rotation.set(pt, -y, rl, 'YXZ');
         if (v.k === 'heli') v.v.parts.rotor.rotation.y = -now * 0.04;          // always spinning: parked helis send no rotor speed
         else v.v.update(dt, { speed: a.spd, wheels: true });
+        towFor(a, v, dt);
         if (ch.root.parent !== v.g) { v.g.add(ch.root); a.board = { u: a.wasVeh === false ? 0 : 1 }; }   // climb in only if we saw them on foot
         a.board.u = Math.min(1, a.board.u + dt / 0.55);
         const P = CREW.boardPose(v.v, 0, a.board.u); ch.root.position.set(P.x, P.y, P.z); ch.root.rotation.set(0, P.yaw, 0);
@@ -5351,7 +5430,7 @@ const MP = (() => {
   return {
     get active() { return active(); }, get role() { return st.role; }, get color() { return st.color; }, force() { st.force = true; },
     _say: (t) => send({ t: 'chat', text: t }), _emo: (e) => send({ t: 'emo', e }), get _locked() { return st.locked; }, get _feed() { return [...$('feed').children].map(x => x.textContent); },
-    _drop() { const w = st.ws; if (!w) return; st.ws = null; try { w.close(4999); } catch (e) {} status('Connection lost — reconnecting…'); retry(); }, get _code() { return st.code; }, get _players() { return [...st.players.values()].map(p => p.name); }, get _avatars() { return [...avatars.entries()].map(([id, a]) => ({ id, vis: a.g.visible, x: a.g.position.x, z: a.g.position.z, n: a.snaps.length })); }, get _pings() { return pings.length; }, get _follow() { return st.following; }, _env: () => ({ tod: TOD.env(), rain: WEATHER.env() }), get _veh() { return [...avatars.values()].map(a => a.veh ? a.veh.m + ':' + a.veh.g.visible + ':' + (a.veh.g.position.y).toFixed(2) : 'none'); }, get _crew() { return [...avatars.values()].map(a => a.ch ? { kind: a.ch.kind, gear: a.ch.gear, outfit: a.ch.outfit, k: a.veh ? a.veh.k : null, seated: !!(a.veh && a.ch.root.parent === a.veh.g), busy: a.ch.busy, mud: +a.mud.toFixed(2) } : null); },
+    _drop() { const w = st.ws; if (!w) return; st.ws = null; try { w.close(4999); } catch (e) {} status('Connection lost — reconnecting…'); retry(); }, get _code() { return st.code; }, get _players() { return [...st.players.values()].map(p => p.name); }, get _avatars() { return [...avatars.entries()].map(([id, a]) => ({ id, vis: a.g.visible, x: a.g.position.x, z: a.g.position.z, n: a.snaps.length })); }, get _pings() { return pings.length; }, get _follow() { return st.following; }, _env: () => ({ tod: TOD.env(), rain: WEATHER.env() }), get _veh() { return [...avatars.values()].map(a => a.veh ? a.veh.m + ':' + a.veh.g.visible + ':' + (a.veh.g.position.y).toFixed(2) : 'none'); }, get _crew() { return [...avatars.values()].map(a => a.ch ? { kind: a.ch.kind, gear: a.ch.gear, outfit: a.ch.outfit, k: a.veh ? a.veh.k : null, seated: !!(a.veh && a.ch.root.parent === a.veh.g), busy: a.ch.busy, mud: +a.mud.toFixed(2), trl: !!(a.trl && a.trl.tr.root.visible) } : null); },
     onTerrain, pingHere, _pingAt: (E, N) => pingAt(E, N),
     frame(now) { if (st.queue && !loading) { const q = st.queue; st.queue = null; receiveArea(q); }   // an area that arrived while something else was loading
       if (!active() && !avatars.size) return; sendState(now); frameEnv(now); frameFollow(); frameAvatars(now); framePings(now); },
@@ -6208,6 +6287,35 @@ const LAYOUT = (() => {
 })();
 
 // ======================================================================
+//  TOW: a deck trailer with the Argo strapped on, on the truck's hitch ball. The trailer's axle can't slide sideways,
+//  so it follows the hitch like a real one: cuts inside on turns, swings the other way when reversing, and jackknifes
+//  past ~80°. Its weight goes into the truck physics (TOW.load).
+// ======================================================================
+const TOW = (() => {
+  const HITCH = new THREE.Vector3(0, -0.32, 3.32), H = new THREE.Vector3(), F = new THREE.Vector3();
+  let tr = null, st = null, lastT = 0, jackToast = 0;
+  const on = () => ME.tow && driveKind === 'truck' && !!truck && truckGroup.visible;
+  function frame(dt) {
+    if (!on()) { if (tr) tr.root.visible = false; st = null; T_.jacked = false; return; }
+    if (!tr) { tr = CREW.makeTrailer({ argoPaint: ME.paint.argo }); scene.add(tr.root); }
+    tr.root.visible = true;
+    truckGroup.updateMatrixWorld(); H.copy(HITCH); truckGroup.localToWorld(H); F.set(0, 0, -1).transformDirection(truckGroup.matrixWorld);
+    if (st && Math.hypot(H.x - st.x, H.z - st.z) > CREW.TRAILER_D.L * 2) st = null;    // truck respawned / reset: start straight behind
+    st = CREW.towStep(st, H, F);
+    const vs = mode === 'drive' ? 1 : vex, px = -st.dz, pz = st.dx, R = CREW.TRAILER_D.half;   // left / right of the axle
+    const gl = groundY(st.x + px * R, st.z + pz * R), gr = groundY(st.x - px * R, st.z - pz * R);
+    const g0 = isFinite(gl) ? gl : isFinite(gr) ? gr : H.y / vs - 0.6;
+    CREW.poseTrailer(tr, st, H, (isFinite(gl) ? gl : g0) * vs, (isFinite(gr) ? gr : g0) * vs);
+    tr.update(dt, { speed: mode === 'drive' && truck ? truck.v : 0 });
+    T_.jacked = mode === 'drive' && st.jack;
+    if (T_.jacked && performance.now() - jackToast > 4000) { jackToast = performance.now(); toast('Jackknifed — pull forward to straighten the trailer', 2500); }
+  }
+  const T_ = { frame, jacked: false, load: () => (on() ? 1700 : 0), reset() { st = null; }, setArgoPaint(c) { if (tr && tr.argo) tr.argo.setPaint(c); }, get trailer() { return tr; }, get state() { return st; },
+    set(v) { ME.tow = !!v; saveMe(); st = null; if (mode === 'drive') towCam(); MP.force?.(); kick(); } };
+  return T_;
+})();
+
+// ======================================================================
 //  MYCREW: my own crew member — climbs into the truck / Argo / helicopter and sits at the wheel or stick where
 //  the chase camera sees it. Also the outfits everyone wears (rain / winter), and the "You" + paint settings.
 // ======================================================================
@@ -6219,7 +6327,7 @@ const MYCREW = (() => {
   const tgt3 = new THREE.Vector3(), look3 = new THREE.Vector3();
   const hat = () => (MP.active && MP.color) || CREW.HATS[0];
   function profile() {
-    return { b: ME.b, g: ME.g, k: driveKind, pk: String(mode === 'heli' ? ME.paint.heli : ME.paint[driveKind]).toLowerCase(), ph: PHOTOS.viewing ? 1 : 0, pin: PINS.lastMine };
+    return { b: ME.b, g: ME.g, k: driveKind, pk: String(mode === 'heli' ? ME.paint.heli : ME.paint[driveKind]).toLowerCase(), ph: PHOTOS.viewing ? 1 : 0, pin: PINS.lastMine, tw: ME.tow && driveKind === 'truck' ? 1 : 0 };
   }
   function env() {                                       // rain jackets while it rains; parkas and toques when Day & night is set to a winter date
     const w = WEATHER.env(), t = TOD.env(), mo = +String(t.date || '').split('-')[1];
@@ -6228,7 +6336,7 @@ const MYCREW = (() => {
   }
   function frame(dt) {
     if ((envT -= dt) <= 0) { envT = 1; env(); }
-    heliPanel(dt);
+    heliPanel(dt); TOW.frame(dt);
     if (truckModel && truckGroup.visible) truckModel.update(dt, { speed: truck ? truck.v : 0, steer: truck ? truck.steer / TRK.steerMax : 0, wheels: false });
     const v = mode === 'drive' && truck && truckGroup.visible ? truckModel : mode === 'heli' && heli && heliGroup.visible ? heliModel : null;
     const key = ME.b + hat();
@@ -6288,11 +6396,14 @@ const MYCREW = (() => {
     <div class="clab">Camera on foot <kbd>V</kbd></div>${grid('tpSeg', [[0, 'First person'], [1, 'Third person']], tp ? 1 : 0, 2)}
     <div class="cnote">Third person: wheel to zoom, right-drag to look around you.</div>
     <div class="clab">Vehicles</div>
+    <div class="cveh"><span class="cgo" style="visibility:hidden"></span>${grid('meTow', [[1, 'Trailer with Argo'], [0, 'No trailer']], ME.tow ? 1 : 0, 2)}</div>
     ${[['truck', 'Truck'], ['argo', 'Argo'], ['heli', 'Heli']].map(([k, l]) => `<div class="cveh"><button type="button" class="cgo${k === 'heli' ? '' : ''}" data-go="${k}" title="${k === 'heli' ? 'Fly the helicopter' : 'Drive the ' + l}">${l}</button><div class="paintSw" data-k="${k}">${PAL[k].map(h => `<button type="button" data-h="${h}" style="background:${h}" aria-label="${l} paint ${h}" class="${h === ME.paint[k] ? 'on' : ''}"></button>`).join('')}</div></div>`).join('')}
     <div class="cnote">Your choices stay in this browser. Everyone in the room sees your character and paint.</div>`);
   const mark = (id, v) => document.querySelectorAll(`#${id} button`).forEach(b => b.classList.toggle('on', b.dataset.v === String(v)));
   $('meBody').onclick = e => { const b = e.target.closest('button'); if (!b) return; b.blur(); ME.b = b.dataset.v; mark('meBody', ME.b); saveMe(); MP.force?.(); };
   $('meGear').onclick = e => { const b = e.target.closest('button'); if (!b) return; b.blur(); ME.g = b.dataset.v; mark('meGear', ME.g); saveMe(); MP.force?.(); };
+  $('meTow').onclick = e => { const b = e.target.closest('button'); if (!b) return; b.blur(); TOW.set(b.dataset.v === '1'); mark('meTow', ME.tow ? 1 : 0); };
+  $('meTow').style.flex = '1';
   $('tpSeg').onclick = e => { const b = e.target.closest('button'); if (b) { b.blur(); setTP(b.dataset.v === '1'); } };
   pc.addEventListener('click', e => {
     const go = e.target.closest('[data-go]');
@@ -6300,6 +6411,7 @@ const MYCREW = (() => {
     const b = e.target.closest('.paintSw button'), w = e.target.closest('.paintSw'); if (!b || !w) return; b.blur();
     const k = w.dataset.k; ME.paint[k] = b.dataset.h; saveMe(); w.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
     if (k === 'heli') heliModel.setPaint(b.dataset.h); else if (k === driveKind) truckModel.setPaint(b.dataset.h);
+    if (k === 'argo') TOW.setArgoPaint(b.dataset.h);
     MP.force?.(); kick();
   });
   function setVehicle(kind, quiet) {
@@ -6962,7 +7074,7 @@ const START = (() => {
   return { open: false, leave() {} };
 })();
 
-window.__slopeWalk = { busy: m => busy(m), CREW, MYCREW, PINS, ME, get truckModel() { return truckModel; }, get heliModel() { return heliModel; }, get driveKind() { return driveKind; }, orbit, PHOTOS, MP, AREA, JUMP, TP, get mode() { return mode; }, get truck() { return truck; }, get heli() { return heli; }, HELI, stepHeli, TRK, stepTruck, spawnTruck, groundY: (x, z) => groundY(x, z), setMode, renderer, pick, scene, cam: camera, parseGo, contourGroup, heightAt, get mesh() { return mesh; }, get T() { return T; }, get SITES() { return SITES; }, get INDEX() { return INDEX; }, indexEntries, goSite, loadArea, loadKmz };
+window.__slopeWalk = { busy: m => busy(m), CREW, TOW, MYCREW, PINS, ME, get truckModel() { return truckModel; }, get heliModel() { return heliModel; }, get driveKind() { return driveKind; }, orbit, PHOTOS, MP, AREA, JUMP, TP, get mode() { return mode; }, get truck() { return truck; }, get heli() { return heli; }, HELI, stepHeli, TRK, stepTruck, spawnTruck, groundY: (x, z) => groundY(x, z), setMode, renderer, pick, scene, cam: camera, parseGo, contourGroup, heightAt, get mesh() { return mesh; }, get T() { return T; }, get SITES() { return SITES; }, get INDEX() { return INDEX; }, indexEntries, goSite, loadArea, loadKmz };
 </script>
 </body>
 </html>
