@@ -354,8 +354,6 @@
   #phView.on{background:rgba(6,9,12,.78);backdrop-filter:blur(10px) saturate(1.2);-webkit-backdrop-filter:blur(10px) saturate(1.2)}
   #phView.hidden{display:none}
   #phImg{position:fixed;left:50%;top:46%;width:min(94vw,1600px);height:calc(100vh - 170px);object-fit:contain;transform:translate(-50%,-50%);will-change:clip-path,transform,filter}
-  #phView.on #phImg{animation:phDrift 14s ease-out forwards}
-  @keyframes phDrift{to{transform:translate(-50%,-50%) scale(1.035)}}
   #phRing{position:fixed;border-radius:50%;pointer-events:none;border:3px solid rgba(255,255,255,.6);box-shadow:0 0 18px rgba(160,220,255,.6),inset 0 0 18px rgba(255,200,240,.5);opacity:0}
   #phView .cap,#phView .gb,#phView .tools{opacity:0;transition:opacity .35s ease .35s}
   #phView.on .cap,#phView.on .gb,#phView.on .tools{opacity:1}
@@ -494,6 +492,43 @@
   body.mp-guest #mpLeave{grid-column:1/-1;justify-content:center!important}
   body.mp-guest #tMap,body.mp-guest #mini,body.mp-guest #mapOv{display:none!important}
   html.phone #read,body.mp-guest #read{display:none!important}
+
+  /* ===== loading: isometric cube terrain, "Loading" with a soft shimmer ===== */
+  #busy{background:rgba(8,12,16,.55)!important;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  #busy > div{background:none!important;border:0!important;min-width:0!important;display:grid;justify-items:center;gap:18px;padding:0!important}
+  #busyCv{width:220px;height:150px}
+  #busy #busyT{border:0;padding:0;min-width:0;font:500 14px/1 'Inter Tight',system-ui,sans-serif;letter-spacing:.02em;background:linear-gradient(90deg,#8f9ba2 0%,#8f9ba2 35%,#fff 50%,#8f9ba2 65%,#8f9ba2 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:busyShine 1.8s linear infinite}
+  @media(max-width:1180px){#top .gb .t{display:none}#top .gb{padding:0 11px}}
+  @keyframes busyShine{from{background-position:120% 0}to{background-position:-130% 0}}
+  /* ===== map: dark survey look, pin + Go card, peel a corner to put it away ===== */
+  #mapWrap.mono .leaflet-tile-pane{filter:grayscale(1) brightness(.55) contrast(1.25)}
+  #mapWrap.mono::after{content:"";position:absolute;inset:0;z-index:401;pointer-events:none;background:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1.3px) 0 0/7px 7px;mix-blend-mode:screen}
+  .leaflet-control-zoom{display:none!important}
+  #mapOv .mapBtns{bottom:12px;left:12px;right:auto!important}
+  .swPin{filter:drop-shadow(0 6px 8px rgba(0,0,0,.55))}
+  .leaflet-popup.swGo .leaflet-popup-content-wrapper{background:rgba(16,22,27,.92);color:#e6ecef;border:1px solid rgba(255,255,255,.16);border-radius:16px;box-shadow:0 18px 40px -16px #000;backdrop-filter:blur(10px)}
+  .leaflet-popup.swGo .leaflet-popup-tip{background:rgba(16,22,27,.92)}
+  .leaflet-popup.swGo .leaflet-popup-content{margin:12px 14px;min-width:190px;font:13px/1.4 system-ui,Segoe UI,sans-serif}
+  .leaflet-popup.swGo a.leaflet-popup-close-button{display:none}
+  .swGoCard{display:grid;gap:8px}
+  .swGoCard .t{font-weight:600;color:#fff}
+  .swGoCard .s{color:#9fb0ba;font-size:12px}
+  .swGoCard .r{display:flex;gap:8px;align-items:center}
+  .swGoCard select{background:#1d262c;border:1px solid rgba(255,255,255,.14);color:#e6ecef;border-radius:10px;padding:5px 8px}
+  .swGoCard .go{margin-left:auto;background:linear-gradient(180deg,#f3f6f7,#cfd8dc);color:#1d2a31;border:0;border-radius:999px;padding:7px 18px;font-weight:600;cursor:pointer}
+  .swGoCard .go:disabled{opacity:.4;cursor:default}
+  #peel{position:absolute;right:0;bottom:0;width:56px;height:56px;z-index:700;cursor:grab;touch-action:none;background:linear-gradient(135deg,transparent 50%,rgba(255,255,255,.18) 50%,rgba(255,255,255,.04) 75%,rgba(0,0,0,.25));border-top-left-radius:6px}
+  #peel:active{cursor:grabbing}
+  #peelFlap{position:absolute;inset:0;z-index:650;pointer-events:none;display:none;background:linear-gradient(var(--fa,135deg),#2b3439,#151b1f 60%,#0d1114)}
+  #mapOv.peeling #peelFlap{display:block}
+  #mapOv.peeling{overflow:visible;background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+  /* ===== guests: a small bar that sits back until you touch it ===== */
+  body.mp-guest #top{right:auto;gap:6px;opacity:.55;transition:opacity .3s}
+  body.mp-guest #top .sp{display:none}
+  body.mp-guest #top:hover,body.mp-guest #top.awake,body.mp-guest #top:focus-within{opacity:1}
+  /* touch play: icons only, no "move / look" words */
+  .stickHint{display:none!important}
+  .tb small{display:none!important}
 </style>
 <script type="importmap">
 { "imports": {
@@ -559,6 +594,7 @@
       <div id="map"></div>
       <div class="mapBtns">
         <select id="basemap" title="Basemap">
+          <option value="dark">Survey (dark)</option>
           <option value="img">Imagery</option>
           <option value="imglbl">Imagery + labels</option>
           <option value="topo">Topo</option>
@@ -768,7 +804,7 @@
   <div class="emos"><button data-e="👍">👍</button><button data-e="👀">👀</button><button data-e="⚠️">⚠️</button><button data-e="❓">❓</button><button data-e="👏">👏</button><button data-e="😂">😂</button></div>
   <div class="row"><input type="text" id="sayIn" maxlength="140" placeholder="Message everyone…" autocomplete="off"><button class="primary" id="saySend">Send</button></div>
 </div>
-<div id="busy"><div id="busyT">Loading…</div></div>
+<div id="busy"><div><canvas id="busyCv" width="440" height="300" aria-hidden="true"></canvas><div id="busyT" role="status">Loading</div></div></div>
 <input type="file" id="fileIn" multiple accept=".tif,.tiff,image/tiff" class="hidden">
 <input type="file" id="dirIn" webkitdirectory class="hidden">
 <input type="file" id="kmzIn" accept=".kmz,.kml" class="hidden">
@@ -1159,7 +1195,7 @@ let toLL = proj4('EPSG:' + DEFAULT_EPSG, 'EPSG:4326');
 
 // ---------- small helpers ----------
 let isBusy = false;
-function busy(msg) { isBusy = !!msg; if (!msg) kick(); $('busy').style.display = msg ? 'flex' : 'none'; if (msg) $('busyT').textContent = msg; }
+function busy(msg) { isBusy = !!msg; if (!msg) kick(); $('busy').style.display = msg ? 'flex' : 'none'; if (msg) { $('busyT').textContent = 'Loading'; BUSYCV.start(); } else BUSYCV.stop(); }
 const tick = () => new Promise(r => setTimeout(r, 0));
 let toastT = 0;
 function toast(msg, ms = 4000) {
@@ -2227,6 +2263,7 @@ const map = L.map('map', { preferCanvas: true, zoomControl: false, attributionCo
   .setView([56.5, -112.5], 6);
 L.control.zoom({ position: 'bottomright' }).addTo(map);
 const BASE = {
+  dark: [L.tileLayer(ESRI + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 19, attribution: ESRI_ATTR })],
   img: [L.tileLayer(ESRI + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 19, attribution: ESRI_ATTR })],
   imglbl: [L.tileLayer(ESRI + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: ESRI_ATTR }),
            L.tileLayer(ESRI + 'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }),
@@ -2237,16 +2274,16 @@ const BASE = {
 let baseOn = null;
 function setBase(k) {
   if (baseOn) BASE[baseOn].forEach(l => map.removeLayer(l));
-  baseOn = BASE[k] ? k : 'img'; BASE[baseOn].forEach(l => l.addTo(map)); $('basemap').value = baseOn;
-  try { localStorage.setItem('sw_base', baseOn); } catch (e) {}
+  baseOn = BASE[k] ? k : 'dark'; BASE[baseOn].forEach(l => l.addTo(map)); $('basemap').value = baseOn; $('mapWrap').classList.toggle('mono', baseOn === 'dark');
+  try { localStorage.setItem('sw_base2', baseOn); } catch (e) {}
 }
-setBase((() => { try { return localStorage.getItem('sw_base'); } catch (e) { return null; } })() || 'img');
+setBase((() => { try { return localStorage.getItem('sw_base2'); } catch (e) { return null; } })() || 'dark');
 $('basemap').onchange = e => setBase(e.target.value);
 
 const covLayer = L.layerGroup().addTo(map);
 const siteLayer = L.layerGroup().addTo(map);
 const areaLayer = L.layerGroup().addTo(map);
-const hoverSq = L.polygon([], { color: '#e0a43a', weight: 2, dashArray: '5 4', fill: true, fillOpacity: 0.08, interactive: false });
+const hoverSq = L.polygon([], { color: '#ffffff', weight: 1.5, dashArray: '4 5', fill: false, interactive: false, opacity: 0.6 });
 let goMarker = null;
 const camMarker = L.marker([0, 0], { interactive: false, zIndexOffset: 1000, icon: L.divIcon({ className: '', iconSize: [28, 28], iconAnchor: [14, 14],
   html: '<svg class="camIcon" viewBox="0 0 28 28"><g id="camRot"><path d="M14 2 L22 22 L14 17 L6 22 Z" fill="#e0a43a" stroke="#1a1205" stroke-width="1.5"/></g></svg>' }) });
@@ -2300,7 +2337,7 @@ function drawMini() {
   areaLayer.clearLayers();
   if (T) {
     areaLayer.addLayer(L.polygon([ll(T.x0, T.y0), ll(T.x1, T.y0), ll(T.x1, T.y1), ll(T.x0, T.y1)],
-      { color: '#e0a43a', weight: 2, fill: false, interactive: false }));
+      { color: '#ffffff', weight: 1.5, opacity: 0.8, dashArray: '2 4', fill: false, interactive: false }));
     if (!map.hasLayer(camMarker)) camMarker.addTo(map);
   }
 }
@@ -2323,19 +2360,50 @@ map.on('mousemove', e => {
   if (!INDEX) return;
   const [E, N] = utm(e.latlng.lat, e.latlng.lng), R = +$('radius').value;
   const has = tilesIn(E - R, N - R, E + R, N + R).length > 0;
-  hoverSq.setLatLngs(sqLatLngs(E, N, R)).setStyle({ color: has ? '#e0a43a' : '#7a8a94', dashArray: has ? '5 4' : '2 6' });
+  hoverSq.setLatLngs(sqLatLngs(E, N, R)).setStyle({ color: has ? '#ffffff' : '#7a8a94', dashArray: has ? '4 5' : '2 6' });
   if (!map.hasLayer(hoverSq)) hoverSq.addTo(map);
 });
 map.on('mouseout', () => map.removeLayer(hoverSq));
-map.on('click', async e => {
+// pick a spot: click drops a pin (or moves it), drag the pin to fine-tune; the square shows what will load; Go loads it
+const PIN = (() => {
+  const icon = L.divIcon({ className: 'swPin', iconSize: [30, 40], iconAnchor: [15, 38], popupAnchor: [0, -38],
+    html: '<svg width="30" height="40" viewBox="0 0 30 40"><path d="M15 39s13-12.6 13-23A13 13 0 0 0 2 16c0 10.4 13 23 13 23z" fill="#fff" stroke="#1d2a31" stroke-width="1.2"/><circle cx="15" cy="15.5" r="4.6" fill="#1d2a31"/></svg>' });
+  const sq = L.polygon([], { color: '#4fd1c5', weight: 2, fill: true, fillColor: '#4fd1c5', fillOpacity: 0.12, interactive: false });
+  let mk = null, pop = null, here = false;
+  function card(E, N) {
+    const R = +$('radius').value, has = tilesIn(E - R, N - R, E + R, N + R).length > 0;
+    if (here) return `<div class="swGoCard"><div class="t">You're here</div><div class="s">Drag the pin or click the map to pick somewhere else</div></div>`;
+    const opts = [...$('radius').options].map(o => `<option value="${o.value}"${o.value == $('radius').value ? ' selected' : ''}>${o.textContent}</option>`).join('');
+    return `<div class="swGoCard"><div class="t">${has ? 'Load this area' : 'No LiDAR here'}</div><div class="s">${has ? 'Drag the pin to move it' : 'Move the pin into the teal coverage'}</div>
+      <div class="r"><select class="rad" aria-label="Area size">${opts}</select><button class="go" type="button"${has ? '' : ' disabled'}>Go</button></div></div>`;
+  }
+  function refresh() {
+    if (!mk) return; const { lat, lng } = mk.getLatLng(), [E, N] = utm(lat, lng), R = +$('radius').value;
+    sq.setLatLngs(sqLatLngs(E, N, R)); if (!map.hasLayer(sq)) sq.addTo(map);
+    if (!pop) pop = L.popup({ className: 'swGo', closeButton: false, autoClose: false, closeOnClick: false, autoPan: true, offset: [0, -4] });
+    pop.setLatLng(mk.getLatLng()).setContent(card(E, N)); if (!map.hasLayer(pop)) pop.openOn(map);
+    const el = pop.getElement(); if (!el) return;
+    if (here) { L.DomEvent.disableClickPropagation(el); return; }
+    el.querySelector('.rad').onchange = e => { $('radius').value = e.target.value; refresh(); };
+    el.querySelector('.go').onclick = async () => { if (!INDEX) return; if (document.body.classList.contains('bigmap')) toggleBig(false); hide(); await loadArea(E, N, +$('radius').value); };
+    L.DomEvent.disableClickPropagation(el);
+  }
+  function place(latlng, isHere) {
+    here = !!isHere;
+    if (!mk) { mk = L.marker(latlng, { icon, draggable: true, autoPan: true, keyboard: false }).addTo(map);
+      mk.on('drag', () => { const { lat, lng } = mk.getLatLng(), [E, N] = utm(lat, lng); sq.setLatLngs(sqLatLngs(E, N, +$('radius').value)); if (pop) map.closePopup(pop); });
+      mk.on('dragstart', () => { here = false; }); mk.on('dragend', refresh); }
+    else mk.setLatLng(latlng);
+    map.removeLayer(hoverSq); refresh();
+  }
+  function hide() { if (mk) { map.removeLayer(mk); mk = null; } if (pop) { map.closePopup(pop); pop = null; } map.removeLayer(sq); }
+  return { place, hide, refresh, here: () => { if (T) place(ll((T.x0 + T.x1) / 2, (T.y0 + T.y1) / 2), true); } };
+})();
+map.on('click', e => {
   if (!INDEX) return toast('Open your LiDAR folder first.');
-  const [E, N] = utm(e.latlng.lat, e.latlng.lng);
-  const R = +$('radius').value;
-  if (!tilesIn(E - R, N - R, E + R, N + R).length) return toast('No LiDAR tiles here — load inside the teal coverage.');
-  if (document.body.classList.contains('bigmap')) toggleBig(false);
-  await loadArea(E, N, R);
+  PIN.place(e.latlng);
 });
-$('radius').onchange = () => map.removeLayer(hoverSq);
+$('radius').onchange = () => { map.removeLayer(hoverSq); PIN.refresh(); };
 
 // expand / collapse
 function toggleBig(on) {
@@ -5387,6 +5455,29 @@ requestAnimationFrame(loop);
 //  v16 LAYOUT: one glass bar on top. Every control keeps its id and handlers; this only moves them into
 //  panels that drop from the bar. The map opens full screen; a round mini-map follows you on the terrain.
 // ======================================================================
+
+// ---------- loader: a little isometric block terrain that rises and settles while an area loads ----------
+const BUSYCV = (() => {
+  let raf = 0, t0 = 0;
+  const N = 6, cv = () => $('busyCv');
+  function draw(now) {
+    const c = cv(); if (!c) return; const g = c.getContext('2d'), W = c.width, H = c.height, t = (now - t0) / 1000;
+    g.clearRect(0, 0, W, H);
+    const s = 26, ox = W / 2, oy = 70, hs = 13;            // cube edge, origin, height step
+    const iso = (x, y, z) => [ox + (x - y) * s * 0.866, oy + (x + y) * s * 0.5 - z];
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {   // back to front
+      const w = Math.sin(t * 1.6 + i * 0.7) + Math.sin(t * 1.1 + j * 0.9 + 1.3) + Math.sin(t * 0.7 + (i + j) * 0.5);
+      const lv = Math.max(0, Math.min(4, Math.round(w + 1.6))), z = lv * hs;
+      const p0 = iso(i, j, z), p1 = iso(i + 1, j, z), p2 = iso(i + 1, j + 1, z), p3 = iso(i, j + 1, z);
+      const b1 = iso(i + 1, j, 0), b2 = iso(i + 1, j + 1, 0), b3 = iso(i, j + 1, 0);
+      const poly = (pts, fill) => { g.beginPath(); g.moveTo(...pts[0]); for (const q of pts.slice(1)) g.lineTo(...q); g.closePath(); g.fillStyle = fill; g.fill(); g.strokeStyle = 'rgba(30,40,46,.55)'; g.lineWidth = 1; g.stroke(); };
+      if (z > 0) { poly([p1, p2, b2, b1], '#aeb8bd'); poly([p3, p2, b2, b3], '#c9d1d5'); }
+      poly([p0, p1, p2, p3], '#f2f5f6');
+    }
+    raf = requestAnimationFrame(draw);
+  }
+  return { start() { if (!raf) { t0 = performance.now(); raf = requestAnimationFrame(draw); } }, stop() { cancelAnimationFrame(raf); raf = 0; } };
+})();
 // slider fill (the steel part of the track) follows the value on every range input
 (() => { const f = el => { const lo = +el.min || 0, hi = +el.max || 100; el.style.setProperty('--fill', ((+el.value - lo) / (hi - lo || 1) * 100) + '%'); };
   document.querySelectorAll('input[type=range]').forEach(f); addEventListener('input', e => { if (e.target.type === 'range') f(e.target); }, true);
@@ -5473,7 +5564,7 @@ const LAYOUT = (() => {
   const x = h('button', { class: 'gb', type: 'button', title: 'Close map (M / Esc)', style: 'margin-left:auto' }, '✕'); x.onclick = () => toggleBig(false); head.appendChild(x);
   ov.appendChild($('mapWrap')); ov.appendChild(head); document.body.appendChild(ov);
   const tb0 = toggleBig;
-  toggleBig = on => { if (body.classList.contains('mp-guest')) return; tb0(on); const o = body.classList.contains('bigmap'); bM.classList.toggle('open', o); if (o) close(); };
+  toggleBig = on => { if (body.classList.contains('mp-guest')) return; const was = body.classList.contains('bigmap'); tb0(on); const o = body.classList.contains('bigmap'); bM.classList.toggle('open', o); if (o) close(); if (o && !was) setTimeout(() => PIN.here(), 80); };
   bM.onclick = e => { e.currentTarget.blur(); toggleBig(); };
   addEventListener('keydown', e => { if (e.key === 'Escape' && body.classList.contains('bigmap') && !e.target.closest('input')) toggleBig(false); });
   setTimeout(() => map.invalidateSize(), 60);
@@ -5531,6 +5622,69 @@ const LAYOUT = (() => {
   return { draw, show, close, dots: f => extra.push(f) };
 })();
 
+
+
+// ======================================================================
+//  MAP PEEL: drag the bottom-right corner of the map up and in to peel it back like paper; let go past halfway and the
+//  map peels away (closes), otherwise it springs flat. GUEST BAR: sits back until touched. ORBIT: two-finger twist rotates.
+// ======================================================================
+(() => {
+  const ov = $('mapOv'); if (!ov) return;
+  ov.insertAdjacentHTML('beforeend', '<div id="peelFlap"></div><div id="peel" title="Drag the corner to peel the map away"></div>');
+  const wrap = $('mapWrap'), flap = $('peelFlap'), h = $('peel');
+  let drag = null, anim = 0;
+  // clip a rectangle by the fold line; return [kept polygon, flap polygon (the cut part mirrored over the fold)]
+  function fold(W, H, px, py) {
+    const cx = W, cy = H, mx = (cx + px) / 2, my = (cy + py) / 2, nx = cx - px, ny = cy - py, nl = Math.hypot(nx, ny) || 1, ux = nx / nl, uy = ny / nl;
+    const side = (x, y) => (x - mx) * ux + (y - my) * uy;                   // > 0: the corner's side (peeled)
+    const R = [[0, 0], [W, 0], [W, H], [0, H]], keep = [], cut = [];
+    for (let i = 0; i < 4; i++) {
+      const a = R[i], b = R[(i + 1) % 4], sa = side(...a), sb = side(...b);
+      if (sa <= 0) keep.push(a); else cut.push(a);
+      if ((sa <= 0) !== (sb <= 0)) { const t = sa / (sa - sb), q = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; keep.push(q); cut.push(q); }
+    }
+    const refl = ([x, y]) => { const d = side(x, y); return [x - 2 * d * ux, y - 2 * d * uy]; };
+    return [keep, cut.map(refl), Math.atan2(uy, ux)];
+  }
+  const css = pts => 'polygon(' + pts.map(p => `${p[0].toFixed(1)}px ${p[1].toFixed(1)}px`).join(',') + ')';
+  function set(px, py) {
+    const W = ov.clientWidth, H = ov.clientHeight, [keep, flp, ang] = fold(W, H, px, py);
+    ov.classList.add('peeling');
+    wrap.style.clipPath = keep.length >= 3 ? css(keep) : 'polygon(0 0,0 0,0 0)';
+    flap.style.clipPath = flp.length >= 3 ? css(flp) : 'none'; flap.style.setProperty('--fa', (ang * 180 / Math.PI + 90) + 'deg');
+    flap.style.filter = 'drop-shadow(-8px -8px 18px rgba(0,0,0,.55))';
+    h.style.right = (W - px - 28) + 'px'; h.style.bottom = (H - py - 28) + 'px';
+  }
+  function reset() { ov.classList.remove('peeling'); wrap.style.clipPath = ''; flap.style.clipPath = ''; h.style.right = ''; h.style.bottom = ''; }
+  function tween(from, to, ms, done) {
+    cancelAnimationFrame(anim); const t0 = performance.now();
+    const f = now => { const u = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - u, 3); set(from[0] + (to[0] - from[0]) * e, from[1] + (to[1] - from[1]) * e); if (u < 1) anim = requestAnimationFrame(f); else done && done(); };
+    anim = requestAnimationFrame(f);
+  }
+  h.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); h.setPointerCapture(e.pointerId); const r = ov.getBoundingClientRect(); drag = { r, x: e.clientX - r.left, y: e.clientY - r.top }; set(drag.x, drag.y); });
+  h.addEventListener('pointermove', e => { if (!drag) return; const r = drag.r; drag.x = Math.min(r.width, e.clientX - r.left); drag.y = Math.min(r.height, e.clientY - r.top); set(drag.x, drag.y); });
+  const up = () => {
+    if (!drag) return; const W = ov.clientWidth, H = ov.clientHeight, d = Math.hypot(W - drag.x, H - drag.y), p = [drag.x, drag.y]; drag = null;
+    if (d > Math.hypot(W, H) * 0.42) tween(p, [-W * 0.9, -H * 0.9], 380, () => { toggleBig(false); setTimeout(reset, 250); });
+    else tween(p, [W, H], 260, reset);
+  };
+  h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+  // guests: the bar wakes when touched, then sits back after a few seconds
+  const top = $('top'); let wt = 0;
+  const wake = () => { top.classList.add('awake'); clearTimeout(wt); wt = setTimeout(() => top.classList.remove('awake'), 4000); };
+  top.addEventListener('pointerdown', wake); top.addEventListener('focusin', wake);
+  // orbit on touch: twist two fingers to turn the view (pinch still zooms)
+  const el = renderer.domElement; let a0 = null;
+  const ang = t => Math.atan2(t[1].clientY - t[0].clientY, t[1].clientX - t[0].clientX);
+  el.addEventListener('touchstart', e => { a0 = mode === 'orbit' && e.touches.length === 2 ? ang(e.touches) : null; }, { passive: true });
+  el.addEventListener('touchmove', e => {
+    if (a0 == null || mode !== 'orbit' || e.touches.length !== 2) return;
+    const a = ang(e.touches); let d = a - a0; a0 = a; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI;
+    const o = camera.position.clone().sub(orbit.target), c = Math.cos(-d), s2 = Math.sin(-d);
+    camera.position.set(orbit.target.x + o.x * c - o.z * s2, camera.position.y, orbit.target.z + o.x * s2 + o.z * c); orbit.update(); kick();
+  }, { passive: true });
+  el.addEventListener('touchend', e => { if (e.touches.length < 2) a0 = null; }, { passive: true });
+})();
 
 // ======================================================================
 //  PHOTOS: link a folder of JPEGs; each photo with GPS becomes a glass bubble on the terrain (or in the air,
@@ -5991,7 +6145,7 @@ const START = (() => {
     e.preventDefault();
     if (!INDEX) { $('openFolder').click(); return; }
     leave(); walkNext = true;
-    setTimeout(() => { toggleBig(true); setTimeout(() => { map.invalidateSize(); miniFit(); }, 120); toast('Click the map (or a site) to load that area. You start walking in the middle of it.', 5000); }, 300);
+    setTimeout(() => { toggleBig(true); setTimeout(() => { map.invalidateSize(); miniFit(); }, 120); toast('Click the map to drop a pin, then Go. You start walking in the middle of that area.', 5000); }, 300);
   };
   // the first area loaded after START: walk from the middle of the LiDAR there (nearest real ground for corridors)
   let walkNext = false;
@@ -6008,7 +6162,7 @@ const START = (() => {
   return { get open() { return open; }, leave };
 })();
 
-window.__slopeWalk = { orbit, PHOTOS, MP, AREA, JUMP, TP, get mode() { return mode; }, get truck() { return truck; }, get heli() { return heli; }, HELI, stepHeli, TRK, stepTruck, spawnTruck, groundY: (x, z) => groundY(x, z), setMode, renderer, pick, scene, cam: camera, parseGo, contourGroup, heightAt, get mesh() { return mesh; }, get T() { return T; }, get SITES() { return SITES; }, get INDEX() { return INDEX; }, indexEntries, goSite, loadArea, loadKmz };
+window.__slopeWalk = { busy: m => busy(m), orbit, PHOTOS, MP, AREA, JUMP, TP, get mode() { return mode; }, get truck() { return truck; }, get heli() { return heli; }, HELI, stepHeli, TRK, stepTruck, spawnTruck, groundY: (x, z) => groundY(x, z), setMode, renderer, pick, scene, cam: camera, parseGo, contourGroup, heightAt, get mesh() { return mesh; }, get T() { return T; }, get SITES() { return SITES; }, get INDEX() { return INDEX; }, indexEntries, goSite, loadArea, loadKmz };
 </script>
 </body>
 </html>
