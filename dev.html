@@ -366,9 +366,25 @@
   #phView .nav{position:fixed;top:46%;transform:translateY(-50%)}
   #phView .nav.l{left:18px} #phView .nav.r{right:18px}
   #phView .x{position:fixed;top:18px;right:18px}
-  #phOver{position:fixed;inset:0;z-index:12;pointer-events:none;object-fit:cover;width:100%;height:100%;opacity:.5;transition:opacity .3s}
-  #phOverBar{position:fixed;left:50%;bottom:54px;transform:translateX(-50%);z-index:30;display:flex;gap:10px;align-items:center;padding:6px 8px 6px 14px;border-radius:999px;background:rgba(16,22,27,.84);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(10px);color:#dfe6ea;font-size:12px}
-  #phOverBar.hidden,#phOver.hidden{display:none}
+  /* gallery ring: nearby photos on an arc under the open one */
+  #phRingG{position:fixed;left:50%;bottom:0;width:0;height:0;z-index:2}
+  #phRingG button{position:absolute;width:46px;height:46px;margin:-23px 0 0 -23px;padding:0;border:0;border-radius:50%;overflow:hidden;cursor:pointer;background:#1c252b;
+    box-shadow:0 0 0 1px rgba(255,255,255,.18),0 6px 14px -6px #000;opacity:0;transform:translate(var(--x),var(--y)) scale(.6);transition:transform .45s cubic-bezier(.16,1,.3,1) var(--d),opacity .3s ease var(--d),box-shadow .2s}
+  #phView.on #phRingG button{opacity:.85;transform:translate(var(--x),var(--y)) scale(1)}
+  #phRingG button:hover,#phRingG button:focus-visible{opacity:1;box-shadow:0 0 0 2px #4fd1c5,0 6px 14px -6px #000;outline:0}
+  #phRingG button.cur{opacity:1;box-shadow:0 0 0 2px #fff,0 0 14px rgba(79,209,197,.7)}
+  #phRingG img{width:100%;height:100%;object-fit:cover;display:block}
+  #phView .cap{bottom:96px}
+  #phImg{top:43%;height:calc(100vh - 230px)}
+  #phView .nav{top:43%}
+  #phView .side{position:fixed;left:18px;top:18px;display:flex;gap:8px}
+  /* sightline view: the photo shrinks to a card so the terrain (and the view cone) shows */
+  #phView.pip{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;pointer-events:none}
+  #phView.pip > *{pointer-events:auto}
+  #phView.pip #phImg{left:auto;right:18px;top:auto;bottom:18px;width:min(34vw,520px);height:min(26vw,360px);transform:none;animation:none;border-radius:14px;box-shadow:0 20px 40px -14px #000;background:#0c1114}
+  #phView.pip .cap,#phView.pip #phRingG,#phView.pip .nav{display:none}
+  #phView.pip .x{top:auto;right:26px;bottom:calc(min(26vw,360px) + 28px)}
+  #phView.pip .side{left:auto;top:auto;right:78px;bottom:calc(min(26vw,360px) + 28px)}
   #phList{max-height:40vh;overflow:auto;margin:8px -6px 0;padding:0 6px}
   #phList .it{display:flex;gap:10px;align-items:center;padding:5px 6px;border-radius:10px;cursor:pointer}
   #phList .it:hover{background:rgba(255,255,255,.06)}
@@ -414,6 +430,22 @@
   #sLoader .bar i{display:block;height:100%;width:0;background:#4fd1c5;box-shadow:0 0 10px #4fd1c5;transition:width .25s ease}
   #sLoader.done .mono#sLbl{color:#4fd1c5}
   @media(max-width:700px){#start h1{bottom:200px}#start p{bottom:100px;right:24px}#start .key{left:28px;right:auto;bottom:28px}#start .hud,#start .sbar .t{display:none}}
+
+  /* glass theme controls: steel sliders, no amber in the panels */
+  input[type=range]{-webkit-appearance:none;appearance:none;height:22px;background:transparent;accent-color:#dfe7ea;cursor:pointer}
+  input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(90deg,rgba(223,231,234,.85) var(--fill,50%),rgba(255,255,255,.14) var(--fill,50%))}
+  input[type=range]::-moz-range-track{height:4px;border-radius:4px;background:rgba(255,255,255,.14)}
+  input[type=range]::-moz-range-progress{height:4px;border-radius:4px;background:rgba(223,231,234,.85)}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-6px;border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,#fff,#c9d3d9 60%,#8f9ba2);box-shadow:0 0 0 1px rgba(10,14,18,.55),0 2px 6px rgba(0,0,0,.5)}
+  input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,#fff,#c9d3d9 60%,#8f9ba2);box-shadow:0 0 0 1px rgba(10,14,18,.55),0 2px 6px rgba(0,0,0,.5)}
+  input[type=range]:focus-visible{outline:2px solid rgba(255,255,255,.55);outline-offset:2px;border-radius:6px}
+  .pnl button:not(.gb):not(.primary){background:linear-gradient(180deg,#2c363d,#232c32);border:1px solid rgba(255,255,255,.12);color:#e6ecef;border-radius:999px;padding:6px 12px}
+  .pnl button.on:not(.gb),.pnl button[aria-pressed=true]:not(.gb){background:linear-gradient(180deg,#3a464e,#28323a 50%,#4a565e);color:#fff;border-color:rgba(255,255,255,.3);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.35)}
+  .pnl button.primary{background:linear-gradient(180deg,#f3f6f7,#cfd8dc);color:#1d2a31;border:0;border-radius:999px;padding:7px 14px;font-weight:600}
+  .pnl select{background:#1d262c;border:1px solid rgba(255,255,255,.14);color:#e6ecef;border-radius:10px}
+  .gb .ico,#help .ico{width:18px;height:18px;vertical-align:-3px}
+  #help .ico{width:20px;height:14px;margin-right:2px;opacity:.85}
+  #rainBtn .pct{font-size:11px;margin-left:4px}
 </style>
 <script type="importmap">
 { "imports": {
@@ -603,13 +635,13 @@
     </select>
     <button id="apGo" title="Start / stop patrol (P)">▶</button>
   </div>
-  <button id="rainBtn" title="Water &amp; rain: flow lines and ponds; slide the rain up for falling rain, smaller channels and filling ponds (screening visual, not a runoff model)">🌧</button>
+  <button id="rainBtn" title="Water &amp; rain: flow lines and ponds; slide the rain up for falling rain, smaller channels and filling ponds (screening visual, not a runoff model)"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 11a3.5 3.5 0 0 1 .5-7 4.5 4.5 0 0 1 8.6 1.4A3 3 0 0 1 14.5 11z M6 14l-1 3 M10 14l-1 3 M14 14l-1 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   <div class="group hidden" id="rainGrp" title="Rain intensity: Dry shows flow lines and ponds only">
     <label>Rain</label>
     <input type="range" id="rain" min="0" max="100" step="5" value="50" style="width:110px">
     <span id="rainV">Moderate</span>
   </div>
-  <button id="todBtn" title="Day &amp; night: real sun position for this site (L = headlamp / headlights)">🌗</button>
+  <button id="todBtn" title="Day &amp; night: real sun position for this site (L = headlamp / headlights)"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 6a4 4 0 0 1 0 8z" fill="currentColor"/><path d="M10 1.5v2M10 16.5v2M1.5 10h2M16.5 10h2M4 4l1.4 1.4M14.6 14.6L16 16M4 16l1.4-1.4M14.6 5.4L16 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
   <div class="group hidden" id="todGrp" title="Local time on your computer's clock">
     <label>Time</label>
     <input type="range" id="tod" min="0" max="1435" step="5" value="720" style="width:120px">
@@ -2530,11 +2562,11 @@ const HELP = {
   drive: '<b>W/S</b> gas / brake–reverse · <b>A/D</b> steer · <b>Space</b> handbrake · <b>Drag</b> look around · <b>Wheel</b> zoom · <b>C</b> camera · <b>L</b> lights · <b>E</b> get out · <b>R</b> reset',
 };
 const HELP_PAD = {
-  orbit: '🎮 <b>Left stick</b> pan · <b>Right stick</b> rotate · <b>LT/RT</b> zoom · <b>A</b> walk · <b>◀▶</b> sites · <b>Y</b> map',
-  walk: '🎮 <b>Left stick</b> run · <b>Right stick</b> look · <b>LT</b> sprint · <b>A</b> jump · <b>X</b> reading · <b>▲</b> fly · <b>B</b> orbit',
-  fly: '🎮 <b>Left stick</b> move · <b>Right stick</b> look · <b>▲▼</b> up/down · <b>LT</b> fast · <b>LS</b> walk · <b>B</b> orbit',
-  heli: '🎮 <b>Left stick</b> climb / turn · <b>Right stick</b> fly · <b>LT / RT</b> boost · <b>Y</b> camera · <b>X</b> searchlight · <b>▲</b> patrol · <b>A</b> get out (landed) · <b>▼</b> set down · <b>B</b> orbit',
-  drive: '🎮 <b>RT/LT</b> gas / brake–reverse · <b>Left stick</b> steer · <b>Right stick</b> look · <b>B</b> handbrake · <b>Y</b> camera · <b>A</b> get out · <b>▼</b> reset',
+  orbit: '<svg class="ico" viewBox="0 0 24 16" aria-hidden="true"><path d="M6 2h12a5 5 0 0 1 4.6 7l-1.4 3.4a2.6 2.6 0 0 1-4.3.7L15 11H9l-1.9 2.1a2.6 2.6 0 0 1-4.3-.7L1.4 9A5 5 0 0 1 6 2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M6.5 5.5v3M5 7h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="16.5" cy="6" r="1" fill="currentColor"/><circle cx="18.5" cy="8" r="1" fill="currentColor"/></svg> <b>Left stick</b> pan · <b>Right stick</b> rotate · <b>LT/RT</b> zoom · <b>A</b> walk · <b>◀▶</b> sites · <b>Y</b> map',
+  walk: '<svg class="ico" viewBox="0 0 24 16" aria-hidden="true"><path d="M6 2h12a5 5 0 0 1 4.6 7l-1.4 3.4a2.6 2.6 0 0 1-4.3.7L15 11H9l-1.9 2.1a2.6 2.6 0 0 1-4.3-.7L1.4 9A5 5 0 0 1 6 2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M6.5 5.5v3M5 7h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="16.5" cy="6" r="1" fill="currentColor"/><circle cx="18.5" cy="8" r="1" fill="currentColor"/></svg> <b>Left stick</b> run · <b>Right stick</b> look · <b>LT</b> sprint · <b>A</b> jump · <b>X</b> reading · <b>▲</b> fly · <b>B</b> orbit',
+  fly: '<svg class="ico" viewBox="0 0 24 16" aria-hidden="true"><path d="M6 2h12a5 5 0 0 1 4.6 7l-1.4 3.4a2.6 2.6 0 0 1-4.3.7L15 11H9l-1.9 2.1a2.6 2.6 0 0 1-4.3-.7L1.4 9A5 5 0 0 1 6 2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M6.5 5.5v3M5 7h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="16.5" cy="6" r="1" fill="currentColor"/><circle cx="18.5" cy="8" r="1" fill="currentColor"/></svg> <b>Left stick</b> move · <b>Right stick</b> look · <b>▲▼</b> up/down · <b>LT</b> fast · <b>LS</b> walk · <b>B</b> orbit',
+  heli: '<svg class="ico" viewBox="0 0 24 16" aria-hidden="true"><path d="M6 2h12a5 5 0 0 1 4.6 7l-1.4 3.4a2.6 2.6 0 0 1-4.3.7L15 11H9l-1.9 2.1a2.6 2.6 0 0 1-4.3-.7L1.4 9A5 5 0 0 1 6 2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M6.5 5.5v3M5 7h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="16.5" cy="6" r="1" fill="currentColor"/><circle cx="18.5" cy="8" r="1" fill="currentColor"/></svg> <b>Left stick</b> climb / turn · <b>Right stick</b> fly · <b>LT / RT</b> boost · <b>Y</b> camera · <b>X</b> searchlight · <b>▲</b> patrol · <b>A</b> get out (landed) · <b>▼</b> set down · <b>B</b> orbit',
+  drive: '<svg class="ico" viewBox="0 0 24 16" aria-hidden="true"><path d="M6 2h12a5 5 0 0 1 4.6 7l-1.4 3.4a2.6 2.6 0 0 1-4.3.7L15 11H9l-1.9 2.1a2.6 2.6 0 0 1-4.3-.7L1.4 9A5 5 0 0 1 6 2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M6.5 5.5v3M5 7h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="16.5" cy="6" r="1" fill="currentColor"/><circle cx="18.5" cy="8" r="1" fill="currentColor"/></svg> <b>RT/LT</b> gas / brake–reverse · <b>Left stick</b> steer · <b>Right stick</b> look · <b>B</b> handbrake · <b>Y</b> camera · <b>A</b> get out · <b>▼</b> reset',
 };
 function setMode(m, at, reset) {
   if ((m === 'drive' || m === 'heli') && !T) return;
@@ -5069,7 +5101,7 @@ const WATER = (() => {
     const m = new THREE.Mesh(g, pondMat); m.renderOrder = 2; m.frustumCulled = false; group.add(m);
     return q;
   }
-  const btn = txt => { $('rainBtn').textContent = txt.replace('💧', '🌧'); };     // drainage progress shows on the one water & rain button
+  const btn = txt => { const t = txt.replace(/[💧🌧]/gu, '').trim(); $('rainBtn').innerHTML = '<svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 11a3.5 3.5 0 0 1 .5-7 4.5 4.5 0 0 1 8.6 1.4A3 3 0 0 1 14.5 11z M6 14l-1 3 M10 14l-1 3 M14 14l-1 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>' + (t ? `<span class="pct">${t}</span>` : ''); };     // drainage progress shows on the one water & rain button
   async function build() {
     if (!on || !T) return;
     if (builtFor === T && builtMG === T.meshGrid && group.children.length) return;
@@ -5233,7 +5265,9 @@ function loop(now) {
   if (isBusy) { clock.getDelta(); return; }   // don't compete with tile decoding
   LAYOUT.draw(now || 0);
   const dt = Math.min(clock.getDelta(), 0.1);
-  const p = mergePads(readPad(), readTouch());
+  let p = mergePads(readPad(), readTouch());
+  PHOTOS.camStep();
+  if (p && PHOTOS.padView(p)) p = null;                 // photo open: B closes, D-pad steps; nothing else moves
   if (p) padButtons(p);
   if (T && mode === 'drive') driveFrame(dt, p);
   else if (T && mode === 'heli') heliFrame(dt, p);
@@ -5303,6 +5337,12 @@ requestAnimationFrame(loop);
 //  v16 LAYOUT: one glass bar on top. Every control keeps its id and handlers; this only moves them into
 //  panels that drop from the bar. The map opens full screen; a round mini-map follows you on the terrain.
 // ======================================================================
+// slider fill (the steel part of the track) follows the value on every range input
+(() => { const f = el => { const lo = +el.min || 0, hi = +el.max || 100; el.style.setProperty('--fill', ((+el.value - lo) / (hi - lo || 1) * 100) + '%'); };
+  document.querySelectorAll('input[type=range]').forEach(f); addEventListener('input', e => { if (e.target.type === 'range') f(e.target); }, true);
+  new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.querySelectorAll) n.querySelectorAll('input[type=range]').forEach(f); }).observe(document.body, { childList: true, subtree: true });
+  setInterval(() => document.querySelectorAll('input[type=range]').forEach(f), 1000);   // values set from code (multiplayer, presets)
+})();
 const LAYOUT = (() => {
   const body = document.body, h = (tag, attrs = {}, html = '') => { const e = document.createElement(tag); for (const k in attrs) e.setAttribute(k, attrs[k]); e.innerHTML = html; return e; };
   const ICO = {
@@ -5447,15 +5487,18 @@ const PHOTOS = (() => {
     <div class="stat" id="phStat">JPEG photos with GPS. Read in your browser, never uploaded.</div>
     <div class="group" title="Photo altitudes can use a different height datum from the LiDAR. Shift them here if aerial bubbles sit too high or low."><label>Altitude shift</label>
       <input type="range" id="phAlt" min="-40" max="40" step="1" value="0"><span id="phAltV">0 m</span></div>
+    <div class="group"><label>Open photos</label><div class="seg" role="group" aria-label="How photos open" id="phStyle"><button type="button" data-s="bloom" class="on">Bloom</button><button type="button" data-s="flip">Flip</button></div></div>
     <div id="phList"></div>`);
   const inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.setAttribute('webkitdirectory', ''); inp.className = 'hidden'; document.body.appendChild(inp);
   document.body.insertAdjacentHTML('beforeend', `<div id="phView" class="hidden" role="dialog" aria-label="Photo">
-      <button class="gb x" id="phX" title="Close (Esc)">✕</button><button class="gb nav l" id="phPrev" title="Previous (←)">‹</button><button class="gb nav r" id="phNext" title="Next (→)">›</button>
+      <button class="gb x" id="phX" title="Close (Esc / B)">✕</button><div class="side"><button class="gb" id="phSight" title="Show where this photo looks on the terrain (S)"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17L3 5a11 11 0 0 1 14 0z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="10" cy="17" r="1.6" fill="currentColor"/></svg><span class="t">Sightline</span></button></div><button class="gb nav l" id="phPrev" title="Previous (←)">‹</button><button class="gb nav r" id="phNext" title="Next (→)">›</button>
       <img id="phImg" alt=""><div class="cap" id="phCap"></div>
-      <div class="tools"><button class="gb" id="phStand" title="Stand where the photo was taken, facing the same way, with the photo laid over the LiDAR">Stand here</button></div></div>
-    <div id="phRing"></div><div id="phHint" class="hidden">Click to open photo</div>
-    <img id="phOver" class="hidden" alt=""><div id="phOverBar" class="hidden"><span>Photo over LiDAR</span><input type="range" id="phOverA" min="0" max="100" value="50" style="width:120px"><button class="gb" id="phOverX" title="Remove the photo (Esc)">✕</button></div>`);
-  let list = [], shown = true, altShift = 0, cur = -1, url = null;
+      <div id="phRingG" aria-label="Nearby photos"></div></div>
+    <div id="phRing"></div><div id="phHint" class="hidden">Click to open photo</div>`);
+  let list = [], shown = true, altShift = 0, cur = -1, url = null, style = 'bloom';
+  try { style = localStorage.getItem('sw.phStyle') || 'bloom'; } catch (e) {}
+  const segSet = () => document.querySelectorAll('#phStyle button').forEach(b => b.classList.toggle('on', b.dataset.s === style));
+  segSet(); $('phStyle').onclick = e => { const b = e.target.closest('button'); if (!b) return; style = b.dataset.s; segSet(); try { localStorage.setItem('sw.phStyle', style); } catch (err) {} };
   const group = new THREE.Group(); scene.add(group);
   const lineMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, depthWrite: false });
 
@@ -5542,7 +5585,7 @@ const PHOTOS = (() => {
     for (const r of list) { if (r.sp) { group.remove(r.sp); r.sp.material.map.dispose(); r.sp.material.dispose(); r.sp = null; } if (r.line) { group.remove(r.line); r.line.geometry.dispose(); r.line = null; } }
     for (const r of list) {
       [r.E, r.N] = utm(r.lat, r.lon); r.in = !!T && r.E > T.x0 && r.E < T.x1 && r.N > T.y0 && r.N < T.y1;
-      r.base = null; r.o = new THREE.Vector3(); r.v = new THREE.Vector3(); r.ph = Math.random() * 6.28; r.wob = 0.3; r.hov = 0; r.pop = 0;
+      r.base = null; r.o = new THREE.Vector3(); r.v = new THREE.Vector3(); r.ph = Math.random() * 6.28; r.wob = 0.05; r.hov = 0; r.pop = 0;
     }
     renderList();
     let k = 0;
@@ -5585,7 +5628,7 @@ const PHOTOS = (() => {
     if (d >= radius) return false;
     const k = (1 - d / radius) * strength, n = d > 1e-3 ? 1 / d : 0;
     r.v.x += (n ? dx * n : Math.cos(r.ph)) * k; r.v.y += (n ? dy * n : 0) * k * 0.4 + up * k; r.v.z += (n ? dz * n : Math.sin(r.ph)) * k;
-    r.wob = Math.min(0.28, r.wob + k * 0.004); return true;
+    r.wob = Math.min(0.09, r.wob + k * 0.002); return true;
   }
   function frame(dt) {
     if (placedFor !== T && list.length) { place(); return; }
@@ -5597,7 +5640,7 @@ const PHOTOS = (() => {
       if (!r.base) r.base = baseY(r); if (!r.base) continue;
       home.set(r.E - T.cx, (r.base.z - T.z0) * vex, T.cy - r.N);
       const d = cam.distanceTo(r.sp.position);
-      const size = Math.max(r.aerial ? 7 : 3.2, d * 0.03); r.size = size;
+      const size = Math.max(4.5, d * 0.035); r.size = size;                 // same look for every bubble; grows with distance so far ones stay readable
       // buoyant drift: a slow wandering target around home
       const wx = Math.sin(t * 0.23 + r.ph) + 0.5 * Math.sin(t * 0.51 + r.ph * 2.1), wz = Math.cos(t * 0.19 + r.ph * 1.3) + 0.5 * Math.sin(t * 0.43 + r.ph);
       const tx = wx * size * 0.12, tz = wz * size * 0.12, ty = Math.sin(t * 0.9 + r.ph) * size * 0.07 + size * 0.5;
@@ -5608,22 +5651,22 @@ const PHOTOS = (() => {
       if (mode === 'heli' && heli && !heli.landed) {
         const hx = r.sp.position.x - heli.pos.x, hz = r.sp.position.z - heli.pos.z, hd = Math.hypot(hx, hz), below = heli.pos.y - r.sp.position.y;
         if (hd < 30 && below > -4 && below < 45) { const k = (1 - hd / 30) * (1 - Math.max(0, below) / 45) * 160 * dt * (heli.rpm || 1), n = hd > 0.1 ? 1 / hd : 0;
-          r.v.x += (n ? hx * n : 1) * k; r.v.z += (n ? hz * n : 0) * k; r.v.y -= k * 0.25; r.wob = Math.min(0.3, r.wob + k * 0.006); near = true; }
+          r.v.x += (n ? hx * n : 1) * k; r.v.z += (n ? hz * n : 0) * k; r.v.y -= k * 0.25; r.wob = Math.min(0.09, r.wob + k * 0.003); near = true; }
       }
       // neighbours bounce apart
       for (const q of R) if (q !== r && q.size) {
         const A = r.sp.position, B = q.sp.position, dx = A.x - B.x, dy = A.y - B.y, dz = A.z - B.z, dd = Math.hypot(dx, dy, dz), m = (r.size + q.size) * 0.5;
-        if (dd < m) { const k = (m - dd) / m * 60 * dt, n = dd > 1e-3 ? 1 / dd : 0; r.v.x += (n ? dx * n : Math.cos(r.ph)) * k; r.v.y += dy * n * k * 0.5; r.v.z += (n ? dz * n : Math.sin(r.ph)) * k; r.wob = Math.min(0.25, r.wob + k * 0.01); }
+        if (dd < m) { const k = (m - dd) / m * 60 * dt, n = dd > 1e-3 ? 1 / dd : 0; r.v.x += (n ? dx * n : Math.cos(r.ph)) * k; r.v.y += dy * n * k * 0.5; r.v.z += (n ? dz * n : Math.sin(r.ph)) * k; r.wob = Math.min(0.08, r.wob + k * 0.004); }
       }
       // integrate, with air drag; stay above the ground
       r.v.multiplyScalar(Math.exp(-dt * 2.2)); r.o.addScaledVector(r.v, dt);
       const px = home.x + r.o.x, pz = home.z + r.o.z, gy = groundY(px, pz) * vex, minY = (isFinite(gy) ? gy : home.y) + size * 0.5 + 0.2;
-      let py = home.y + r.o.y; if (py < minY) { py = minY; r.o.y = minY - home.y; if (r.v.y < 0) { r.wob = Math.min(0.25, r.wob - r.v.y * 0.02); r.v.y *= -0.45; } }
+      let py = home.y + r.o.y; if (py < minY) { py = minY; r.o.y = minY - home.y; if (r.v.y < 0) { r.wob = Math.min(0.08, r.wob - r.v.y * 0.01); r.v.y *= -0.45; } }
       r.sp.position.set(px, py, pz);
       // jelly wobble + hover swell + click pop
-      r.wob *= Math.exp(-dt * 1.8); r.wob = Math.max(r.wob, 0.025 + Math.min(0.1, r.v.length() * 0.008));
+      r.wob *= Math.exp(-dt * 2.2); r.wob = Math.max(r.wob, 0.012 + Math.min(0.04, r.v.length() * 0.004));
       r.hov += ((hovered === r ? 1 : 0) - r.hov) * Math.min(1, dt * 8); r.pop *= Math.exp(-dt * 6);
-      const ws = r.wob * Math.sin(t * 8.5 + r.ph), sc = size * (1 + 0.14 * r.hov + 0.35 * r.pop);
+      const ws = r.wob * Math.sin(t * 8.5 + r.ph), sc = size * (1 + 0.08 * r.hov + 0.18 * r.pop);
       r.sp.scale.set(sc * (1 + ws), sc * (1 - ws * 0.8), 1);
       // tether for bubbles in the air: hangs with a little sag and follows the sway
       const pa = r.line.geometry.attributes.position, gx0 = home.x, gz0 = home.z, gY = (r.base.ground - T.z0) * vex, topY = py - sc * 0.5;
@@ -5645,7 +5688,7 @@ const PHOTOS = (() => {
     return hs.length && hs[0].distance < 600 ? hs[0].object.userData.rec : null;
   }
   let down = null;
-  renderer.domElement.addEventListener('pointermove', e => { if (plc.isLocked || e.buttons) return; const r = hit(e); if (r !== hovered) { hovered = r; renderer.domElement.style.cursor = r ? 'pointer' : ''; if (r) r.wob = Math.min(0.25, r.wob + 0.08); } });
+  renderer.domElement.addEventListener('pointermove', e => { if (plc.isLocked || e.buttons) return; const r = hit(e); if (r !== hovered) { hovered = r; renderer.domElement.style.cursor = r ? 'pointer' : ''; if (r) r.wob = Math.min(0.08, r.wob + 0.04); } });
   renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; }, true);
   const aimMode = () => mode === 'walk' || mode === 'fly';
   renderer.domElement.addEventListener('click', e => {
@@ -5691,58 +5734,131 @@ const PHOTOS = (() => {
     bits.push(`<span class="k">${r.lat.toFixed(5)}, ${r.lon.toFixed(5)}</span>`);
     if (isFinite(r.alt)) bits.push(`<span class="k">${r.alt.toFixed(0)} m${isFinite(r.agl) ? ` · ${r.agl > 12 ? r.agl.toFixed(0) + ' m above ground' : 'on the ground'}` : ''}</span>`);
     if (isFinite(r.dir)) bits.push(`<span class="k">facing ${r.dir.toFixed(0)}°</span>`);
+    if (PAD.idx != null) bits.push('<span class="k">B close · ◀ ▶ photos · X sightline</span>');
     $('phCap').innerHTML = bits.join(' · ');
-    $('phStand').disabled = !(T && r.in);
   }
+  // ---------- gallery ring: up to 9 nearby photos on an arc, ordered west → east so ◀ ▶ move across the ground ----------
+  let ringList = [];
+  function buildRing(r) {
+    const near = list.filter(q => q.in).sort((a, b) => Math.hypot(a.E - r.E, a.N - r.N) - Math.hypot(b.E - r.E, b.N - r.N)).slice(0, 9).sort((a, b) => a.E - b.E);
+    ringList = near.length > 1 ? near : [];
+    const n = ringList.length, h = (n - 1) / 2 || 1;
+    $('phRingG').innerHTML = ringList.map((q, k) => { const u = (k - (n - 1) / 2) / h;
+      if (!q.thumbUrl && q.thumb) q.thumbUrl = q.thumb.toDataURL('image/jpeg', 0.7);
+      return `<button type="button" data-i="${list.indexOf(q)}" title="${esc(q.name)}" style="--x:${(k - (n - 1) / 2) * 60}px;--y:${-40 - 18 * (1 - u * u)}px;--d:${(Math.abs(k - (n - 1) / 2) * 40) | 0}ms">${q.thumbUrl ? `<img src="${q.thumbUrl}" alt="">` : ''}</button>`; }).join('');
+  }
+  async function ringThumbs() {
+    for (const b of $('phRingG').querySelectorAll('button')) { if (b.querySelector('img')) continue; const q = list[+b.dataset.i]; if (!q) continue;
+      try { if (!q.thumbUrl) { const bm = await createImageBitmap(q.file, { resizeWidth: 120, resizeQuality: 'low', imageOrientation: 'from-image' }); const c = document.createElement('canvas'), m = Math.min(bm.width, bm.height); c.width = c.height = 92;
+        c.getContext('2d').drawImage(bm, (bm.width - m) / 2, (bm.height - m) / 2, m, m, 0, 0, 92, 92); bm.close && bm.close(); q.thumbUrl = c.toDataURL('image/jpeg', 0.7); }
+        b.innerHTML = `<img src="${q.thumbUrl}" alt="">`; } catch (e) {} }
+  }
+  function markRing() { $('phRingG').querySelectorAll('button').forEach(b => b.classList.toggle('cur', +b.dataset.i === cur)); }
+  $('phRingG').addEventListener('click', e => { const b = e.target.closest('button'); if (b) open(+b.dataset.i); });
+  // ---------- flip: the bubble turns over like a card while it travels to the middle and grows into the photo ----------
+  function flip(b, out) {
+    const img = $('phImg'); if (anim) anim.cancel(); if (reduce) return Promise.resolve();
+    const fr = img.getBoundingClientRect(), m = Math.min(fr.width, fr.height);
+    const x = b ? b.x : innerWidth / 2, y = b ? b.y : innerHeight * 0.43, rr = b ? b.r : 30;
+    const dx = x - (fr.left + fr.width / 2), dy = y - (fr.top + fr.height / 2), sc = (rr * 2) / m;
+    const A = { transform: `translate(-50%,-50%) translate(${dx}px,${dy}px) perspective(900px) rotateY(180deg) scale(${sc})`, clipPath: `circle(${m / 2}px at 50% 50%)`, filter: 'brightness(.7)' };
+    const B = { transform: 'translate(-50%,-50%) perspective(900px) rotateY(0deg) scale(1)', clipPath: `circle(${Math.hypot(fr.width, fr.height)}px at 50% 50%)`, filter: 'brightness(1)' };
+    anim = img.animate(out ? [B, A] : [A, { offset: 0.55, transform: `translate(-50%,-50%) translate(${dx * 0.35}px,${dy * 0.35}px) perspective(900px) rotateY(80deg) scale(${(sc + 1) / 2})`, clipPath: `circle(${m / 2}px at 50% 50%)`, filter: 'brightness(.85)' }, B],
+      { duration: out ? 460 : 820, easing: out ? 'cubic-bezier(.5,0,.75,0)' : 'cubic-bezier(.2,.8,.2,1)', fill: out ? 'forwards' : 'none' });
+    return anim.finished.catch(() => {});
+  }
+  // ---------- sightline: a teal fan on the terrain showing what the photo covers (needs a heading) ----------
+  const sightG = new THREE.Group(); scene.add(sightG);
+  const sightFill = new THREE.MeshBasicMaterial({ color: 0x4fd1c5, transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide });
+  const sightLine = new THREE.LineBasicMaterial({ color: 0x9ff3ea, transparent: true, opacity: 0.9, depthWrite: false });
+  function clearSight() { for (const o of [...sightG.children]) { sightG.remove(o); o.geometry.dispose(); } }
+  function drawSight(r) {
+    clearSight(); if (!T || !r || !r.in || !isFinite(r.dir)) return;
+    if (!r.base) r.base = baseY(r); if (!r.base) return;
+    const hf = 66 * Math.PI / 180, L = r.aerial ? Math.min(320, Math.max(90, r.agl * 3)) : 90, A = 14, R = 7;
+    const ox = r.E - T.cx, oz = T.cy - r.N, h0 = r.dir * Math.PI / 180;
+    const pt = (rad, a) => { const ang = h0 + a, x = ox + Math.sin(ang) * rad, z = oz - Math.cos(ang) * rad, g = groundY(x, z); return isFinite(g) ? new THREE.Vector3(x, g * vex + 0.6, z) : null; };
+    const pos = [], edge = [];
+    for (let i = 0; i < R; i++) for (let j = 0; j < A; j++) {
+      const r0 = L * i / R, r1 = L * (i + 1) / R, a0 = -hf / 2 + hf * j / A, a1 = -hf / 2 + hf * (j + 1) / A;
+      const p00 = pt(r0, a0), p01 = pt(r0, a1), p10 = pt(r1, a0), p11 = pt(r1, a1); if (!p00 || !p01 || !p10 || !p11) continue;
+      pos.push(...p00.toArray(), ...p10.toArray(), ...p11.toArray(), ...p00.toArray(), ...p11.toArray(), ...p01.toArray());
+    }
+    const gm = new THREE.BufferGeometry(); gm.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); const mesh = new THREE.Mesh(gm, sightFill); mesh.renderOrder = 4; sightG.add(mesh);
+    for (const a of [-hf / 2, hf / 2]) for (let i = 0; i < R; i++) { const p0 = pt(L * i / R, a), p1 = pt(L * (i + 1) / R, a); if (p0 && p1) edge.push(p0, p1); }
+    for (let j = 0; j < A; j++) { const p0 = pt(L, -hf / 2 + hf * j / A), p1 = pt(L, -hf / 2 + hf * (j + 1) / A); if (p0 && p1) edge.push(p0, p1); }
+    if (r.aerial) { const eye = new THREE.Vector3(ox, (r.base.z - T.z0) * vex, oz); for (const a of [-hf / 2, 0, hf / 2]) { const p1 = pt(L, a); if (p1) edge.push(eye, p1); } }
+    const lg = new THREE.BufferGeometry().setFromPoints(edge); sightG.add(new THREE.LineSegments(lg, sightLine));
+    kick();
+  }
+  let pip = false, camTw = null;
+  function setPip(on) {
+    const r = list[cur]; pip = on && !!r && isFinite(r.dir) && !!T && r.in;
+    $('phView').classList.toggle('pip', pip); $('phSight').classList.toggle('open', pip);
+    if (pip) {
+      drawSight(r);
+      if (mode === 'orbit') {                           // ease the orbit view to look over the photo spot, from behind its heading
+        const h0 = r.dir * Math.PI / 180, tx = r.E - T.cx, tz = T.cy - r.N, ty = (r.base.ground - T.z0) * vex, back = r.aerial ? 220 : 120;
+        camTw = { t0: performance.now(), p0: camera.position.clone(), q0: orbit.target.clone(),
+                  p1: new THREE.Vector3(tx - Math.sin(h0) * back, ty + back * 0.8, tz + Math.cos(h0) * back), q1: new THREE.Vector3(tx + Math.sin(h0) * 40, ty, tz - Math.cos(h0) * 40) };
+      }
+    } else clearSight();
+    kick();
+  }
+  $('phSight').onclick = e => { e.currentTarget.blur(); setPip(!pip); };
+  function camStep() {
+    if (!camTw) return; const u = Math.min(1, (performance.now() - camTw.t0) / 1200), e = u * u * (3 - 2 * u);
+    camera.position.lerpVectors(camTw.p0, camTw.p1, e); orbit.target.lerpVectors(camTw.q0, camTw.q1, e); orbit.update(); kick();
+    if (u >= 1) camTw = null;
+  }
+  // ---------- open / close ----------
   async function open(i) {
     const r = list[i]; if (!r) return;
-    const was = cur; cur = i; r.pop = 1; r.wob = 0.25;
+    const was = cur; cur = i; r.pop = 1; r.wob = 0.08;
     if (!r.base && T && r.in) r.base = baseY(r);
     const u = URL.createObjectURL(r.file), img = $('phImg');
     await new Promise(res => { img.onload = img.onerror = res; img.src = u; img.alt = r.name; });
     if (url) URL.revokeObjectURL(url); url = u;
-    caption(r);
+    caption(r); $('phSight').disabled = !(isFinite(r.dir) && T && r.in);
+    if (was < 0 || !ringList.includes(r)) { buildRing(r); ringThumbs(); }
+    markRing();
+    if (pip) setPip(true);
     const v = $('phView');
-    if (was < 0) {                                      // from the terrain: ring pops, background blurs in, photo blooms out of the bubble
+    if (was < 0) {
       const b = bubbleOnScreen(r); v.classList.remove('hidden'); img.style.animation = 'none'; void img.offsetWidth; img.style.animation = '';
-      ring(b); requestAnimationFrame(() => v.classList.add('on')); bloom(b, false);
-    } else if (!reduce) {                               // stepping: slide across
+      ring(b); requestAnimationFrame(() => v.classList.add('on'));
+      if (style === 'flip') flip(b, false); else bloom(b, false);
+    } else if (!reduce && !pip) {                       // stepping: slide across
       img.animate([{ opacity: 0, transform: 'translate(-50%,-50%) translateX(' + (i > was ? 40 : -40) + 'px)' }, { opacity: 1, transform: 'translate(-50%,-50%)' }], { duration: 360, easing: 'cubic-bezier(.16,1,.3,1)' });
     }
   }
   async function close() {
     if (cur < 0) return; const r = list[cur], v = $('phView');
-    v.classList.remove('on'); await bloom(bubbleOnScreen(r), true);
+    if (pip) { setPip(false); }
+    v.classList.remove('on');
+    await (style === 'flip' ? flip(bubbleOnScreen(r), true) : bloom(bubbleOnScreen(r), true));
     v.classList.add('hidden'); if (anim) { anim.cancel(); anim = null; }
-    if (url) { URL.revokeObjectURL(url); url = null; } $('phImg').removeAttribute('src'); cur = -1;
-    if (r) { r.pop = 0.6; r.wob = 0.25; }
+    if (url) { URL.revokeObjectURL(url); url = null; } $('phImg').removeAttribute('src'); cur = -1; ringList = [];
+    if (r) { r.pop = 0.6; r.wob = 0.08; }
   }
-  const step = d => { const I = ins(); if (!I.length) return; const k = I.indexOf(cur); open(I[(k + d + I.length) % I.length]); };
+  const step = d => { const L = ringList.length ? ringList : list.filter(q => q.in); if (!L.length) return; const k = L.indexOf(list[cur]); open(list.indexOf(L[(k + d + L.length) % L.length])); };
   $('phX').onclick = () => close(); $('phPrev').onclick = () => step(-1); $('phNext').onclick = () => step(1);
-  $('phView').addEventListener('click', e => { if (e.target.id === 'phView' || e.target.id === 'phImg') close(); });
-  addEventListener('keydown', e => { if (cur < 0) return; if (e.key === 'Escape') { close(); e.stopImmediatePropagation(); } else if (e.key === 'ArrowLeft') step(-1); else if (e.key === 'ArrowRight') step(1); }, true);
-  // ---------- Stand here: the camera goes to where the photo was taken, facing its heading; the photo lies over the LiDAR ----------
-  let fov0 = null;
-  $('phStand').onclick = async () => {
-    const r = list[cur]; if (!r || !T || !r.in) return;
-    const file = r.file; await close();
-    if (!r.base) r.base = baseY(r); if (!r.base) return;
-    setMode('fly');
-    const eyeZ = r.aerial ? r.base.z : r.base.ground + 1.6;
-    camera.position.set(r.E - T.cx, (eyeZ - T.z0) * vex, T.cy - r.N);
-    const yaw = isFinite(r.dir) ? -r.dir * Math.PI / 180 : camera.rotation.y;
-    camera.rotation.set(r.aerial ? -0.5 : -0.05, yaw, 0, 'YXZ');
-    fov0 = fov0 == null ? camera.fov : fov0; camera.fov = 44; camera.updateProjectionMatrix();     // a phone's main camera, landscape
-    const o = $('phOver'); if (o.src) URL.revokeObjectURL(o.src); o.src = URL.createObjectURL(file);
-    o.classList.remove('hidden'); $('phOverBar').classList.remove('hidden'); o.style.opacity = $('phOverA').value / 100;
-    kick(); toast('Look around to line the photo up with the LiDAR. Slide to fade it.', 4000);
-  };
-  const overOff = () => { const o = $('phOver'); if (o.classList.contains('hidden')) return; o.classList.add('hidden'); $('phOverBar').classList.add('hidden'); if (o.src) { URL.revokeObjectURL(o.src); o.removeAttribute('src'); } if (fov0 != null) { camera.fov = fov0; fov0 = null; camera.updateProjectionMatrix(); kick(); } };
-  $('phOverA').oninput = e => { $('phOver').style.opacity = e.target.value / 100; };
-  $('phOverX').onclick = overOff;
-  addEventListener('keydown', e => { if (e.key === 'Escape' && cur < 0) overOff(); });
+  $('phView').addEventListener('click', e => { if (!pip && (e.target.id === 'phView' || e.target.id === 'phImg')) close(); else if (pip && e.target.id === 'phImg') setPip(false); });
+  addEventListener('keydown', e => { if (cur < 0) return;
+    if (e.key === 'Escape') { if (pip) setPip(false); else close(); e.stopImmediatePropagation(); }
+    else if (e.key === 'ArrowLeft') step(-1); else if (e.key === 'ArrowRight') step(1);
+    else if (e.key === 's' || e.key === 'S') { setPip(!pip); e.stopImmediatePropagation(); } }, true);
+  // controller while a photo is open: B back (sightline → photo → terrain), ◀ ▶ / LB RB step, X sightline. Nothing else moves.
+  function padView(p) {
+    if (cur < 0) return false;
+    if (p.pressed(1)) { if (pip) setPip(false); else close(); }
+    else if (p.pressed(14) || p.pressed(4)) step(-1);
+    else if (p.pressed(15) || p.pressed(5)) step(1);
+    else if (p.pressed(2)) setPip(!pip);
+    return true;
+  }
   LAYOUT.dots(() => shown ? list.filter(r => r.in).map(r => [r.E, r.N, 4, r.aerial ? '#bfe3ff' : '#ffffff', '#0009']) : []);
-  return { frame, get active() { return performance.now() / 1000 < activeT || (shown && group.children.length > 0 && !!T); }, get list() { return list; }, open, exif, aimOpen };
+  return { frame, get active() { return performance.now() / 1000 < activeT || (shown && group.children.length > 0 && !!T); }, get list() { return list; }, open, exif, aimOpen, padView, camStep, get viewing() { return cur >= 0; } };
 })();
 
 
