@@ -5803,12 +5803,15 @@ const PHOTOS = (() => {
   inp.onchange = async e => {
     const files = [...e.target.files].filter(f => /\.jpe?g$/i.test(f.name)); e.target.value = '';
     if (!files.length) { $('phStat').textContent = 'No JPEG photos in that folder.'; return; }
-    clear(); let n = 0, noGps = 0;
-    for (const f of files) {
+    clear(); let n = 0, noGps = 0; const run = ++linkGen; reading = true;
+    await pool(files, 6, async f => {                   // a few reads in flight at once: slow storage (phones, synced folders) costs one wait, not one per photo
       let x = null; try { x = await exif(f); } catch (err) {}
-      if (!x || !isFinite(x.lat) || !isFinite(x.lon) || (x.lat === 0 && x.lon === 0)) { noGps++; continue; }
+      if (run !== linkGen) return;
+      if (!x || !isFinite(x.lat) || !isFinite(x.lon) || (x.lat === 0 && x.lon === 0)) { noGps++; return; }
       list.push({ file: f, name: f.name, ...x }); if (++n % 25 === 0) $('phStat').textContent = `Reading… ${n}`;
-    }
+    });
+    if (run !== linkGen) return;                        // another folder was linked meanwhile
+    reading = false;
     list.sort((a, b) => (a.date || a.name).localeCompare(b.date || b.name));
     $('phStat').innerHTML = `<b>${list.length}</b> photo${list.length === 1 ? '' : 's'} with GPS` + (noGps ? ` · ${noGps} without GPS skipped` : '') + ' · read in your browser, never uploaded';
     $('phShow').classList.remove('hidden');
@@ -5820,29 +5823,40 @@ const PHOTOS = (() => {
   $('phAlt').oninput = e => { altShift = +e.target.value; $('phAltV').textContent = (altShift > 0 ? '+' : '') + altShift + ' m'; for (const r of list) r.base = null; kick(); };
 
   function clear() {
+    gen++;                                              // cancel any placement still decoding
     for (const r of list) { if (r.sp) { r.sp.material.map.dispose(); r.sp.material.dispose(); } if (r.line) r.line.geometry.dispose(); }
     group.clear(); list = []; $('phList').innerHTML = '';
   }
+  async function pool(items, n, fn) {                  // run fn over items, at most n at a time
+    let i = 0;
+    await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) { const j = i++; await fn(items[j], j); } }));
+  }
   // bubbles for the photos over the loaded terrain; the list shows all of them
   let placedFor = null;
+  let linkGen = 0, reading = false;                     // folder reads have their own number, so a placement starting meanwhile can't cancel them
+  let gen = 0;                                          // each placement run has a number; an older run that wakes up late throws its work away
+  function dropBubbles(L) { for (const r of L) { if (r.sp) { group.remove(r.sp); r.sp.material.map.dispose(); r.sp.material.dispose(); r.sp = null; } if (r.line) { group.remove(r.line); r.line.geometry.dispose(); r.line = null; } } }
   async function place() {
+    const my = ++gen, L = list;
     placedFor = T;
-    for (const r of list) { if (r.sp) { group.remove(r.sp); r.sp.material.map.dispose(); r.sp.material.dispose(); r.sp = null; } if (r.line) { group.remove(r.line); r.line.geometry.dispose(); r.line = null; } }
+    dropBubbles(L);
     for (const r of list) {
       [r.E, r.N] = utm(r.lat, r.lon); r.in = !!T && r.E > T.x0 && r.E < T.x1 && r.N > T.y0 && r.N < T.y1;
       r.base = null; r.o = new THREE.Vector3(); r.v = new THREE.Vector3(); r.ph = Math.random() * 6.28; r.wob = 0.05; r.hov = 0; r.pop = 0;
     }
     renderList();
-    let k = 0;
-    for (const r of list) {
-      if (!r.in) continue;
-      const mat = new THREE.SpriteMaterial({ map: await bubbleTex(r), transparent: true, depthWrite: false });
+    let k = 0, stale = false;
+    await pool(list.filter(r => r.in), 3, async r => {
+      if (stale) return;
+      const tex = await bubbleTex(r);
+      if (my !== gen || L !== list) { tex.dispose(); stale = true; return; }  // superseded by a newer link / area while the photo was decoding
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
       r.sp = new THREE.Sprite(mat); r.sp.renderOrder = 5; r.sp.userData.rec = r; group.add(r.sp);
       r.line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 12 }, () => new THREE.Vector3())), lineMat); r.line.frustumCulled = false; group.add(r.line);
       const c = $('phList').querySelector(`[data-i="${list.indexOf(r)}"] canvas`); if (c) c.getContext('2d').drawImage(r.thumb, 0, 0, 76, 76);
-      if (++k % 8 === 0) { kick(); await tick(); }
-    }
-    kick();
+      if (++k % 8 === 0) { kick(); await tick(); if (my !== gen || L !== list) stale = true; }
+    });
+    if (!stale) kick();
   }
   function renderList() {
     $('phList').innerHTML = list.map((r, i) => `<div class="it${r.in ? '' : ' out'}" data-i="${i}"><canvas width="76" height="76"></canvas><div style="min-width:0"><div class="t">${esc(r.name)}</div>
@@ -5876,7 +5890,7 @@ const PHOTOS = (() => {
     r.wob = Math.min(0.09, r.wob + k * 0.002); return true;
   }
   function frame(dt) {
-    if (placedFor !== T && list.length) { place(); return; }
+    if (placedFor !== T && list.length && !reading) { place(); return; }
     if (!T || !shown || !group.children.length) { activeT = 0; return; }
     dt = Math.min(dt, 0.05);
     const t = performance.now() / 1000, cam = camera.position, R = list.filter(r => r.sp);
