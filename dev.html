@@ -2724,8 +2724,8 @@ document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { b.blur
 
 const HELP = {
   orbit: '<b>Drag</b> rotate · <b>Right-drag</b> pan · <b>Wheel</b> zoom · <b>Double-click</b> terrain to walk · <b>M</b> map · <b>/</b> go to',
-  walk: '<b>Click</b> to look · <b>WASD</b> run · <b>Shift</b> sprint · <b>Space</b> jump · <b>L</b> headlamp · <b>Esc</b> release mouse · crosshair reads slope',
-  fly: '<b>Click</b> to look · <b>WASD</b> move · <b>Space/C</b> up/down · <b>Shift</b> fast · <b>L</b> headlamp · <b>Esc</b> release mouse',
+  walk: '<b>Click</b> to look · <b>WASD</b> run · <b>Shift</b> sprint · <b>Space</b> jump · <b>V</b> 3rd person · <b>L</b> headlamp · <b>Esc</b> release mouse · crosshair reads slope',
+  fly: '<b>Click</b> to look · <b>WASD</b> move · <b>Space/C</b> up/down · <b>Shift</b> fast · <b>V</b> 3rd person · <b>L</b> headlamp · <b>Esc</b> release mouse',
   heli: '<b>Space/C</b> climb / descend (<b>Shift+C</b> fast) · <b>W/S</b> forward / back · <b>A/D</b> sideways · <b>Q/E</b> turn · <b>Shift</b> fast · <b>Drag</b> look · <b>Wheel</b> zoom · <b>V</b> camera (chase / high / cockpit / belly) · <b>L</b> searchlight · <b>P</b> patrol · <b>E</b> get out (landed) · <b>R</b> set down',
   drive: '<b>W/S</b> gas / brake–reverse · <b>A/D</b> steer · <b>Space</b> handbrake · <b>Drag</b> look around · <b>Wheel</b> zoom · <b>C</b> camera · <b>L</b> lights · <b>E</b> get out · <b>R</b> reset',
 };
@@ -2916,7 +2916,8 @@ const CREW = (() => {
 //
 //  makeCharacter({ hat, seed, variety, body: 'm'|'f', gear: 'none'|'camera'|'clipboard'|'pack', outfit: 'none'|'rain'|'winter' })
 //    .root                      add to the scene / a vehicle
-//    .update(dt, { speed, action: 'idle'|'sit'|'photo', ride: null|'truck'|'heli'|'argo', role: 'drive'|'ride', sit, far })
+//    .update(dt, { speed, action: 'idle'|'sit'|'photo'|'fly', ride: null|'truck'|'heli'|'argo', role: 'drive'|'ride', sit, far })
+//                               'fly': hovers upright with the cape hanging; from ~5 m/s goes horizontal, fist forward, cape streaming
 //    .gesture('wave'|'point'|'thumbs'|'shrug'|'clap'|'laugh'|'look')      one-shot, ~1.8 s
 //    .dropPin(cb)               bend down and plant a flag; cb(worldPos) when it touches the ground
 //    .setHat(hex) .setGear(g) .setOutfit(o) .setMud(0..1) .dispose()
@@ -3004,9 +3005,12 @@ function makeCharacter({ hat = HATS[0], seed = 1, variety = false, body: kind = 
   const tab = new THREE.Group(), scr = new THREE.Mesh(new THREE.PlaneGeometry(.31, .21), screenMat); scr.position.z = -.016; scr.rotation.y = Math.PI; tab.add(M(C.tab), scr);
   tab.position.set(0, .3, .44); tab.rotation.x = .6;
   const inHand = new THREE.Group(); inHand.add(M(C.stake), M(C.flag, hatMat)); inHand.position.set(0, -.66, .04);
+  const capeG = cached('cape', () => plain([[.52, .38, .035, 0, -.19, 0], [.56, .04, .05, 0, -.37, 0]]));
+  const cape = [0, 1, 2].map(() => new THREE.Group()); cape.forEach((g, i) => { g.add(M(capeG, hatMat)); if (i) { g.position.y = -.37; cape[i - 1].add(g); } });
+  cape[0].position.set(0, .6, -.19); cape[0].visible = false;
   const belt = M(C.belt), thumb = M(C.thumb), camM = M(C.camera), clipM = M(C.clip), packM = M(C.pack);
   const jacket = { torso: null, armL: null, armR: null, toque: null, toqueFull: null };
-  armR.add(inHand, thumb); armL.add(clipM); upper.add(armL, armR, head, tab, belt, camM, packM); body.add(legL, legR, upper);
+  armR.add(inHand, thumb); armL.add(clipM); upper.add(armL, armR, head, tab, belt, camM, packM, cape[0]); body.add(legL, legR, upper);
   for (const o of [setM, helmM, tab, inHand, belt, thumb, ...mudL, ...mudR]) o.visible = false;
   // far stand-in: one mesh, one draw call, hat colour baked in
   let low = null;
@@ -3026,7 +3030,7 @@ function makeCharacter({ hat = HATS[0], seed = 1, variety = false, body: kind = 
   }
   let mud = 0; function setMud(v) { mud = Math.max(0, Math.min(1, v)); mudL[0].visible = mudR[0].visible = mud > .25; mudL[1].visible = mudR[1].visible = mud > .65; }
   setGear(gear); setOutfit(outfit);
-  const s = { ph: r() * 6, spd: 0, sit: 0, photo: 0, lap: 0, t: r() * 50, pin: -1, blink: 1 + r() * 4, sway: 0, swayV: 0, g: null, gt: 0 };
+  const s = { ph: r() * 6, spd: 0, sit: 0, photo: 0, lap: 0, t: r() * 50, pin: -1, blink: 1 + r() * 4, sway: 0, swayV: 0, g: null, gt: 0, fly: 0 };
   const ease = (v, to, k, dt) => v + (to - v) * Math.min(1, dt * k);
   function update(dt, { speed = 0, action = 'idle', ride = null, role = 'drive', sit, far = false } = {}) {
     s.t += dt;
@@ -3035,12 +3039,13 @@ function makeCharacter({ hat = HATS[0], seed = 1, variety = false, body: kind = 
     s.spd = ease(s.spd, speed, 6, dt); s.photo = ease(s.photo, action === 'photo' ? 1 : 0, 7, dt);
     s.sit = sit != null ? sit : ease(s.sit, action === 'sit' ? 1 : 0, 7, dt);
     s.lap = ease(s.lap, action === 'sit' && role === 'ride' ? 1 : 0, 7, dt);
+    s.fly = ease(s.fly, action === 'fly' ? 1 : 0, 4, dt);
     const seated = s.sit > .5 && ride;
     hatM.visible = !seated; setM.visible = seated && ride === 'heli'; helmM.visible = seated && ride === 'argo'; belt.visible = seated && (ride === 'truck' || ride === 'argo');
     if (jacket.toque) { jacket.toque.visible = !seated || ride === 'heli'; jacket.toqueFull.visible = seated && ride === 'truck'; if (seated && ride !== 'truck') jacket.toque.visible = false; }
     packM.visible = gear === 'pack' && s.sit < .3;
     s.ph += dt * s.spd * 3.4;
-    const go = 1 - s.sit, amp = Math.min(.95, s.spd * .42) * go, sw = Math.sin(s.ph) * amp, run = Math.min(1, Math.max(0, (s.spd - 2) / 2));
+    const go = (1 - s.sit) * (1 - s.fly), amp = Math.min(.95, s.spd * .42) * go, sw = Math.sin(s.ph) * amp, run = Math.min(1, Math.max(0, (s.spd - 2) / 2));
     legL.rotation.set(sw - 1.5 * s.sit, 0, 0); legR.rotation.set(-sw - 1.5 * s.sit, 0, 0);
     const hold = Math.max(s.photo, s.sit), reach = 1.0 - .55 * s.lap;
     armL.rotation.set(-sw * .85 * (1 - hold) - reach * s.sit - 1.15 * s.photo - run * .35 * go, 0, -.04 + .22 * s.photo);
@@ -3051,6 +3056,17 @@ function makeCharacter({ hat = HATS[0], seed = 1, variety = false, body: kind = 
     head.rotation.set(.4 * s.photo - .08 * run, Math.sin(s.t * .37) * Math.sin(s.t * .11) * .45 * (1 - Math.min(1, s.spd)) * (1 - s.photo), 0);
     tab.visible = s.photo > .04; tab.scale.setScalar(Math.max(.001, s.photo));
     thumb.visible = false;
+    // ---- flying: hover upright with the cape hanging; at speed, lie out flat, fist forward, cape streaming and flapping ----
+    body.rotation.x = 0; body.position.z = 0; cape[0].visible = s.fly > .02;
+    if (s.fly > .01) {
+      const f = s.fly, sup = f * Math.min(1, s.spd / 5), A = 1.35 * sup, mix = (o, v, k) => o + (v - o) * k;
+      body.rotation.x = A; body.position.z = -.9 * Math.sin(A); body.position.y += .9 * (1 - Math.cos(A)) + Math.sin(s.t * 2.2) * .05 * f;
+      armR.rotation.x = mix(armR.rotation.x, -2.95, sup); armR.rotation.z = mix(armR.rotation.z, .3 * (1 - sup), f);
+      armL.rotation.x = mix(armL.rotation.x, -.25 * sup, f); armL.rotation.z = mix(armL.rotation.z, -.3 * (1 - sup), f);
+      legL.rotation.x = mix(legL.rotation.x, .06 + Math.sin(s.t * 2.6) * .1 * (1 - sup), f); legR.rotation.x = mix(legR.rotation.x, -.02 - Math.sin(s.t * 2.6) * .1 * (1 - sup), f);
+      head.rotation.x = mix(head.rotation.x, -.95 * sup, f);
+      for (let i = 0; i < 3; i++) cape[i].rotation.x = (i ? .1 * sup : .14 + .3 * sup) + Math.sin(s.t * (5 + 9 * sup) - i * 1.1) * (.05 + .16 * sup);
+    }
     // ---- gestures: one-shot poses layered on top, faded in and out ----
     if (s.g) {
       s.gt += dt; const T = s.gt, a = sm(0, .25, T) * (1 - sm(1.5, 1.8, T)), mixA = (o, v) => o * (1 - a) + v * a;
@@ -3142,7 +3158,7 @@ function makeTruck({ paint = '#f1f2ee', stripe = '#3aa0e0' } = {}) {
   for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const st = new THREE.Group(), sp = new THREE.Group(); sp.add(mesh(tyre, tyreM), mesh(rimG, rimM), mesh(hubG, tyreM)); st.add(sp);
     st.position.set(x * TRK_D.track / 2 * 1.02, TRK_D.wheelR - TRK_D.cgH, z * TRK_D.wheelbase / 2); root.add(st); steer.push(st); spin.push(sp); }
   const y0 = 1.0 - TRK_D.cgH, seats = [{ p: new THREE.Vector3(-.45, y0, -.22), role: 'drive' }, { p: new THREE.Vector3(.45, y0, -.22), role: 'ride' }];
-  const doors = [new THREE.Vector3(-1.55, -TRK_D.cgH, -.22), new THREE.Vector3(1.55, -TRK_D.cgH, -.22)];
+  const doors = [new THREE.Vector3(-1.4, -TRK_D.cgH, -.22), new THREE.Vector3(1.4, -TRK_D.cgH, -.22)];
   let roll = 0, t = 0;
   return vehicle(root, -TRK_D.cgH, seats, doors, paintMat, { steer, spin, swl, flag }, (dt, { speed = 0, steer: a = 0, wheels = true } = {}) => {
     t += dt; if (wheels) { roll -= speed * dt / TRK_D.wheelR; spin.forEach(s => { s.rotation.x = roll; }); steer[0].rotation.y = steer[1].rotation.y = -a * .47; }
@@ -3154,16 +3170,16 @@ function makeHeli({ paint = '#d8453c', trim = '#f1f2ee' } = {}) {
   const R = 'P', W = trim, K = '#2b3136', I = '#3d454b';
   g.add(paintable([
     [1.6, .26, 2.9, 0, .99, .15, R], [1.9, .56, 3.4, 0, 1.36, .1, R], [1.92, .08, 3.42, 0, 1.52, .1, W], [1.5, .46, .46, 0, 1.25, -1.85, R], [1.2, .2, .3, 0, 1.06, -1.75, R],
-    [.08, .76, .08, 0, 2.01, -1.76, R], [1.8, .08, .08, 0, 2.38, -1.75, R], ...[-1, 1].map(sx => [.08, .76, .08, sx * .9, 2.01, -.26, R]),
-    [1.86, .76, 2.0, 0, 2.01, .76, R], [1.62, .12, 3.0, 0, 2.44, .2, R], [.96, .5, 1.7, 0, 2.75, .75, W], [.6, .3, .8, 0, 2.65, -.1, R], [.26, .2, .34, 0, 2.86, 1.66, K], [.16, .26, .16, 0, 3.0, .3, K],
+    [.045, .76, .045, 0, 2.01, -1.76, R], [1.8, .05, .05, 0, 2.4, -1.75, R], ...[-1, 1].map(sx => [.08, .76, .08, sx * .9, 2.01, -.26, R]),
+    [1.86, .76, 2.0, 0, 2.01, .76, R], [1.62, .12, 1.9, 0, 2.44, .75, R], [1.62, .06, .06, 0, 2.42, -.22, R], [.96, .5, 1.7, 0, 2.75, .75, W], [.6, .3, .8, 0, 2.65, -.1, R], [.26, .2, .34, 0, 2.86, 1.66, K], [.16, .26, .16, 0, 3.0, .3, K],
     [.7, .6, 1.4, 0, 2.0, 2.4, R], [.5, .45, 2.0, 0, 1.92, 4.0, R], [.34, .32, 2.3, 0, 1.86, 6.1, R], [.36, .06, 5.6, 0, 1.92, 4.6, W],
     [.08, 1.3, .75, 0, 2.3, 7.0, R], [.08, .5, .4, 0, 1.45, 7.05, R], [1.7, .06, .38, 0, 1.82, 6.2, W], ...[-1, 1].map(sx => [.05, .3, .3, sx * .85, 1.86, 6.2, R]),
     ...[-1, 1].flatMap(sx => [[.07, .8, .07, sx * .88, .45, -.6, K], [.07, .8, .07, sx * .88, .45, .85, K]]), [1.82, .07, .07, 0, .82, -.6, K], [1.82, .07, .07, 0, .82, .85, K],
     [1.7, .05, 3.2, 0, 1.12, .1, I], [1.62, .3, .3, 0, 1.75, -1.48, I],
     ...[-1, 1].flatMap(sx => [[.54, .12, .5, sx * .45, 1.18, -.55, I], [.54, .62, .12, sx * .45, 1.52, -.25, I]]), [1.6, .12, .5, 0, 1.18, .75, I], [1.6, .62, .12, 0, 1.52, 1.05, I],
-    [.05, .42, .05, .45, 1.42, -.95, K], [.05, .05, .4, -.05, 1.3, -.75, K], [.3, .06, .1, .2, 1.96, -1.6, K], ...[-1, 1].map(sx => [.06, .32, .7, sx * .97, 1.9, .55, K]),
+    [.05, .42, .05, .45, 1.42, -.95, K], [.05, .05, .4, -.05, 1.3, -.75, K], ...[-1, 1].map(sx => [.06, .32, .7, sx * .97, 1.9, .55, K]),
   ], paintMat));
-  g.add(mesh(plain([[1.8, .76, 1.5, 0, 2.01, -1.0], [1.3, .34, .3, 0, 1.6, -1.95], [1.9, .4, .9, 0, 2.08, .58]]), glassMat, false));
+  g.add(mesh(plain([[1.8, .76, 1.5, 0, 2.01, -1.0], [1.3, .34, .3, 0, 1.6, -1.95], [1.9, .4, .9, 0, 2.08, .58], [1.6, .04, 1.5, 0, 2.43, -.98]]), glassMat, false));   // canopy, chin bubble, cabin windows, roof glass over the seats
   const sk = cached('skid', () => new THREE.CylinderGeometry(.065, .065, 3.0, 8).rotateX(Math.PI / 2)), tip = cached('skidTip', () => new THREE.CylinderGeometry(.065, .065, .5, 8).rotateX(-(Math.PI / 2 - .6)));
   for (const sx of [-1, 1]) { const a = mesh(sk); a.position.set(sx * .95, .065, .15); const b = mesh(tip); b.position.set(sx * .95, .206, -1.556); g.add(a, b); }
   g.add(mesh(plain([[.5, .14, .02, -.4, 1.8, -1.32], [.5, .14, .02, .4, 1.8, -1.32]]), scrMat, false));
@@ -3241,7 +3257,6 @@ function boardPose(veh, i, u) {
   const yaw = u < .5 ? y0 : y0 + (y1 - y0) * b;
   return { x, y, z: st.p.z, yaw, sit: sm(.55, 1, u), speed: u < .5 ? 1.3 : 0 };
 }
-
   return { makeCharacter, makeTruck, makeHeli, makeArgo, boardPose, HATS, GESTURES, TRK_D, HELI_D, ARGO_D, vox, plain, bodyMat };
 })();
 const PAINT0 = { truck: '#f1f2ee', heli: '#d8453c', argo: '#5c625f' };
@@ -3841,7 +3856,7 @@ function poseHeli(s) {
 const HCAM_VIEWS = { chase: { pitch: 0.22, dist: 22 }, high: { pitch: 0.85, dist: 60 }, cockpit: { pitch: 0.12, dist: 0 }, belly: { pitch: 0, dist: 0 } };
 const HCAM = { view: 'chase', order: ['chase', 'high', 'cockpit', 'belly'],
                names: { chase: 'chase', high: 'high chase', cockpit: 'cockpit (drag to look around)', belly: 'belly cam: straight down' } };
-const COCKPIT_EYE = new THREE.Vector3(0.32, 0.5, -1.05);          // right seat, behind the canopy front
+const COCKPIT_EYE = new THREE.Vector3(0.45, 0.86, -0.92);          // the pilot's eyes: right seat, over the panel, under the canopy bar
 function setHeliView(v, quiet) {
   HCAM.view = v; Object.assign(DCAM, HCAM_VIEWS[v]); DCAM.yawOff = 0;
   $('cross').style.display = v === 'belly' ? 'block' : 'none';
@@ -4967,7 +4982,7 @@ const MP = (() => {
         if (v.k === 'heli') v.v.parts.rotor.rotation.y = -now * 0.04;          // always spinning: parked helis send no rotor speed
         else v.v.update(dt, { speed: a.spd, wheels: true });
         if (ch.root.parent !== v.g) { v.g.add(ch.root); a.board = { u: a.wasVeh === false ? 0 : 1 }; }   // climb in only if we saw them on foot
-        a.board.u = Math.min(1, a.board.u + dt / 1.4);
+        a.board.u = Math.min(1, a.board.u + dt / 0.55);
         const P = CREW.boardPose(v.v, 0, a.board.u); ch.root.position.set(P.x, P.y, P.z); ch.root.rotation.set(0, P.yaw, 0);
         ch.update(dt, { action: 'sit', sit: P.sit, speed: a.board.u < 0.5 ? P.speed : 0, ride: v.k, role: 'drive', far });
         a.g.scale.setScalar(Math.max(1, d / 400));
@@ -4976,11 +4991,11 @@ const MP = (() => {
         if (a.veh && !a.exit && a.wasVeh) { scene.attach(a.veh.g); a.exit = { u: 1 }; }   // stepping out: the vehicle stays put while they climb down
         else if (a.veh && !a.exit) dropVeh(a);
         if (a.exit) {
-          a.exit.u -= dt / 1.2; const P = CREW.boardPose(a.veh.v, 0, Math.max(0, a.exit.u));
+          a.exit.u -= dt / 0.5; const P = CREW.boardPose(a.veh.v, 0, Math.max(0, a.exit.u));
           ch.root.position.set(P.x, P.y, P.z); ch.root.rotation.set(0, P.yaw, 0);
           ch.update(dt, { action: 'sit', sit: P.sit, speed: P.speed, ride: a.veh.k, role: 'drive', far });
           if (a.exit.u <= 0) dropVeh(a);
-        } else ch.update(dt, { speed: m === 'walk' ? a.spd : 0, action: a.prof.ph ? 'photo' : 'idle', far });
+        } else ch.update(dt, { speed: m === 'walk' || m === 'fly' ? a.spd : 0, action: m === 'fly' ? 'fly' : a.prof.ph ? 'photo' : 'idle', far });
         // stay readable from far away (orbit): grow with distance, ≥ 1:1 up close
         a.g.scale.setScalar(Math.max(1, d / 90));
         a.lbl.position.y = 2.05;
@@ -5838,8 +5853,10 @@ function loop(now) {
   if (!(animating || dirty > 0 || t - lastInput < 1500 || t - lastDraw > 1000)) return;
   if (dirty > 0) dirty--;
   lastDraw = t;
+  const tp3 = MYCREW.tpBefore();
   renderer.render(scene, camera);
   labels.render(scene, camera);
+  if (tp3) MYCREW.tpAfter();
 }
 resize();
 requestAnimationFrame(loop);
@@ -6109,6 +6126,9 @@ const LAYOUT = (() => {
 // ======================================================================
 const MYCREW = (() => {
   let ch = null, sig = '', inV = null, board = 1, mud = 0, envT = 0;
+  let tp = false; try { tp = localStorage.getItem('sw.tp') === '1'; } catch (e) {}
+  const eye0 = new THREE.Vector3(), tpQ = new THREE.Quaternion(), tpP = new THREE.Vector3(), fw = new THREE.Vector3(), rt = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), cam3 = new THREE.Vector3();
+  let tpSpd = 0, tpHz = 0, tpOn = false;
   const hat = () => (MP.active && MP.color) || CREW.HATS[0];
   function profile() {
     return { b: ME.b, g: ME.g, k: driveKind, pk: String(mode === 'heli' ? ME.paint.heli : ME.paint[driveKind]).toLowerCase(), ph: PHOTOS.viewing ? 1 : 0, pin: PINS.lastMine };
@@ -6127,17 +6147,43 @@ const MYCREW = (() => {
     if (ch.gear !== ME.g) ch.setGear(ME.g);
     if (ch.outfit !== CREWENV.outfit) ch.setOutfit(CREWENV.outfit);
     if (v !== inV) {
-      ch.root.removeFromParent(); inV = v;
+      ch.root.removeFromParent(); inV = v; tpOn = false;
       if (v) { v.root.add(ch.root); board = (v === heliModel && heli && !heli.landed) || (v === truckModel && truck && Math.abs(truck.v) > 1) ? 1 : 0; }   // already moving (the start flight): no climbing in
     }
-    if (!v) return;
+    if (!v) return onFoot(dt);
+    ch.root.scale.setScalar(1);
     const argoRun = v === truckModel && driveKind === 'argo' && truck ? Math.min(1, Math.abs(truck.v) / 3) : 0;
     mud = Math.max(0, Math.min(1, mud + (argoRun * 0.06 - 0.004) * dt)); ch.setMud(mud);
     ch.root.visible = !(v === heliModel && typeof HCAM !== 'undefined' && HCAM.view === 'cockpit');   // the cockpit camera sits in my head
-    board = Math.min(1, board + dt / 1.4);
+    board = Math.min(1, board + dt / 0.55);
     const P = CREW.boardPose(v, 0, board); ch.root.position.set(P.x, P.y, P.z); ch.root.rotation.set(0, P.yaw, 0);
     ch.update(dt, { action: 'sit', sit: P.sit, speed: board < 0.5 ? P.speed : 0, ride: v === heliModel ? 'heli' : driveKind, role: 'drive' });
   }
+  // ---- third person on foot (walk / fly): the camera logic stays first-person; only the render steps back behind me ----
+  function onFoot(dt) {
+    const want = tp && (mode === 'walk' || mode === 'fly') && !!T;
+    if (!want) { if (ch.root.parent) ch.root.removeFromParent(); tpOn = false; eye0.copy(camera.position); return; }
+    if (ch.root.parent !== scene) { scene.add(ch.root); eye0.copy(camera.position); tpSpd = tpHz = 0; }
+    ch.root.visible = true; tpOn = true;
+    const dx = camera.position.x - eye0.x, dz = camera.position.z - eye0.z, dy = camera.position.y - eye0.y, k = Math.min(1, dt * 6), q = Math.max(dt, 1e-3);
+    tpHz += (Math.min(20, Math.hypot(dx, dz) / q) - tpHz) * k; tpSpd += (Math.min(40, Math.hypot(dx, dy / vex, dz) / q) - tpSpd) * k; eye0.copy(camera.position);
+    camera.getWorldDirection(fw); const yaw = Math.atan2(fw.x, -fw.z);
+    const ahead = mode === 'fly' ? 1.4 : 0;               // flying flat out, my body lies forward of where I look from
+    ch.root.position.set(camera.position.x + Math.sin(yaw) * ahead, camera.position.y - EYE, camera.position.z - Math.cos(yaw) * ahead); ch.root.rotation.set(0, Math.PI - yaw, 0);
+    ch.update(dt, { speed: mode === 'fly' ? tpSpd : JUMP.air ? 0 : tpHz, action: mode === 'fly' ? 'fly' : PHOTOS.viewing ? 'photo' : 'idle' });
+  }
+  function tpBefore() {                                   // called right before rendering: step the camera back over my shoulder
+    if (!tpOn) return false;
+    tpP.copy(camera.position); tpQ.copy(camera.quaternion);
+    camera.getWorldDirection(fw); rt.crossVectors(fw, UP).normalize();
+    const fly = mode === 'fly', back = fly ? 7.5 : 4.2;      // flying: my body hangs below the eye, so the camera drops to it
+    cam3.copy(camera.position).addScaledVector(fw, -back).addScaledVector(rt, fly ? 0 : 0.55); cam3.y += fly ? 0.9 : 0.35;
+    const g = groundY(cam3.x, cam3.z); if (isFinite(g)) cam3.y = Math.max(cam3.y, g * vex + 0.4);
+    camera.position.copy(cam3); camera.updateMatrixWorld(); return true;
+  }
+  function tpAfter() { camera.position.copy(tpP); camera.quaternion.copy(tpQ); camera.updateMatrixWorld(); }
+  function setTP(v, quiet) { tp = v; try { localStorage.setItem('sw.tp', v ? '1' : '0'); } catch (e) {} document.querySelectorAll('#tpSeg button').forEach(b => b.classList.toggle('on', (b.dataset.v === '1') === tp)); if (!quiet) toast(tp ? 'Third person' : 'First person', 1200); kick(); }
+  addEventListener('keydown', e => { if (e.code !== 'KeyV' || e.repeat || e.target.closest?.('input,textarea,select') || !(mode === 'walk' || mode === 'fly')) return; setTP(!tp); });
   // ---- "You" in the Multiplayer panel: body, gear, which ground vehicle ----
   const segH = (id, opts, cur) => `<div class="seg" id="${id}" role="group">${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${v === cur ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   const you = document.createElement('div');
@@ -6161,13 +6207,17 @@ const MYCREW = (() => {
   if (pg) {
     const box = document.createElement('div'); box.className = 'group';
     box.innerHTML = Object.entries({ truck: 'Truck', heli: 'Heli', argo: 'Argo' }).map(([k, l]) => `<div class="crewRow"><span class="k">${l}</span><div class="paintSw" data-k="${k}">${PAL[k].map(h => `<button type="button" data-h="${h}" style="background:${h}" aria-label="${l} paint ${h}" class="${h === ME.paint[k] ? 'on' : ''}"></button>`).join('')}</div></div>`).join('');
+    const cv = document.createElement('div'); cv.className = 'group';
+    cv.innerHTML = `<div class="crewRow"><span class="k">On foot</span><div class="seg" id="tpSeg" role="group" aria-label="Walk and fly camera"><button type="button" data-v="0" class="${tp ? '' : 'on'}">First person</button><button type="button" data-v="1" class="${tp ? 'on' : ''}">Third person</button></div></div>`;
+    cv.onclick = e => { const b = e.target.closest('button'); if (b) { b.blur(); setTP(b.dataset.v === '1'); } };
+    pg.appendChild(cv);
     const hd = document.createElement('div'); hd.className = 'stat'; hd.textContent = 'Vehicle paint'; pg.appendChild(hd); pg.appendChild(box);
     box.onclick = e => { const b = e.target.closest('button'), w = e.target.closest('.paintSw'); if (!b || !w) return; b.blur(); const k = w.dataset.k; ME.paint[k] = b.dataset.h; saveMe();
       w.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
       if (k === 'heli') heliModel.setPaint(b.dataset.h); else if (k === driveKind) truckModel.setPaint(b.dataset.h);
       MP.force?.(); kick(); };
   }
-  return { frame, profile, setVehicle, get ch() { return ch; } };
+  return { frame, profile, setVehicle, tpBefore, tpAfter, setTP, get tp() { return tp; }, get ch() { return ch; } };
 })();
 
 // ======================================================================
