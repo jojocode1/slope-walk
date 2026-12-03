@@ -404,15 +404,15 @@
   #start .key[aria-disabled=true] .fc{transform:translateY(-.4em)!important;color:#5a666d}
   #start .key.ready .fc{animation:keyGlow 2.2s ease-in-out infinite}
   @keyframes keyGlow{50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 0 0 4px rgba(255,255,255,.18),0 0 30px rgba(255,255,255,.35)}}
-  #sLoader{position:absolute;right:28px;top:84px;z-index:6;width:min(360px,calc(100% - 56px));padding:14px 16px;border-radius:24px 10px 24px 10px;background:rgba(244,246,245,.94);border:1px solid #dbe1e2;box-shadow:0 18px 40px -22px rgba(0,0,0,.6);display:none;gap:6px;color:#1d2a31}
+  #sLoader{position:absolute;right:28px;top:84px;z-index:6;width:min(380px,calc(100% - 56px));padding:14px 16px 12px;border-radius:20px;background:rgba(14,20,25,.82);backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);border:1px solid rgba(255,255,255,.14);box-shadow:0 24px 50px -24px #000;display:none;gap:10px;color:#e6ecef}
   #sLoader.on{display:grid}
-  #sLoader .mono{color:#56636a;text-shadow:none}
   #sLoader .hd{display:flex;justify-content:space-between;align-items:baseline}
-  #sLoader .pc{font:400 26px/1 'Inter Tight',system-ui,sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-  #sLoader svg{width:100%;height:52px}
-  #sLoader .mid{stroke:#dbe1e2;stroke-width:3;stroke-linecap:round} #sLoader .vein{fill:none;stroke:#dbe1e2;stroke-width:2;stroke-linecap:round}
-  #sLoader .fill .mid,#sLoader .fill .vein{stroke:#5d8a55} #sLoader .tip{fill:#5d8a55;animation:sPulse 1.6s ease-in-out infinite}
-  @keyframes sPulse{50%{opacity:.35}}
+  #sLoader .mono{color:#9fb0ba;text-shadow:none}
+  #sLoader .pc{font:400 24px/1 'Inter Tight',system-ui,sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:#fff}
+  #sScan{width:100%;aspect-ratio:16/9;border-radius:12px;background:#0b1115;display:block}
+  #sLoader .bar{height:3px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
+  #sLoader .bar i{display:block;height:100%;width:0;background:#4fd1c5;box-shadow:0 0 10px #4fd1c5;transition:width .25s ease}
+  #sLoader.done .mono#sLbl{color:#4fd1c5}
   @media(max-width:700px){#start h1{bottom:200px}#start p{bottom:100px;right:24px}#start .key{left:28px;right:auto;bottom:28px}#start .hud,#start .sbar .t{display:none}}
 </style>
 <script type="importmap">
@@ -440,9 +440,10 @@
       <button class="gb" id="sSkip" type="button" title="Open the tool without the intro">Skip</button>
     </header>
     <div id="sLoader" aria-live="polite">
-      <div class="hd"><span class="mono" id="sLbl">rooting</span><span class="pc" id="sPct">0%</span></div>
-      <svg viewBox="0 0 600 60" preserveAspectRatio="none" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Indexing LiDAR tiles" id="sBar"><g id="sBase"></g><clipPath id="sClip"><rect x="8" y="0" width="0" height="60" id="sRect"/></clipPath><g class="fill" clip-path="url(#sClip)" id="sFill"></g><circle class="tip" id="sTip" cx="8" cy="30" r="5"/></svg>
-      <span class="mono" id="sFoot">Reading tile headers…</span>
+      <div class="hd"><span class="mono" id="sLbl">Indexing LiDAR</span><span class="pc" id="sPct">0%</span></div>
+      <canvas id="sScan" width="640" height="360" role="img" aria-label="Your LiDAR tile coverage, drawn as it is indexed"></canvas>
+      <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="sBar"><i id="sBarI"></i></div>
+      <span class="mono" id="sFoot">Reading tile names…</span>
     </div>
     <span class="mono tag">Demo terrain · generated in your browser</span>
     <div class="hud mono" aria-hidden="true"><span id="hShot"></span></div>
@@ -5756,26 +5757,43 @@ const START = (() => {
   if (Q.get('room') || Q.get('area') || Q.get('nostart') === '1' || rejoin) { el.remove(); return { open: false }; }
   const body = document.body; body.classList.add('starting');
   let open = true;
-  // vein loader
-  const X0 = 8, X1 = 592, SPAN = X1 - X0;
-  const skel = () => { let o = `<line class="mid" x1="${X0}" y1="30" x2="${X1}" y2="30"/>`;
-    for (let i = 0; i < 9; i++) { const f = (i + 1) / 10, x = X0 + SPAN * f, d = i % 2 ? 1 : -1, len = 12 + Math.sin(f * Math.PI) * 12;
-      o += `<path class="vein" d="M${x.toFixed(1)} 30 Q${(x + 8).toFixed(1)} ${(30 + d * len * 0.6).toFixed(1)} ${(x + 16).toFixed(1)} ${(30 + d * len).toFixed(1)}"/>`; } return o; };
-  $('sBase').innerHTML = skel(); $('sFill').innerHTML = skel();
-  let shownP = 0, target = 0, done = false, raf = 0;
-  function paint() {
-    if (!$('sRect')) { raf = 0; return; }
-    shownP += (target - shownP) * 0.12; if (Math.abs(target - shownP) < 0.002) shownP = target;
-    const p = shownP;
-    $('sRect').setAttribute('width', (SPAN * p).toFixed(1)); $('sTip').setAttribute('cx', (X0 + SPAN * p).toFixed(1)); $('sTip').style.opacity = p > 0.02 && p < 0.995 ? '' : '0';
-    $('sPct').textContent = Math.round(p * 100) + '%'; $('sBar').setAttribute('aria-valuenow', Math.round(p * 100));
-    if (!done && target < 0.9) target = Math.min(0.9, target + 0.0015);          // creeps while we wait on the disk
-    raf = shownP !== target || !done ? requestAnimationFrame(paint) : 0;
+  // loader: a LiDAR "scan" — a sweep line passes over a dark grid while headers are read; once the index is in, your tile
+  // footprints light up in teal (the map's coverage colour) as the sweep crosses them
+  const cv = $('sScan'), g = cv.getContext('2d'), W = cv.width, Hh = cv.height;
+  let shownP = 0, target = 0, done = false, raf = 0, sweep = 0, revealT0 = 0, rects = null;
+  function layout() {
+    const b = INDEX.bounds, pad = 18, sx = (W - pad * 2) / (b.x1 - b.x0), sy = (Hh - pad * 2) / (b.y1 - b.y0), k = Math.min(sx, sy);
+    const ox = (W - (b.x1 - b.x0) * k) / 2, oy = (Hh - (b.y1 - b.y0) * k) / 2;
+    rects = INDEX.tiles.map(t => [ox + (t.x0 - b.x0) * k, oy + (b.y1 - t.y1) * k, Math.max(2.5, (t.x1 - t.x0) * k), Math.max(2.5, (t.y1 - t.y0) * k)]);
+    rects.sort((a, b) => a[0] - b[0]);
   }
-  function loaderOn() { $('sLoader').classList.add('on'); done = false; $('sLbl').textContent = 'rooting'; $('sFoot').textContent = 'Reading tile headers…'; if (!raf) raf = requestAnimationFrame(paint); }
+  function paint(now) {
+    if (!$('sScan')) { raf = 0; return; }
+    if (!done && target < 0.9) target = Math.min(0.9, target + 0.0015);        // creeps while we wait on the disk
+    shownP += (target - shownP) * 0.12; if (Math.abs(target - shownP) < 0.002) shownP = target;
+    g.fillStyle = '#0b1115'; g.fillRect(0, 0, W, Hh);
+    g.strokeStyle = 'rgba(255,255,255,.05)'; g.lineWidth = 1;                // survey grid
+    for (let x = 0; x <= W; x += 32) { g.beginPath(); g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, Hh); g.stroke(); }
+    for (let y = 0; y <= Hh; y += 32) { g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(W, y + 0.5); g.stroke(); }
+    let sx;
+    if (rects) {                                                              // tiles revealed by one west → east pass
+      const u = Math.min(1, (now - revealT0) / 1400); sx = u * (W + 40) - 20;
+      for (const r of rects) if (r[0] < sx) { const age = Math.min(1, (sx - r[0]) / 90);
+        g.fillStyle = `rgba(79,209,197,${0.28 + 0.5 * (1 - age)})`; g.fillRect(r[0], r[1], r[2], r[3]); }
+      if (u >= 1) { g.strokeStyle = 'rgba(79,209,197,.9)'; g.lineWidth = 1; for (const r of rects) g.strokeRect(r[0] + 0.5, r[1] + 0.5, r[2] - 1, r[3] - 1); }
+      if (u >= 1 && shownP >= 0.999) { $('sPct').textContent = '100%'; raf = 0; return; }
+    } else { sweep = (sweep + 7) % (W + 60); sx = sweep - 30; }
+    const gr = g.createLinearGradient(sx - 40, 0, sx, 0); gr.addColorStop(0, 'rgba(79,209,197,0)'); gr.addColorStop(1, 'rgba(79,209,197,.35)');
+    g.fillStyle = gr; g.fillRect(sx - 40, 0, 40, Hh); g.fillStyle = '#9ff3ea'; g.fillRect(sx, 0, 1.5, Hh);
+    const pc = Math.round(shownP * 100);
+    $('sPct').textContent = pc + '%'; $('sBarI').style.width = pc + '%'; $('sBar').setAttribute('aria-valuenow', pc);
+    raf = requestAnimationFrame(paint);
+  }
+  function loaderOn() { $('sLoader').classList.add('on'); $('sLoader').classList.remove('done'); done = false; rects = null; $('sLbl').textContent = 'Indexing LiDAR'; if (!raf) raf = requestAnimationFrame(paint); }
   function rooted() {
-    done = true; target = 1; if (!raf) raf = requestAnimationFrame(paint);
-    $('sLbl').textContent = 'rooted'; $('sFoot').textContent = `${INDEX.tiles.length.toLocaleString()} tiles ready · ${INDEX.label}`;
+    done = true; target = 1; layout(); revealT0 = performance.now(); if (!raf) raf = requestAnimationFrame(paint);
+    $('sLoader').classList.add('on', 'done'); $('sLbl').textContent = 'Ready';
+    $('sFoot').textContent = `${INDEX.tiles.length.toLocaleString()} tiles · ${INDEX.label}`;
     $('sGo').setAttribute('aria-disabled', 'false'); $('sGo').classList.add('ready');
   }
   // the folder pickers are the tool's own; their progress messages drive the loader while the start screen is up
@@ -5794,48 +5812,23 @@ const START = (() => {
     setTimeout(() => { try { window.__hero && window.__hero.stop(); } catch (e) {} el.remove(); resize(); }, 950);
   }
   $('sSkip').onclick = () => leave();
-  $('sGo').onclick = async e => {
+  $('sGo').onclick = e => {
     e.preventDefault();
     if (!INDEX) { $('openFolder').click(); return; }
-    leave();
-    await go();
+    leave(); walkNext = true;
+    setTimeout(() => { toggleBig(true); setTimeout(() => { map.invalidateSize(); miniFit(); }, 120); toast('Click the map (or a site) to load that area. You start walking in the middle of it.', 5000); }, 300);
   };
-  // a random area whose square is fully covered by tiles (a few tries), then the helicopter opening
-  async function go() {
-    const R = +$('radius').value, tiles = INDEX.tiles;
-    let E, N;
-    for (let k = 0; k < 30; k++) {
-      const t = tiles[(Math.random() * tiles.length) | 0];
-      E = t.x0 + (t.x1 - t.x0) * (0.25 + 0.5 * Math.random()); N = t.y0 + (t.y1 - t.y0) * (0.25 + 0.5 * Math.random());
-      if (covered(E - R * 0.9, N - R * 0.9) && covered(E + R * 0.9, N - R * 0.9) && covered(E - R * 0.9, N + R * 0.9) && covered(E + R * 0.9, N + R * 0.9)) break;
+  // the first area loaded after START: walk from the middle of the LiDAR there (nearest real ground for corridors)
+  let walkNext = false;
+  const la0 = loadArea;
+  loadArea = async (...args) => {
+    const r = await la0(...args);
+    if (walkNext && T) {
+      walkNext = false;
+      const q = nearestGround(((T.x0 + T.x1) / 2) - T.cx, T.cy - (T.y0 + T.y1) / 2);
+      if (q) { toggleBig(false); setMode('walk', new THREE.Vector3(q[0], 0, q[1])); }
     }
-    await loadArea(E, N, R);
-    if (!T) return;
-    const q = nearestGround(E - T.cx, T.cy - N);
-    if (!q) { toast('No LiDAR in this area. Open Map to pick a spot.', 4000); return; }
-    orbit.target.set(q[0], (groundY(q[0], q[1]) || 0) * vex, q[1]);
-    setMode('heli', { x: q[0], z: q[1] });
-    if (!heli) return;
-    heli.pos.y = heli.groundZ + 45; heli.landed = false; heli.rpm = 1; heli.vel.set(0, 0, 0);
-    setHeliView('chase', true);
-    intro = { t0: performance.now() };
-    toast('Flying in… the camera moves to the cockpit. V changes camera.', 4000);
-  }
-  // camera: 2.5 s behind the helicopter, then a 3 s ease into the cockpit
-  let intro = null;
-  const p0 = new THREE.Vector3(), q0 = new THREE.Quaternion(), p1 = new THREE.Vector3(), q1 = new THREE.Quaternion();
-  const hc0 = heliCamera;
-  heliCamera = (s, h, snap) => {
-    if (!intro) return hc0(s, h, snap);
-    const tt = (performance.now() - intro.t0) / 1000;
-    if (tt < 2.5) return hc0(s, h, snap);
-    hc0(s, h, snap); p0.copy(camera.position); q0.copy(camera.quaternion);
-    HCAM.view = 'cockpit'; const dp = DCAM.pitch; DCAM.pitch = HCAM_VIEWS.cockpit.pitch;
-    hc0(s, h, true); p1.copy(camera.position); q1.copy(camera.quaternion);
-    const u = Math.min(1, (tt - 2.5) / 3), e = u * u * (3 - 2 * u);
-    if (u >= 1) { intro = null; setHeliView('cockpit', true); return; }
-    HCAM.view = 'chase'; DCAM.pitch = dp;
-    camera.position.lerpVectors(p0, p1, e); camera.quaternion.slerpQuaternions(q0, q1, e);
+    return r;
   };
   return { get open() { return open; }, leave };
 })();
