@@ -5211,12 +5211,13 @@ const PHOTOS = (() => {
       const k = Math.max(S / bm.width, S / bm.height), w = bm.width * k, h = bm.height * k;
       g.save(); g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 6, 0, 7); g.clip(); g.drawImage(bm, (S - w) / 2, (S - h) / 2, w, h); bm.close && bm.close();
     } catch (e) { g.save(); g.fillStyle = '#33424b'; g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 6, 0, 7); g.fill(); }
-    // glass: dark rim at the edge, a soft top-left highlight, a thin bright rim
-    let gr = g.createRadialGradient(S / 2, S / 2, S * 0.32, S / 2, S / 2, S / 2 - 6); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(10,20,26,.45)'); g.fillStyle = gr; g.fillRect(0, 0, S, S);
-    gr = g.createRadialGradient(S * 0.34, S * 0.28, 2, S * 0.34, S * 0.28, S * 0.36); gr.addColorStop(0, 'rgba(255,255,255,.75)'); gr.addColorStop(0.35, 'rgba(255,255,255,.18)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, S, S);
+    // glass, no outline: the edge darkens like a lens, a faint soap-film tint, a soft top-left highlight and a small low reflection
+    let gr = g.createRadialGradient(S / 2, S / 2, S * 0.3, S / 2, S / 2, S / 2 - 6); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.8, 'rgba(8,16,22,.18)'); gr.addColorStop(1, 'rgba(8,16,22,.55)'); g.fillStyle = gr; g.fillRect(0, 0, S, S);
+    if (g.createConicGradient) { const cg = g.createConicGradient(0.6, S / 2, S / 2); for (const [k, c] of [[0, '#7fd4ff'], [0.25, '#c69bff'], [0.5, '#ffd28a'], [0.75, '#9bffcf'], [1, '#7fd4ff']]) cg.addColorStop(k, c);
+      g.globalAlpha = 0.16; g.globalCompositeOperation = 'screen'; g.fillStyle = cg; g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 6, 0, 7); g.arc(S / 2, S / 2, S / 2 - 22, 0, 7, true); g.fill(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+    gr = g.createRadialGradient(S * 0.34, S * 0.28, 2, S * 0.34, S * 0.28, S * 0.36); gr.addColorStop(0, 'rgba(255,255,255,.7)'); gr.addColorStop(0.35, 'rgba(255,255,255,.16)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, S, S);
+    gr = g.createRadialGradient(S * 0.68, S * 0.76, 1, S * 0.68, S * 0.76, S * 0.12); gr.addColorStop(0, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, S, S);
     g.restore();
-    g.lineWidth = 6; g.strokeStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 6, 0, 7); g.stroke();
-    g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 14, Math.PI * 0.15, Math.PI * 0.85); g.stroke();
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     rec.thumb = c; return tex;
   }
@@ -5252,7 +5253,7 @@ const PHOTOS = (() => {
     for (const r of list) { if (r.sp) { group.remove(r.sp); r.sp.material.map.dispose(); r.sp.material.dispose(); r.sp = null; } if (r.line) { group.remove(r.line); r.line.geometry.dispose(); r.line = null; } }
     for (const r of list) {
       [r.E, r.N] = utm(r.lat, r.lon); r.in = !!T && r.E > T.x0 && r.E < T.x1 && r.N > T.y0 && r.N < T.y1;
-      r.base = null; r.o = new THREE.Vector3(); r.v = new THREE.Vector3(); r.ph = Math.random() * 6.28;
+      r.base = null; r.o = new THREE.Vector3(); r.v = new THREE.Vector3(); r.ph = Math.random() * 6.28; r.wob = 0.3; r.hov = 0; r.pop = 0;
     }
     renderList();
     let k = 0;
@@ -5260,7 +5261,7 @@ const PHOTOS = (() => {
       if (!r.in) continue;
       const mat = new THREE.SpriteMaterial({ map: await bubbleTex(r), transparent: true, depthWrite: false });
       r.sp = new THREE.Sprite(mat); r.sp.renderOrder = 5; r.sp.userData.rec = r; group.add(r.sp);
-      r.line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), lineMat); r.line.frustumCulled = false; group.add(r.line);
+      r.line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 12 }, () => new THREE.Vector3())), lineMat); r.line.frustumCulled = false; group.add(r.line);
       const c = $('phList').querySelector(`[data-i="${list.indexOf(r)}"] canvas`); if (c) c.getContext('2d').drawImage(r.thumb, 0, 0, 76, 76);
       if (++k % 8 === 0) { kick(); await tick(); }
     }
@@ -5284,43 +5285,66 @@ const PHOTOS = (() => {
     r.agl = isFinite(a) ? a - g : NaN;
     return { ground: g, z: r.aerial ? a : g + 2.4 };
   }
-  // ---------- bubble physics: spring home, bob, keep apart, get nudged by the camera ----------
-  const tmp = new THREE.Vector3();
-  let activeT = 0;
+  // ---------- bubble physics ----------
+  // Each bubble floats on a soft spring around its photo spot and wanders a little (buoyant drift). Neighbours bounce off each
+  // other, you (walking, flying, the truck) push it away, the helicopter's downwash blows it outward, and it never sinks into
+  // the ground. Every bump adds to a jelly wobble that rings down; hovering swells it slightly, clicking pops it.
+  const tmp = new THREE.Vector3(), home = new THREE.Vector3(), pusher = new THREE.Vector3();
+  let activeT = 0, hovered = null;
+  function push(r, from, radius, strength, up) {                 // radial shove away from a point, falls off to 0 at radius
+    const dx = r.sp.position.x - from.x, dy = r.sp.position.y - from.y, dz = r.sp.position.z - from.z, d = Math.hypot(dx, dy, dz);
+    if (d >= radius) return false;
+    const k = (1 - d / radius) * strength, n = d > 1e-3 ? 1 / d : 0;
+    r.v.x += (n ? dx * n : Math.cos(r.ph)) * k; r.v.y += (n ? dy * n : 0) * k * 0.4 + up * k; r.v.z += (n ? dz * n : Math.sin(r.ph)) * k;
+    r.wob = Math.min(0.28, r.wob + k * 0.004); return true;
+  }
   function frame(dt) {
     if (placedFor !== T && list.length) { place(); return; }
     if (!T || !shown || !group.children.length) { activeT = 0; return; }
+    dt = Math.min(dt, 0.05);
     const t = performance.now() / 1000, cam = camera.position, R = list.filter(r => r.sp);
     let near = false;
     for (const r of R) {
       if (!r.base) r.base = baseY(r); if (!r.base) continue;
-      const hx = r.E - T.cx, hz = T.cy - r.N, hy = (r.base.z - T.z0) * vex;
-      const d = cam.distanceTo(tmp.set(hx + r.o.x, hy + r.o.y, hz + r.o.z));
-      const size = Math.max(r.aerial ? 7 : 3.2, d * 0.03);            // stays readable from far away
-      r.size = size;
-      // forces
-      const f = tmp.set(-r.o.x * 6, -r.o.y * 6, -r.o.z * 6);         // spring home
-      if (d < size * 4) {                                             // you come close: it drifts away and wobbles
-        near = true; const k = (1 - d / (size * 4)) * 30;
-        f.x += (hx + r.o.x - cam.x) / Math.max(d, 0.1) * k; f.z += (hz + r.o.z - cam.z) / Math.max(d, 0.1) * k; f.y += 4 * k / 30;
+      home.set(r.E - T.cx, (r.base.z - T.z0) * vex, T.cy - r.N);
+      const d = cam.distanceTo(r.sp.position);
+      const size = Math.max(r.aerial ? 7 : 3.2, d * 0.03); r.size = size;
+      // buoyant drift: a slow wandering target around home
+      const wx = Math.sin(t * 0.23 + r.ph) + 0.5 * Math.sin(t * 0.51 + r.ph * 2.1), wz = Math.cos(t * 0.19 + r.ph * 1.3) + 0.5 * Math.sin(t * 0.43 + r.ph);
+      const tx = wx * size * 0.12, tz = wz * size * 0.12, ty = Math.sin(t * 0.9 + r.ph) * size * 0.07 + size * 0.5;
+      r.v.x += (tx - r.o.x) * 5 * dt; r.v.y += (ty - r.o.y) * 5 * dt; r.v.z += (tz - r.o.z) * 5 * dt;
+      // you, your vehicle, the rotor wash
+      if (push(r, cam, size * 3.5, 90 * dt, 0.15)) near = true;
+      if (mode === 'drive' && truck) { pusher.copy(truck.pos); pusher.y += 1.5; if (push(r, pusher, size + 4, 120 * dt, 0.3)) near = true; }
+      if (mode === 'heli' && heli && !heli.landed) {
+        const hx = r.sp.position.x - heli.pos.x, hz = r.sp.position.z - heli.pos.z, hd = Math.hypot(hx, hz), below = heli.pos.y - r.sp.position.y;
+        if (hd < 30 && below > -4 && below < 45) { const k = (1 - hd / 30) * (1 - Math.max(0, below) / 45) * 160 * dt * (heli.rpm || 1), n = hd > 0.1 ? 1 / hd : 0;
+          r.v.x += (n ? hx * n : 1) * k; r.v.z += (n ? hz * n : 0) * k; r.v.y -= k * 0.25; r.wob = Math.min(0.3, r.wob + k * 0.006); near = true; }
       }
-      for (const q of R) if (q !== r && q.size) {                    // neighbours push apart (last frame's positions)
-        const A = r.sp.position, B = q.sp.position, dx = A.x - B.x, dy = A.y - B.y, dz = A.z - B.z, dd = Math.hypot(dx, dy, dz), m = (r.size + q.size) * 0.55;
-        if (dd < m) { const k = (m - dd) / m * 40, n = dd > 1e-3 ? 1 / dd : 0; f.x += (n ? dx * n : Math.cos(r.ph)) * k; f.y += dy * n * k * 0.5; f.z += (n ? dz * n : Math.sin(r.ph)) * k; }
+      // neighbours bounce apart
+      for (const q of R) if (q !== r && q.size) {
+        const A = r.sp.position, B = q.sp.position, dx = A.x - B.x, dy = A.y - B.y, dz = A.z - B.z, dd = Math.hypot(dx, dy, dz), m = (r.size + q.size) * 0.5;
+        if (dd < m) { const k = (m - dd) / m * 60 * dt, n = dd > 1e-3 ? 1 / dd : 0; r.v.x += (n ? dx * n : Math.cos(r.ph)) * k; r.v.y += dy * n * k * 0.5; r.v.z += (n ? dz * n : Math.sin(r.ph)) * k; r.wob = Math.min(0.25, r.wob + k * 0.01); }
       }
-      r.v.addScaledVector(f, dt); r.v.multiplyScalar(Math.max(0, 1 - dt * 3.2)); r.o.addScaledVector(r.v, dt);
-      const bob = Math.sin(t * 0.9 + r.ph) * size * 0.06;
-      r.sp.position.set(hx + r.o.x, hy + r.o.y + bob + size * 0.5, hz + r.o.z);
-      const w = 1 + 0.05 * Math.sin(t * 2.3 + r.ph) + Math.min(0.15, r.v.length() * 0.02);
-      r.sp.scale.set(size * w, size / w, 1);
-      // tether to the ground for bubbles in the air
-      const pa = r.line.geometry.attributes.position;
-      pa.setXYZ(0, r.sp.position.x, r.sp.position.y - size * 0.5, r.sp.position.z); pa.setXYZ(1, hx, (r.base.ground - T.z0) * vex, hz); pa.needsUpdate = true;
-      r.line.visible = r.aerial;
+      // integrate, with air drag; stay above the ground
+      r.v.multiplyScalar(Math.exp(-dt * 2.2)); r.o.addScaledVector(r.v, dt);
+      const px = home.x + r.o.x, pz = home.z + r.o.z, gy = groundY(px, pz) * vex, minY = (isFinite(gy) ? gy : home.y) + size * 0.5 + 0.2;
+      let py = home.y + r.o.y; if (py < minY) { py = minY; r.o.y = minY - home.y; if (r.v.y < 0) { r.wob = Math.min(0.25, r.wob - r.v.y * 0.02); r.v.y *= -0.45; } }
+      r.sp.position.set(px, py, pz);
+      // jelly wobble + hover swell + click pop
+      r.wob *= Math.exp(-dt * 1.8); r.wob = Math.max(r.wob, 0.025 + Math.min(0.1, r.v.length() * 0.008));
+      r.hov += ((hovered === r ? 1 : 0) - r.hov) * Math.min(1, dt * 8); r.pop *= Math.exp(-dt * 6);
+      const ws = r.wob * Math.sin(t * 8.5 + r.ph), sc = size * (1 + 0.14 * r.hov + 0.35 * r.pop);
+      r.sp.scale.set(sc * (1 + ws), sc * (1 - ws * 0.8), 1);
+      // tether for bubbles in the air: hangs with a little sag and follows the sway
+      const pa = r.line.geometry.attributes.position, gx0 = home.x, gz0 = home.z, gY = (r.base.ground - T.z0) * vex, topY = py - sc * 0.5;
+      for (let i = 0; i < 12; i++) { const u = i / 11, sag = Math.sin(u * Math.PI) * size * 0.25;
+        pa.setXYZ(i, px + (gx0 - px) * u * u + Math.sin(t * 1.3 + r.ph) * sag * 0.3, topY + (gY - topY) * u, pz + (gz0 - pz) * u * u + Math.cos(t * 1.1 + r.ph) * sag * 0.3); }
+      pa.needsUpdate = true; r.line.visible = r.aerial;
     }
     activeT = near ? t + 2 : activeT;
     // walk / fly: aim at a bubble with the crosshair
-    if (plc.isLocked) { const h = hit(null); $('phHint').classList.toggle('hidden', !h); } else $('phHint').classList.add('hidden');
+    if (plc.isLocked) { const h = hit(null); hovered = h; $('phHint').classList.toggle('hidden', !h); } else $('phHint').classList.add('hidden');
   }
   // ---------- picking ----------
   const rc = new THREE.Raycaster(), v2 = new THREE.Vector2();
@@ -5332,6 +5356,7 @@ const PHOTOS = (() => {
     return hs.length && hs[0].distance < 600 ? hs[0].object.userData.rec : null;
   }
   let down = null;
+  renderer.domElement.addEventListener('pointermove', e => { if (plc.isLocked || e.buttons) return; const r = hit(e); if (r !== hovered) { hovered = r; renderer.domElement.style.cursor = r ? 'pointer' : ''; if (r) r.wob = Math.min(0.25, r.wob + 0.08); } });
   renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; }, true);
   renderer.domElement.addEventListener('click', e => {
     if (plc.isLocked || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
@@ -5342,7 +5367,7 @@ const PHOTOS = (() => {
   // ---------- viewer ----------
   const ins = () => list.map((r, i) => r.in ? i : -1).filter(i => i >= 0);
   function open(i) {
-    const r = list[i]; if (!r) return; cur = i;
+    const r = list[i]; if (!r) return; cur = i; r.pop = 1; r.wob = 0.25;
     if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(r.file); $('phImg').src = url; $('phImg').alt = r.name;
     if (!r.base && T && r.in) r.base = baseY(r);
     const bits = [`<b>${esc(r.name)}</b>`];
