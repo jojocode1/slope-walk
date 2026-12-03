@@ -466,7 +466,24 @@
   .tb.big svg.i{width:32px;height:32px}
   .tb{background:rgba(14,20,25,.55)!important;border:1px solid rgba(255,255,255,.22)!important;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#f3f6f8!important}
   .tb.down{background:rgba(79,209,197,.35)!important;border-color:#4fd1c5!important}
-  #pingBtn svg.i,#sayBtn svg.i{width:18px;height:18px}
+  #pingBtn svg.i,#sayBtn svg.i,#pinBtn svg.i{width:18px;height:18px}
+  #pinBtn svg{color:#ffd27a}
+  .crewRow{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}
+  .crewRow > .k{width:52px;font-size:12px}
+  .crewRow .seg{flex:1}
+  .crewRow .seg button{flex:1;padding:0 8px}
+  .paintSw{display:flex;gap:6px;flex-wrap:wrap}
+  .paintSw button{width:24px;height:24px;min-width:0;border-radius:7px;padding:0;border:0;box-shadow:0 0 0 1px rgba(0,0,0,.45),inset 0 -4px 0 rgba(0,0,0,.18)}
+  .paintSw button.on{box-shadow:0 0 0 2px #fff,inset 0 -4px 0 rgba(0,0,0,.18)}
+  #pinsSec h3{display:flex;align-items:center;gap:8px}
+  #pinList{max-height:30vh;overflow:auto;margin-top:6px}
+  #pinList .pn{display:flex;align-items:center;gap:8px;padding:5px 4px;border-radius:8px;font-size:12px}
+  #pinList .pn:hover{background:rgba(255,255,255,.05)}
+  #pinList .pn i{width:10px;height:10px;border-radius:3px;flex:none}
+  #pinList .pn .t{flex:1;min-width:0}
+  #pinList .pn .s{color:var(--mute);font-size:11px}
+  #pinList .pn input{width:100%;margin-top:3px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:7px;color:#fff;padding:3px 6px;font:inherit;font-size:11.5px}
+  #pinList .pn button{padding:0 7px;font-size:11px;line-height:20px;border-radius:6px;background:none;border:1px solid var(--line);color:var(--mute)}
   #followTxt svg.i{width:16px;height:16px;vertical-align:-3px}
   /* multiplayer panel in the glass theme */
   #p_mp #mpName,#p_mp #mpCode{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:12px;color:#fff;padding:9px 12px;font-size:13px;width:100%;box-sizing:border-box}
@@ -729,6 +746,7 @@
     <span id="sunAltV" style="width:26px">45°</span>
     <button id="multi" title="Multi-direction hillshade: lights from four directions so features at any orientation show">Multi</button>
   </div>
+  <button id="pinBtn" title="Drop a pin here: position and elevation, exportable as CSV or KMZ (F)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V4"/><path d="M6 4h11l-2.5 4L17 12H6"/></svg></button>
   <button id="pingBtn" title="Ping: drop a beacon everyone in the room sees (G)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.4"/></svg></button>
   <button id="sayBtn" title="React or send a short message (Enter)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg></button>
   <button id="waterBtn" class="hidden" aria-hidden="true">💧</button>
@@ -1172,6 +1190,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const $ = id => document.getElementById(id);
 // ---------- MP0a: phone / touch detection and performance profile ----------
@@ -2885,6 +2904,354 @@ function updateReadout(now) {
 // ======================================================================
 // Units: metres, kg, seconds. Physics runs on true elevations (vertical exaggeration is 1× while driving).
 // Truck frame: origin at centre of gravity, forward = local −Z, right = +X, up = +Y.
+// ======================================================================
+//  CREW — voxel field crew and vehicles (the same code as the crew lab). Characters for everyone in the room,
+//  your own driver / pilot, and the truck, Argo and helicopter models.
+// ======================================================================
+const CREW = (() => {
+// =====================================================================================================
+//  CREW: voxel field crew + vehicles for Slope Walk (shared by dev.html and the crew lab).
+//  Needs THREE and mergeGeometries in scope. Everything is boxes merged per part with vertex colours,
+//  so one crew member is ~10 draw calls and ~700 triangles, and far away a single 1-draw-call stand-in.
+//
+//  makeCharacter({ hat, seed, variety, body: 'm'|'f', gear: 'none'|'camera'|'clipboard'|'pack', outfit: 'none'|'rain'|'winter' })
+//    .root                      add to the scene / a vehicle
+//    .update(dt, { speed, action: 'idle'|'sit'|'photo', ride: null|'truck'|'heli'|'argo', role: 'drive'|'ride', sit, far })
+//    .gesture('wave'|'point'|'thumbs'|'shrug'|'clap'|'laugh'|'look')      one-shot, ~1.8 s
+//    .dropPin(cb)               bend down and plant a flag; cb(worldPos) when it touches the ground
+//    .setHat(hex) .setGear(g) .setOutfit(o) .setMud(0..1) .dispose()
+//  makeTruck / makeHeli / makeArgo({ paint }) → { root, seats, doors, groundY, setPaint, parts, update(dt, opts) }
+//    body frame: forward −Z, right +X, origin = centre of mass (same as Slope Walk's physics)
+//  boardPose(veh, seatIndex, u) → { x, y, z, yaw, sit, speed }  u: 0 = standing at the door, 1 = seated (vehicle-local)
+// =====================================================================================================
+const HATS = ['#f2c300', '#f07a1f', '#d63a2f', '#2f7de1', '#3aa65a', '#8a5cd6', '#e65a9a', '#f4f6f7'];
+const SKIN = ['#f0c6a0', '#d79e72', '#a8714a', '#6c482e'], SHIRT = ['#3d5a80', '#5b6d4e', '#7a4b3a', '#4a4f57', '#2f6f73'], PANTS = ['#353d4c', '#4a3f35', '#2d3644', '#575049'];
+const HAIR = ['#2b211b', '#6b4a2d', '#b88a4a', '#1d1d1f', '#8a3b22'], VEST = '#d4ef2f', STRIPE = '#e3e9ec', BOOT = '#3a2b20', MUD = '#5b4632';
+const OUTFIT = { rain: { body: '#f2d22e', trim: '#e3e9ec', low: '#f2d22e' }, winter: { body: '#e8692b', trim: '#e3e9ec', low: '#28344a', fur: '#cdbb9b', toque: '#7a2f3a' } };
+const col = new THREE.Color();
+function paintGeo(g, hex) { col.set(hex); const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = col.r; a[i * 3 + 1] = col.g; a[i * 3 + 2] = col.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; }
+function vox(list) {                                    // [w, h, d, x, y, z, hex] boxes → one geometry with vertex colours
+  const gs = list.map(([w, h, d, x, y, z, hex]) => paintGeo(new THREE.BoxGeometry(w, h, d).translate(x, y, z), hex));
+  const m = mergeGeometries(gs); gs.forEach(g => g.dispose()); return m;
+}
+const plain = list => mergeGeometries(list.map(([w, h, d, x, y, z]) => new THREE.BoxGeometry(w, h, d).translate(x, y, z)));
+function strap(A, B, w, t, hex) { const L = A.distanceTo(B); return paintGeo(new THREE.BoxGeometry(w, t, L).applyMatrix4(new THREE.Matrix4().lookAt(A, B, new THREE.Vector3(0, 0, 1))).translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2), hex); }
+const bodyMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+const screenMat = new THREE.MeshBasicMaterial({ color: '#9fdcff' });
+const geoCache = new Map(), cached = (k, f) => { if (!geoCache.has(k)) geoCache.set(k, f()); return geoCache.get(k); };
+function rng(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const HIP = 0.78, SEAT_DROP = 0.72, GESTURES = ['wave', 'point', 'thumbs', 'shrug', 'clap', 'laugh', 'look'];
+const sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+
+function makeCharacter({ hat = HATS[0], seed = 1, variety = false, body: kind = 'm', gear = 'none', outfit = 'none' } = {}) {
+  const r = rng(seed * 7919 + 13), pick = a => variety ? a[Math.floor(r() * a.length)] : a[0];
+  const skin = pick(SKIN), shirt = pick(SHIRT), pants = pick(PANTS), hair = pick(HAIR), beard = variety && r() < 0.4, tall = variety ? 0.94 + r() * 0.12 : 1;
+  const F = kind === 'f', key = [skin, shirt, pants, hair, beard && !F, kind].join(), sw = F ? .5 : .56, ax = F ? .35 : .38;
+  const G = cached(key, () => ({
+    leg: vox([[.22, .62, .24, 0, -.31, 0, pants], [.25, .16, .34, 0, -.70, .04, BOOT]]),
+    torso: vox(F ? [[.5, .32, .3, 0, .46, 0, shirt], [.44, .32, .28, 0, .16, 0, shirt], [.54, .26, .34, 0, .45, 0, VEST], [.48, .2, .32, 0, .22, 0, VEST], [.55, .05, .35, 0, .41, 0, STRIPE], [.49, .05, .33, 0, .24, 0, STRIPE], [.48, .07, .32, 0, .03, 0, '#2a2420'], [.18, .06, .35, 0, .57, .01, shirt]]
+                 : [[sw, .62, .32, 0, .31, 0, shirt], [sw + .04, .44, .36, 0, .36, 0, VEST], [sw + .05, .05, .37, 0, .27, 0, STRIPE], [sw + .05, .05, .37, 0, .45, 0, STRIPE], [sw + .02, .07, .34, 0, .03, 0, '#2a2420'], [.2, .06, .37, 0, .55, .01, shirt]]),
+    arm: vox(F ? [[.16, .32, .18, 0, -.16, 0, shirt], [.15, .26, .17, 0, -.44, 0, shirt], [.14, .12, .16, 0, -.62, 0, skin]] : [[.18, .32, .2, 0, -.16, 0, shirt], [.17, .26, .19, 0, -.44, 0, shirt], [.16, .13, .18, 0, -.63, 0, skin]]),
+    head: vox([[.44, .42, .42, 0, .23, 0, skin], [.48, .11, .47, 0, .475, -.01, hair], [.48, .08, .06, 0, .4, .21, hair],
+      ...(F ? [[.06, .44, .4, -.24, .22, -.02, hair], [.06, .44, .4, .24, .22, -.02, hair], [.48, .56, .08, 0, .18, -.22, hair], [.3, .08, .05, -.08, .395, .22, hair], [.14, .05, .05, .15, .41, .22, hair],
+              [.075, .11, .02, -.1, .25, .216, '#16191c'], [.075, .11, .02, .1, .25, .216, '#16191c'], [.025, .025, .01, -.115, .28, .228, '#ffffff'], [.025, .025, .01, .085, .28, .228, '#ffffff'],
+              [.04, .03, .02, -.155, .3, .216, '#16191c'], [.04, .03, .02, .155, .3, .216, '#16191c'], [.07, .035, .01, -.14, .15, .217, '#e7a596'], [.07, .035, .01, .14, .15, .217, '#e7a596'], [.09, .03, .02, 0, .09, .215, '#b5675c']]
+            : [[.05, .2, .38, -.235, .36, -.03, hair], [.05, .2, .38, .235, .36, -.03, hair], [.48, .34, .07, 0, .31, -.215, hair], [.06, .08, .02, -.1, .25, .215, '#16191c'], [.06, .08, .02, .1, .25, .215, '#16191c']]),
+      [.08, .07, .05, 0, .17, .225, skin],
+      ...(beard && !F ? [[.42, .14, .06, 0, .07, .2, hair], [.44, .2, .1, 0, .1, .15, hair]] : [])]),
+    lids: vox(F ? [[.085, .12, .02, -.1, .25, .228, skin], [.085, .12, .02, .1, .25, .228, skin]] : [[.07, .09, .02, -.1, .25, .228, skin], [.07, .09, .02, .1, .25, .228, skin]]),
+    tail: F ? vox([[.18, .06, .14, 0, 0, -.02, '#c94a6a'], [.17, .2, .14, 0, -.12, -.04, hair], [.14, .18, .12, 0, -.3, -.06, hair], [.1, .1, .09, 0, -.43, -.07, hair]]) : null,
+  }));
+  // ---- shared bits ----
+  const C = {
+    hat: cached('hat', () => plain([[.52, .19, .52, 0, .53, 0], [.6, .045, .66, 0, .45, .04], [.09, .05, .54, 0, .64, 0]])),
+    set: cached('set', () => vox([[.52, .06, .12, 0, .54, 0, '#1d2124'], [.05, .24, .1, -.262, .42, 0, '#1d2124'], [.05, .24, .1, .262, .42, 0, '#1d2124'], [.09, .19, .19, -.28, .24, 0, '#55703f'], [.09, .19, .19, .28, .24, 0, '#55703f'],
+      [.03, .03, .22, -.27, .13, .12, '#1d2124'], [.13, .03, .03, -.21, .13, .22, '#1d2124'], [.06, .05, .05, -.13, .13, .23, '#2b3136']])),
+    helm: cached('helm', () => plain([[.56, .2, .56, 0, .5, -.01], [.07, .4, .5, -.265, .22, -.02], [.07, .4, .5, .265, .22, -.02], [.54, .42, .07, 0, .22, -.26], [.5, .08, .1, 0, .015, .22]])),
+    visor: cached('visor', () => vox([[.5, .14, .05, 0, .31, .255, '#1b2228'], [.46, .03, .03, 0, .39, .27, '#e3e9ec']])),
+    tab: cached('tab', () => vox([[.36, .26, .03, 0, 0, 0, '#22272b']])),
+    stake: cached('stake', () => vox([[.03, .55, .03, 0, -.27, 0, '#c9cfd3']])), flag: cached('flag', () => plain([[.014, .2, .3, 0, -.09, .15]])),
+    belt: cached('belt', () => mergeGeometries([strap(new THREE.Vector3(-.2, .62, .19), new THREE.Vector3(.24, .06, .19), .09, .022, '#2a2f33'), vox([[.6, .07, .03, 0, .06, .2, '#2a2f33'], [.08, .08, .03, .24, .07, .215, '#b9c0c4']])])),
+    thumb: cached('thumb', () => vox([[.05, .11, .05, -.05, -.56, .1, '#d79e72']])),
+    camera: cached('camera', () => mergeGeometries([vox([[.2, .13, .09, 0, .4, .22, '#1d2124'], [.09, .09, .07, .02, .4, .29, '#3b4146'], [.05, .05, .02, .02, .4, .33, '#5d8fb0'], [.05, .03, .04, -.06, .48, .22, '#1d2124']]),
+      strap(new THREE.Vector3(-.15, .6, .12), new THREE.Vector3(-.08, .42, .22), .03, .02, '#1d2124'), strap(new THREE.Vector3(.15, .6, .12), new THREE.Vector3(.08, .42, .22), .03, .02, '#1d2124')])),
+    clip: cached('clip', () => vox([[.04, .32, .24, 0, -.66, .1, '#8a6a45'], [.045, .28, .2, .005, -.67, .1, '#f4f2ea'], [.05, .04, .1, .006, -.5, .1, '#9aa3a8']])),
+    pack: cached('pack', () => mergeGeometries([vox([[.42, .46, .18, 0, .34, -.26, '#3f5a3a'], [.44, .1, .2, 0, .6, -.26, '#344a30'], [.3, .16, .06, 0, .22, -.36, '#344a30'], [.04, .5, .06, -.17, .32, -.2, '#2a3a28'], [.04, .5, .06, .17, .32, -.2, '#2a3a28']])])),
+    mud1: cached('mud1', () => vox([[.27, .12, .37, 0, -.72, .04, MUD], [.26, .05, .27, 0, -.6, .03, '#6a5440']])),
+    mud2: cached('mud2', () => vox([[.235, .2, .255, 0, -.48, 0, '#6a5440'], [.1, .08, .02, .04, -.3, .125, MUD], [.08, .06, .02, -.06, -.2, .125, MUD]])),
+  };
+  const jk = o => cached('jk' + o + F + sw, () => {
+    const O = OUTFIT[o], w = F ? .52 : sw + .08;
+    return { torso: vox([...(F ? [[.56, .34, .38, 0, .45, 0, O.body], [.5, .3, .36, 0, .16, 0, O.body]] : [[w, .64, .4, 0, .31, 0, O.body]]), [(F ? .57 : w + .01), .05, .41, 0, .26, 0, O.trim], [(F ? .57 : w + .01), .05, .41, 0, .44, 0, O.trim],
+                       [.08, .3, .41, -.12, .36, 0, O.trim], [.08, .3, .41, .12, .36, 0, O.trim], [(F ? .46 : w - .04), .12, .34, 0, -.04, 0, O.low],
+                       ...(o === 'rain' ? [[.42, .14, .18, 0, .62, -.17, O.body]] : [[.46, .12, .3, 0, .62, -.04, O.fur]])]),
+             arm: vox([[F ? .18 : .2, .62, F ? .2 : .22, 0, -.3, 0, O.body], [F ? .19 : .21, .05, F ? .21 : .23, 0, -.38, 0, O.trim], ...(o === 'winter' ? [[F ? .16 : .18, .14, F ? .18 : .2, 0, -.63, 0, '#2b3136']] : [])]),
+             toque: o === 'winter' ? vox([[.47, .08, .47, 0, .43, -.01, O.toque]]) : null, toqueFull: o === 'winter' ? vox([[.48, .2, .48, 0, .5, -.01, O.toque], [.12, .1, .12, 0, .65, -.01, '#e6e1d6'], [.49, .06, .49, 0, .41, -.01, '#5e2430']]) : null };
+  });
+  const hatMat = new THREE.MeshLambertMaterial({ color: hat });
+  const M = (g, m = bodyMat) => { const o = new THREE.Mesh(g, m); o.castShadow = true; return o; };
+  const root = new THREE.Group(), body = new THREE.Group(), upper = new THREE.Group(), head = new THREE.Group();
+  root.add(body); body.scale.setScalar(tall * (F ? .97 : 1));
+  const legL = new THREE.Group(), legR = new THREE.Group(); legL.position.set(-.13, HIP, 0); legR.position.set(.13, HIP, 0);
+  const mudL = [M(C.mud1), M(C.mud2)], mudR = [M(C.mud1), M(C.mud2)];
+  legL.add(M(G.leg), ...mudL); legR.add(M(G.leg), ...mudR);
+  upper.position.y = HIP; const torsoM = M(G.torso); upper.add(torsoM);
+  const armL = new THREE.Group(), armR = new THREE.Group(); armL.add(M(G.arm)); armR.add(M(G.arm)); armL.position.set(-ax, .58, 0); armR.position.set(ax, .58, 0);
+  const hatM = M(C.hat, hatMat), setM = M(C.set), helmM = new THREE.Group(); helmM.add(M(C.helm, hatMat), M(C.visor));
+  const lids = M(G.lids); lids.visible = false;
+  head.position.y = .62; head.add(M(G.head), hatM, setM, helmM, lids);
+  let tail = null; if (G.tail) { tail = new THREE.Group(); tail.position.set(0, .36, -.27); tail.add(M(G.tail)); head.add(tail); }
+  const tab = new THREE.Group(), scr = new THREE.Mesh(new THREE.PlaneGeometry(.31, .21), screenMat); scr.position.z = -.016; scr.rotation.y = Math.PI; tab.add(M(C.tab), scr);
+  tab.position.set(0, .3, .44); tab.rotation.x = .6;
+  const inHand = new THREE.Group(); inHand.add(M(C.stake), M(C.flag, hatMat)); inHand.position.set(0, -.66, .04);
+  const belt = M(C.belt), thumb = M(C.thumb), camM = M(C.camera), clipM = M(C.clip), packM = M(C.pack);
+  const jacket = { torso: null, armL: null, armR: null, toque: null, toqueFull: null };
+  armR.add(inHand, thumb); armL.add(clipM); upper.add(armL, armR, head, tab, belt, camM, packM); body.add(legL, legR, upper);
+  for (const o of [setM, helmM, tab, inHand, belt, thumb, ...mudL, ...mudR]) o.visible = false;
+  // far stand-in: one mesh, one draw call, hat colour baked in
+  let low = null;
+  function buildLow() {
+    if (low) { root.remove(low); low.geometry.dispose(); }
+    const O = OUTFIT[outfit], top = O ? O.body : VEST;
+    low = new THREE.Mesh(vox([[.42, .78, .26, 0, .39, 0, pants], [sw + .04, .62, .36, 0, 1.09, 0, top], [.16, .6, .18, -ax, 1.08, 0, O ? O.body : shirt], [.16, .6, .18, ax, 1.08, 0, O ? O.body : shirt], [.44, .42, .42, 0, 1.63, 0, skin], [.54, .2, .54, 0, 1.92, 0, '#' + hatMat.color.getHexString()]]), bodyMat);
+    low.visible = false; low.scale.copy(body.scale); root.add(low);
+  }
+  function setGear(g) { gear = g; camM.visible = g === 'camera'; clipM.visible = g === 'clipboard'; packM.visible = g === 'pack'; }
+  function setOutfit(o) {
+    outfit = OUTFIT[o] ? o : 'none';
+    for (const k of ['torso', 'armL', 'armR', 'toque', 'toqueFull']) if (jacket[k]) { jacket[k].parent.remove(jacket[k]); jacket[k] = null; }
+    if (outfit !== 'none') { const J = jk(outfit); jacket.torso = M(J.torso); upper.add(jacket.torso); jacket.armL = M(J.arm); armL.add(jacket.armL); jacket.armR = M(J.arm); armR.add(jacket.armR);
+      if (J.toque) { jacket.toque = M(J.toque); jacket.toqueFull = M(J.toqueFull); head.add(jacket.toque, jacket.toqueFull); } }
+    torsoM.visible = outfit === 'none'; buildLow();
+  }
+  let mud = 0; function setMud(v) { mud = Math.max(0, Math.min(1, v)); mudL[0].visible = mudR[0].visible = mud > .25; mudL[1].visible = mudR[1].visible = mud > .65; }
+  setGear(gear); setOutfit(outfit);
+  const s = { ph: r() * 6, spd: 0, sit: 0, photo: 0, lap: 0, t: r() * 50, pin: -1, blink: 1 + r() * 4, sway: 0, swayV: 0, g: null, gt: 0 };
+  const ease = (v, to, k, dt) => v + (to - v) * Math.min(1, dt * k);
+  function update(dt, { speed = 0, action = 'idle', ride = null, role = 'drive', sit, far = false } = {}) {
+    s.t += dt;
+    if (far) { body.visible = false; low.visible = !(ride && (sit != null ? sit > .5 : action === 'sit')); return; }   // far: one-mesh stand-in; seated and far: the vehicle carries the look
+    body.visible = true; low.visible = false;
+    s.spd = ease(s.spd, speed, 6, dt); s.photo = ease(s.photo, action === 'photo' ? 1 : 0, 7, dt);
+    s.sit = sit != null ? sit : ease(s.sit, action === 'sit' ? 1 : 0, 7, dt);
+    s.lap = ease(s.lap, action === 'sit' && role === 'ride' ? 1 : 0, 7, dt);
+    const seated = s.sit > .5 && ride;
+    hatM.visible = !seated; setM.visible = seated && ride === 'heli'; helmM.visible = seated && ride === 'argo'; belt.visible = seated && (ride === 'truck' || ride === 'argo');
+    if (jacket.toque) { jacket.toque.visible = !seated || ride === 'heli'; jacket.toqueFull.visible = seated && ride === 'truck'; if (seated && ride !== 'truck') jacket.toque.visible = false; }
+    packM.visible = gear === 'pack' && s.sit < .3;
+    s.ph += dt * s.spd * 3.4;
+    const go = 1 - s.sit, amp = Math.min(.95, s.spd * .42) * go, sw = Math.sin(s.ph) * amp, run = Math.min(1, Math.max(0, (s.spd - 2) / 2));
+    legL.rotation.set(sw - 1.5 * s.sit, 0, 0); legR.rotation.set(-sw - 1.5 * s.sit, 0, 0);
+    const hold = Math.max(s.photo, s.sit), reach = 1.0 - .55 * s.lap;
+    armL.rotation.set(-sw * .85 * (1 - hold) - reach * s.sit - 1.15 * s.photo - run * .35 * go, 0, -.04 + .22 * s.photo);
+    armR.rotation.set(sw * .85 * (1 - hold) - reach * s.sit - 1.15 * s.photo - run * .35 * go, 0, .04 - .22 * s.photo);
+    body.position.y = Math.abs(Math.sin(s.ph)) * .06 * Math.min(1, s.spd) * go - SEAT_DROP * s.sit * tall;
+    upper.rotation.set((.05 * Math.min(1, s.spd) + .18 * run) * go + .06 * s.photo, 0, 0);
+    upper.scale.y = 1 + Math.sin(s.t * 2.1) * .008 * (1 - Math.min(1, s.spd));
+    head.rotation.set(.4 * s.photo - .08 * run, Math.sin(s.t * .37) * Math.sin(s.t * .11) * .45 * (1 - Math.min(1, s.spd)) * (1 - s.photo), 0);
+    tab.visible = s.photo > .04; tab.scale.setScalar(Math.max(.001, s.photo));
+    thumb.visible = false;
+    // ---- gestures: one-shot poses layered on top, faded in and out ----
+    if (s.g) {
+      s.gt += dt; const T = s.gt, a = sm(0, .25, T) * (1 - sm(1.5, 1.8, T)), mixA = (o, v) => o * (1 - a) + v * a;
+      switch (s.g) {
+        case 'wave': armR.rotation.x = mixA(armR.rotation.x, -2.75); armR.rotation.z = mixA(armR.rotation.z, .25 + Math.sin(T * 11) * .4); head.rotation.z = .08 * a; break;
+        case 'point': armR.rotation.x = mixA(armR.rotation.x, -1.55); upper.rotation.y = -.15 * a; head.rotation.y = mixA(head.rotation.y, -.1); break;
+        case 'thumbs': armR.rotation.x = mixA(armR.rotation.x, -1.25 + Math.sin(T * 3) * .05); armR.rotation.z = mixA(armR.rotation.z, -.2); thumb.visible = a > .3; head.rotation.x -= .08 * a; break;
+        case 'shrug': for (const [A, k] of [[armL, -1], [armR, 1]]) { A.rotation.x = mixA(A.rotation.x, -.55); A.rotation.z = mixA(A.rotation.z, k * .7); }
+          head.rotation.z = .22 * a; upper.position.y = HIP + .05 * a; break;
+        case 'clap': { const c = Math.abs(Math.sin(T * 9)); for (const [A, k] of [[armL, -1], [armR, 1]]) { A.rotation.x = mixA(A.rotation.x, -1.3); A.rotation.z = mixA(A.rotation.z, -k * (.1 + .22 * c)); } break; }
+        case 'laugh': upper.rotation.x = mixA(upper.rotation.x, -.18 + Math.sin(T * 16) * .06); head.rotation.x = mixA(head.rotation.x, -.32); body.position.y += Math.abs(Math.sin(T * 16)) * .03 * a;
+          for (const [A, k] of [[armL, -1], [armR, 1]]) A.rotation.x = mixA(A.rotation.x, -.35); break;
+        case 'look': armR.rotation.x = mixA(armR.rotation.x, -2.55); armR.rotation.z = mixA(armR.rotation.z, .62); head.rotation.y = mixA(head.rotation.y, Math.sin(T * 1.8) * .6); break;
+      }
+      if (T > 1.8) { s.g = null; upper.position.y = HIP; }
+    }
+    s.blink -= dt; lids.visible = s.blink < .12; if (s.blink < 0) s.blink = 2.5 + Math.random() * 4;
+    if (tail) {                                         // ponytail: a damped spring pushed by each step and by leaning
+      const push = Math.cos(s.ph * 2) * Math.min(1, s.spd) * .9 + upper.rotation.x * 1.5;
+      s.swayV += (push - s.sway * 9) * dt * 4; s.swayV *= Math.exp(-dt * 3); s.sway += s.swayV * dt * 4;
+      tail.rotation.set(.25 + s.sway * .35 - head.rotation.x * .6 - s.sit * .2, 0, Math.sin(s.ph) * .18 * Math.min(1, s.spd));
+    }
+    // ---- drop a pin: lunge, bend at the hips, push the flag into the ground in front, straighten up (≈ 1.6 s) ----
+    if (s.pin >= 0) {
+      s.pin += dt; const P = s.pin, b = sm(0, .45, P) * (1 - sm(1.0, 1.5, P)), push = Math.sin(Math.min(1, Math.max(0, (P - .42) / .4)) * Math.PI);
+      upper.rotation.x += 1.15 * b; body.position.y -= .2 * b; legL.rotation.x += -.6 * b; legR.rotation.x += .6 * b; head.rotation.x += .25 * b;
+      armR.rotation.x = armR.rotation.x * (1 - b) + (-1.15 - .25 + .12 * push) * b; armL.rotation.x = armL.rotation.x * (1 - b) + (-.75) * b;
+      if (!s.planted && P > .62) { s.planted = true; inHand.updateWorldMatrix(true, false); const w = new THREE.Vector3(0, -.55, 0).applyMatrix4(inHand.matrixWorld); inHand.visible = false; if (s.cb) s.cb(w); }
+      if (P > 1.6) s.pin = -1;
+    }
+  }
+  function dropPin(cb) { if (s.pin >= 0) return false; s.pin = 0; s.planted = false; s.cb = cb; s.g = null; inHand.visible = true; return true; }
+  function gesture(g) { if (!GESTURES.includes(g) || s.pin >= 0) return false; s.g = g; s.gt = 0; return true; }
+  return { root, update, dropPin, gesture, kind, get busy() { return s.pin >= 0 || !!s.g; }, get hat() { return '#' + hatMat.color.getHexString(); }, get gear() { return gear; }, get outfit() { return outfit; }, get mud() { return mud; },
+    setHat(c) { hatMat.color.set(c); buildLow(); }, setGear, setOutfit, setMud,
+    dispose() { hatMat.dispose(); if (low) low.geometry.dispose(); },
+    tris: () => { let n = 0; body.traverse(o => { if (o.isMesh && o.visible) n += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; }); return n; } };
+}
+
+// =====================================================================================================
+//  Vehicles at Slope Walk's real sizes and body frames (forward = −Z, right = +X, origin = centre of mass).
+//  Authored in ground units (0 = ground / skid bottom) inside an offset group. Paint boxes ('P') share one material.
+// =====================================================================================================
+const glassMat = new THREE.MeshLambertMaterial({ color: '#a9cfe0', transparent: true, opacity: .3, depthWrite: false });
+const lampMat = new THREE.MeshBasicMaterial({ color: '#fff3cf' }), redMat = new THREE.MeshBasicMaterial({ color: '#d8261d' }), amberMat = new THREE.MeshBasicMaterial({ color: '#ffb020' });
+const greenMat = new THREE.MeshBasicMaterial({ color: '#2aff6a' }), scrMat = new THREE.MeshBasicMaterial({ color: '#59c8ff' });
+const mesh = (g, m = bodyMat, shadow = true) => { const o = new THREE.Mesh(g, m); o.castShadow = shadow; o.receiveShadow = shadow; return o; };
+function paintable(list, paintMat) {
+  const g = new THREE.Group(), body = list.filter(b => b[6] !== 'P'), paint = list.filter(b => b[6] === 'P');
+  const pm = mesh(plain(paint), paintMat); pm.userData.paint = true; g.add(mesh(vox(body)), pm); return g;
+}
+const lit = (m, list) => mesh(plain(list), m, false);
+const TRK_D = { cgH: .9, wheelR: .42, wheelbase: 3.7, track: 1.75 }, HELI_D = { skidH: 1.35, rotorR: 5.1 }, ARGO_D = { cgH: .6, wheelR: .28, half: 1.1, track: 1.44 };
+function vehicle(root, groundY, seats, doors, paintMat, parts, update) {
+  return { root, groundY, seats, doors, parts, update, setPaint: c => paintMat.color.set(c), get paint() { return '#' + paintMat.color.getHexString(); }, paintMat };
+}
+function makeTruck({ paint = '#f1f2ee', stripe = '#3aa0e0' } = {}) {
+  const root = new THREE.Group(), g = new THREE.Group(); g.position.y = -TRK_D.cgH; root.add(g);
+  const paintMat = new THREE.MeshLambertMaterial({ color: paint });
+  const W = 'P', K = '#24292d', S = '#a3abb0', I = '#3d454b', D = '#2c3237';
+  const fl = z => [[2.05, .09, 1.14, 0, .99, z, K], [2.05, .32, .09, 0, .82, z - .57, K], [2.05, .32, .09, 0, .82, z + .57, K]];
+  g.add(paintable([
+    [.95, .22, 5.4, 0, .52, .05, K], [1.96, .3, .55, 0, .82, -2.62, W], [1.96, .3, 2.62, 0, .82, 0, W], [1.96, .3, .55, 0, .82, 2.62, W],
+    [1.96, .36, 5.75, 0, 1.15, .05, W], [1.98, .07, 5.77, 0, 1.02, .05, stripe], ...fl(-1.85), ...fl(1.85),
+    [1.9, .12, 1.62, 0, 1.39, -2.1, W], [1.1, .05, 1.3, 0, 1.47, -2.15, '#e4e6e2'],
+    [1.72, .44, .08, 0, 1.06, -2.93, K], [1.5, .05, .09, 0, .96, -2.95, S], [1.5, .05, .09, 0, 1.08, -2.95, S], [1.5, .05, .09, 0, 1.2, -2.95, S],
+    [2.08, .24, .3, 0, .6, -2.98, K], [2.06, .2, .24, 0, .6, 3.0, K], [.9, .06, .3, 0, .72, 3.06, S],
+    [1.9, .24, 1.95, 0, 1.45, -.35, W], ...[-1.28, -.38, .58].flatMap(z => [[.09, .62, .09, -.93, 1.88, z, W], [.09, .62, .09, .93, 1.88, z, W]]),
+    [.09, .62, .09, 0, 1.88, -1.3, W], [1.92, .1, 2.0, 0, 2.24, -.37, W],
+    [1.2, .1, .26, 0, 2.34, -.95, K], ...[-.42, -.14, .14, .42].map(x => [.24, .08, .2, x, 2.41, -.95, '#ffb020']),
+    ...[-1, 1].flatMap(sx => [[.08, .2, .24, sx * 1.08, 1.72, -1.2, K], [.16, .04, .05, sx * 1.0, 1.66, -1.2, K], [.03, .05, .16, sx * .995, 1.5, -.78, K], [.03, .05, .16, sx * .995, 1.5, .2, K], [.02, .32, .02, sx * .985, 1.17, -.39, D]]),
+    [1.84, .05, 2.25, 0, 1.33, 1.72, I], ...[-1, 1].map(sx => [.08, .34, 2.3, sx * .94, 1.5, 1.72, W]), ...[-1, 1].map(sx => [.1, .05, 2.32, sx * .94, 1.69, 1.72, K]),
+    [1.96, .36, .08, 0, 1.5, 2.87, W], [1.84, .34, .06, 0, 1.5, .6, W], [1.8, .3, .46, 0, 1.68, .88, S], [1.82, .03, .48, 0, 1.84, .88, '#c3c9cd'],
+    [.5, .3, .36, .45, 1.5, 2.3, '#d9483b'], [.52, .06, .38, .45, 1.68, 2.3, '#f1f2ee'],
+    ...[-1, 1].flatMap(sx => [[.26, .3, .03, sx * .86, .5, -1.3, K], [.26, .3, .03, sx * .86, .5, 2.42, K]]),
+    [1.84, .22, .36, 0, 1.42, -1.12, I], [1.8, .06, 1.9, 0, .74, -.35, D],
+    ...[-1, 1].flatMap(sx => [[.56, .14, .52, sx * .45, .93, -.2, I], [.56, .7, .14, sx * .45, 1.32, .14, I], [.32, .16, .12, sx * .45, 1.76, .16, I]]),
+  ], paintMat));
+  g.add(mesh(plain([[1.88, .6, 1.92, 0, 1.87, -.35]]), glassMat, false));
+  g.add(lit(lampMat, [[.36, .16, .05, -.74, 1.15, -2.96], [.36, .16, .05, .74, 1.15, -2.96]]), lit(amberMat, [[.12, .08, .05, -.96, .98, -2.94], [.12, .08, .05, .96, .98, -2.94]]),
+        lit(redMat, [[.12, .34, .05, -.92, 1.5, 2.93], [.12, .34, .05, .92, 1.5, 2.93]]));
+  const swl = mesh(new THREE.TorusGeometry(.19, .035, 6, 16), new THREE.MeshLambertMaterial({ color: '#1d2124' })); swl.position.set(-.45, 1.56, -.88); swl.rotation.x = -1.05; g.add(swl);
+  const whip = mesh(new THREE.CylinderGeometry(.012, .02, 2.6, 5)); whip.position.set(.95, 2.8, 2.95);
+  const flag = mesh(new THREE.BoxGeometry(.02, .22, .34).translate(0, 0, .17), new THREE.MeshLambertMaterial({ color: '#ff7a1a' })); flag.position.set(.95, 3.98, 2.95); g.add(whip, flag);
+  // wheels live in the body frame (as in Slope Walk's physics: steer group y = suspension, steer.rotation.y, spin.rotation.x)
+  const tyre = cached('tyreT', () => new THREE.CylinderGeometry(TRK_D.wheelR, TRK_D.wheelR, .3, 22).rotateZ(Math.PI / 2)), rimG = cached('rimT', () => new THREE.CylinderGeometry(.25, .25, .31, 12).rotateZ(Math.PI / 2)), hubG = cached('hubT', () => new THREE.BoxGeometry(.33, .07, .36));
+  const tyreM = new THREE.MeshLambertMaterial({ color: '#17191b' }), rimM = new THREE.MeshLambertMaterial({ color: '#9aa3a8' });
+  const steer = [], spin = [];
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const st = new THREE.Group(), sp = new THREE.Group(); sp.add(mesh(tyre, tyreM), mesh(rimG, rimM), mesh(hubG, tyreM)); st.add(sp);
+    st.position.set(x * TRK_D.track / 2 * 1.02, TRK_D.wheelR - TRK_D.cgH, z * TRK_D.wheelbase / 2); root.add(st); steer.push(st); spin.push(sp); }
+  const y0 = 1.0 - TRK_D.cgH, seats = [{ p: new THREE.Vector3(-.45, y0, -.22), role: 'drive' }, { p: new THREE.Vector3(.45, y0, -.22), role: 'ride' }];
+  const doors = [new THREE.Vector3(-1.55, -TRK_D.cgH, -.22), new THREE.Vector3(1.55, -TRK_D.cgH, -.22)];
+  let roll = 0, t = 0;
+  return vehicle(root, -TRK_D.cgH, seats, doors, paintMat, { steer, spin, swl, flag }, (dt, { speed = 0, steer: a = 0, wheels = true } = {}) => {
+    t += dt; if (wheels) { roll -= speed * dt / TRK_D.wheelR; spin.forEach(s => { s.rotation.x = roll; }); steer[0].rotation.y = steer[1].rotation.y = -a * .47; }
+    swl.rotation.z = a * 1.6; flag.rotation.y = Math.sin(t * 3.3) * .3 + Math.min(.8, Math.abs(speed) * .05); });
+}
+function makeHeli({ paint = '#d8453c', trim = '#f1f2ee' } = {}) {
+  const root = new THREE.Group(), g = new THREE.Group(); g.position.y = -HELI_D.skidH; root.add(g);
+  const paintMat = new THREE.MeshLambertMaterial({ color: paint });
+  const R = 'P', W = trim, K = '#2b3136', I = '#3d454b';
+  g.add(paintable([
+    [1.6, .26, 2.9, 0, .99, .15, R], [1.9, .56, 3.4, 0, 1.36, .1, R], [1.92, .08, 3.42, 0, 1.52, .1, W], [1.5, .46, .46, 0, 1.25, -1.85, R], [1.2, .2, .3, 0, 1.06, -1.75, R],
+    [.08, .76, .08, 0, 2.01, -1.76, R], [1.8, .08, .08, 0, 2.38, -1.75, R], ...[-1, 1].map(sx => [.08, .76, .08, sx * .9, 2.01, -.26, R]),
+    [1.86, .76, 2.0, 0, 2.01, .76, R], [1.62, .12, 3.0, 0, 2.44, .2, R], [.96, .5, 1.7, 0, 2.75, .75, W], [.6, .3, .8, 0, 2.65, -.1, R], [.26, .2, .34, 0, 2.86, 1.66, K], [.16, .26, .16, 0, 3.0, .3, K],
+    [.7, .6, 1.4, 0, 2.0, 2.4, R], [.5, .45, 2.0, 0, 1.92, 4.0, R], [.34, .32, 2.3, 0, 1.86, 6.1, R], [.36, .06, 5.6, 0, 1.92, 4.6, W],
+    [.08, 1.3, .75, 0, 2.3, 7.0, R], [.08, .5, .4, 0, 1.45, 7.05, R], [1.7, .06, .38, 0, 1.82, 6.2, W], ...[-1, 1].map(sx => [.05, .3, .3, sx * .85, 1.86, 6.2, R]),
+    ...[-1, 1].flatMap(sx => [[.07, .8, .07, sx * .88, .45, -.6, K], [.07, .8, .07, sx * .88, .45, .85, K]]), [1.82, .07, .07, 0, .82, -.6, K], [1.82, .07, .07, 0, .82, .85, K],
+    [1.7, .05, 3.2, 0, 1.12, .1, I], [1.62, .3, .3, 0, 1.75, -1.48, I],
+    ...[-1, 1].flatMap(sx => [[.54, .12, .5, sx * .45, 1.18, -.55, I], [.54, .62, .12, sx * .45, 1.52, -.25, I]]), [1.6, .12, .5, 0, 1.18, .75, I], [1.6, .62, .12, 0, 1.52, 1.05, I],
+    [.05, .42, .05, .45, 1.42, -.95, K], [.05, .05, .4, -.05, 1.3, -.75, K], [.3, .06, .1, .2, 1.96, -1.6, K], ...[-1, 1].map(sx => [.06, .32, .7, sx * .97, 1.9, .55, K]),
+  ], paintMat));
+  g.add(mesh(plain([[1.8, .76, 1.5, 0, 2.01, -1.0], [1.3, .34, .3, 0, 1.6, -1.95], [1.9, .4, .9, 0, 2.08, .58]]), glassMat, false));
+  const sk = cached('skid', () => new THREE.CylinderGeometry(.065, .065, 3.0, 8).rotateX(Math.PI / 2)), tip = cached('skidTip', () => new THREE.CylinderGeometry(.065, .065, .5, 8).rotateX(-(Math.PI / 2 - .6)));
+  for (const sx of [-1, 1]) { const a = mesh(sk); a.position.set(sx * .95, .065, .15); const b = mesh(tip); b.position.set(sx * .95, .206, -1.556); g.add(a, b); }
+  g.add(mesh(plain([[.5, .14, .02, -.4, 1.8, -1.32], [.5, .14, .02, .4, 1.8, -1.32]]), scrMat, false));
+  const dot = (m, x, y, z, r = .08) => { const o = new THREE.Mesh(new THREE.BoxGeometry(r, r, r), m); o.position.set(x, y, z); g.add(o); return o; };
+  dot(redMat, -.98, 1.45, .1); dot(greenMat, .98, 1.45, .1); dot(lampMat, 0, .9, -1.7, .14);
+  const tailLight = dot(new THREE.MeshBasicMaterial({ color: '#ffffff' }), 0, 1.86, 7.42), beacon = dot(new THREE.MeshBasicMaterial({ color: '#ff3020' }), 0, 3.05, 1.45, .12);
+  const blades = new THREE.Group(); blades.position.set(0, 3.12, .3); g.add(blades);
+  blades.add(mesh(vox([[HELI_D.rotorR * 2, .05, .3, 0, 0, 0, K], [.36, .14, .36, 0, 0, 0, '#3b4146'], [.06, .1, .06, .16, -.1, 0, '#9aa3a8'], [.06, .1, .06, -.16, -.1, 0, '#9aa3a8']])));
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(HELI_D.rotorR, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#1a1f24', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+  disc.position.copy(blades.position); g.add(disc);
+  const tail = new THREE.Group(); tail.position.set(.14, 2.3, 7.15); g.add(tail); tail.add(mesh(vox([[.04, 1.45, .12, 0, 0, 0, K], [.04, .12, 1.45, 0, 0, 0, K]])));
+  const y0 = 1.24 - HELI_D.skidH;
+  const seats = [{ p: new THREE.Vector3(.45, y0, -.62), role: 'drive' }, { p: new THREE.Vector3(-.45, y0, -.62), role: 'ride' }, { p: new THREE.Vector3(-.45, y0, .68), role: 'ride' }, { p: new THREE.Vector3(.45, y0, .68), role: 'ride' }];
+  const doors = seats.map(s => new THREE.Vector3(Math.sign(s.p.x) * 1.6, -HELI_D.skidH, s.p.z));
+  // light anchors in the body frame, for the glow sprites (port, starboard, tail, beacon)
+  const lights = [[-.98, .1, .1], [.98, .1, .1], [0, .51, 7.42], [0, 1.7, 1.45]];
+  let a = 0, t = 0;
+  return vehicle(root, -HELI_D.skidH, seats, doors, paintMat, { rotor: blades, disc, tail, tailLight, beacon, lights }, (dt, { rotor = 1 } = {}) => {
+    t += dt; a += dt * rotor * 26; blades.rotation.y = -a; tail.rotation.x = a * 4.5; disc.material.opacity = .14 * rotor; beacon.visible = (t * 1.6) % 1 < .15; });
+}
+// ---------- Argo 8×8 (Frontier class, ≈ 3.3 m × 1.6 m): plastic tub on eight wheels inside rubber tracks, roll cage, tiller steering ----------
+function makeArgo({ paint = '#5c625f' } = {}) {
+  const root = new THREE.Group(), g = new THREE.Group(); g.position.y = -ARGO_D.cgH; root.add(g);
+  const paintMat = new THREE.MeshLambertMaterial({ color: paint }), P = 'P', K = '#1f2326', I = '#3a3f43';
+  const cage = [], tube = (x0, y0, z0, x1, y1, z1) => { const A = new THREE.Vector3(x0, y0, z0), B = new THREE.Vector3(x1, y1, z1), L = A.distanceTo(B);
+    cage.push(new THREE.BoxGeometry(.07, .07, L).applyMatrix4(new THREE.Matrix4().lookAt(A, B, Math.abs(y1 - y0) > L * .9 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0))).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)); };
+  for (const sx of [-1, 1]) { const x = sx * .84; tube(x, 1.1, -.95, x, 2.25, -.85); tube(x, 1.1, 1.3, x, 2.25, 1.25); tube(x, 2.25, -.85, x, 2.25, 1.25); tube(x, 1.6, -.9, x, 1.6, 1.28); }
+  tube(-.84, 2.25, -.85, .84, 2.25, -.85); tube(-.84, 2.25, 1.25, .84, 2.25, 1.25); tube(-.84, 2.25, .2, .84, 2.25, .2);
+  g.add(mesh(mergeGeometries(cage), new THREE.MeshLambertMaterial({ color: '#17191b' })));
+  g.add(paintable([
+    [1.84, .1, 3.2, 0, .74, 0, P], [1.6, .3, 3.0, 0, .6, 0, I], ...[-1, 1].map(sx => [.1, .4, 3.2, sx * .9, .99, 0, P]), [1.84, .4, .1, 0, .99, 1.58, P],
+    [1.84, .3, .32, 0, .92, -1.72, P], [1.6, .22, .22, 0, .72, -1.92, P], [1.84, .1, .5, 0, 1.12, -1.45, P], ...[-1, 1].map(sx => [.4, .06, 3.3, sx * .75, .82, 0, P]),
+    [.6, .12, .55, 0, .9, -.55, I], [.6, .55, .12, 0, 1.17, -.25, I], ...[-1, 1].flatMap(sx => [[.5, .12, .5, sx * .42, .9, .62, I], [.5, .5, .12, sx * .42, 1.15, .93, I]]),
+    ...[-1, 1].flatMap(sx => [[.04, .38, .04, sx * .26, 1.05, -.98, K], [.05, .05, .16, sx * .26, 1.25, -.98, K]]),
+    [.7, .16, .2, 0, 1.0, -1.2, K], [.14, .1, .02, -.12, 1.07, -1.09, '#ffffff'], [.14, .1, .02, .12, 1.07, -1.09, '#ffffff'],
+    [.44, .2, .22, 0, .7, -2.08, K], [.06, .06, .14, 0, .66, -2.22, '#a3abb0'], [.12, .3, .12, .78, 1.55, 1.35, '#d8261d'], [.06, .06, .06, .78, 1.73, 1.35, '#17191b'],
+    [.03, .9, .03, -.84, 2.7, 1.25, K], [1.5, .06, .5, 0, 1.24, 1.42, K],
+  ], paintMat));
+  const fl = mesh(new THREE.BoxGeometry(.02, .3, .42).translate(0, 0, .21), new THREE.MeshLambertMaterial({ color: '#ff5a3a' })); fl.position.set(-.84, 3.0, 1.25); g.add(fl);
+  g.add(lit(lampMat, [[.2, .14, .04, -.55, .95, -1.89], [.2, .14, .04, .55, .95, -1.89]]));
+  const bea = mesh(new THREE.BoxGeometry(.14, .12, .14), amberMat, false); bea.position.set(.3, 2.33, -.85); g.add(bea);
+  const wg = cached('wheelA', () => new THREE.CylinderGeometry(ARGO_D.wheelR, ARGO_D.wheelR, .26, 14).rotateZ(Math.PI / 2)), hg = cached('hubA', () => new THREE.CylinderGeometry(.12, .12, .27, 8).rotateZ(Math.PI / 2));
+  const wm = new THREE.MeshLambertMaterial({ color: '#2b2f32' }), hub = new THREE.MeshLambertMaterial({ color: '#8d969b' }), wheels = [];
+  for (const sx of [-1, 1]) for (const z of [-1.1, -.37, .37, 1.1]) { const w = new THREE.Group(); w.add(mesh(wg, wm), mesh(hg, hub)); w.position.set(sx * ARGO_D.track / 2, .34, z); g.add(w); wheels.push(w); }
+  const loopR = .34, straight = ARGO_D.half * 2, per = 2 * straight + 2 * Math.PI * loopR, nL = 34;
+  const lugs = new THREE.InstancedMesh(cached('lug', () => vox([[.34, .07, .1, 0, 0, 0, '#1c1e20'], [.36, .03, .04, 0, .045, 0, '#2a2d30']])), bodyMat, nL * 2); lugs.castShadow = true; g.add(lugs);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), pv = new THREE.Vector3();
+  let off = 0;
+  function layLugs() {
+    for (let k = 0; k < nL; k++) { let u = ((k / nL) * per + off) % per; if (u < 0) u += per; let y, z, an;
+      if (u < straight) { z = -ARGO_D.half + u; y = .035; an = 0; }
+      else if ((u -= straight) < Math.PI * loopR) { an = u / loopR; z = ARGO_D.half + Math.sin(an) * loopR; y = .34 - Math.cos(an) * (loopR - .035); }
+      else if ((u -= Math.PI * loopR) < straight) { z = ARGO_D.half - u; y = .645; an = Math.PI; }
+      else { u -= straight; an = Math.PI + u / loopR; z = -ARGO_D.half + Math.sin(an) * loopR; y = .34 - Math.cos(an) * (loopR - .035); }
+      q.setFromEuler(e.set(-an, 0, 0));
+      for (const [i, sx] of [[0, -1], [1, 1]]) { m4.compose(pv.set(sx * ARGO_D.track / 2, y, z), q, one); lugs.setMatrixAt(k + i * nL, m4); } }
+    lugs.instanceMatrix.needsUpdate = true;
+  }
+  layLugs();
+  const y0 = .96 - ARGO_D.cgH, seats = [{ p: new THREE.Vector3(0, y0, -.62), role: 'drive' }, { p: new THREE.Vector3(-.42, y0, .55), role: 'ride' }, { p: new THREE.Vector3(.42, y0, .55), role: 'ride' }];
+  const doors = [new THREE.Vector3(-1.4, -ARGO_D.cgH, -.62), new THREE.Vector3(-1.4, -ARGO_D.cgH, .55), new THREE.Vector3(1.4, -ARGO_D.cgH, .55)];
+  let t = 0;
+  return vehicle(root, -ARGO_D.cgH, seats, doors, paintMat, { wheels, lugs, flag: fl, beacon: bea }, (dt, { speed = 0 } = {}) => {
+    t += dt; if (speed) { off -= speed * dt; layLugs(); for (const w of wheels) w.rotation.x -= speed * dt / ARGO_D.wheelR; }
+    fl.rotation.y = Math.sin(t * 3.1) * .35 + Math.sin(t * 7.3) * .08; bea.visible = (t * 1.4) % 1 < .5; });
+}
+// getting in and out: walk from the door to beside the seat, then step / climb up and turn to face forward while sitting down
+function boardPose(veh, i, u) {
+  const st = veh.seats[i], d = veh.doors[i], side = Math.sign(d.x) || 1, gy = veh.groundY;
+  const bx = st.p.x + side * .62, a = sm(0, .5, u), b = sm(.5, 1, u);
+  const climb = veh.groundY > -.8 ? .55 : .25;                                   // the Argo: a leg over the side
+  const x = u < .5 ? d.x + (bx - d.x) * a : bx + (st.p.x - bx) * b;
+  const y = u < .5 ? gy : gy + (st.p.y - gy) * b + Math.sin(b * Math.PI) * climb;
+  const y0 = side > 0 ? -Math.PI / 2 : Math.PI / 2, y1 = side > 0 ? -Math.PI : Math.PI;   // face the vehicle, then turn to face forward (the short way round)
+  const yaw = u < .5 ? y0 : y0 + (y1 - y0) * b;
+  return { x, y, z: st.p.z, yaw, sit: sm(.55, 1, u), speed: u < .5 ? 1.3 : 0 };
+}
+
+  return { makeCharacter, makeTruck, makeHeli, makeArgo, boardPose, HATS, GESTURES, TRK_D, HELI_D, ARGO_D, vox, plain, bodyMat };
+})();
+const PAINT0 = { truck: '#f1f2ee', heli: '#d8453c', argo: '#5c625f' };
+const ME = (() => {                                       // my crew member and vehicles (kept in this browser only)
+  let o = {}; try { o = JSON.parse(localStorage.getItem('sw.crew') || '{}') || {}; } catch (e) {}
+  return { b: o.b === 'f' ? 'f' : 'm', g: ['camera', 'clipboard', 'pack'].includes(o.g) ? o.g : 'none', veh: o.veh === 'argo' ? 'argo' : 'truck', paint: Object.assign({}, PAINT0, o.paint || {}) };
+})();
+const saveMe = () => { try { localStorage.setItem('sw.crew', JSON.stringify(ME)); } catch (e) {} };
+const CREWENV = { outfit: 'none', rain: false };          // what everyone wears: rain jackets in the rain, parkas on winter dates
+
 const TRK = {
   mass: 3000, wheelbase: 3.7, track: 1.75, cgH: 0.9,       // ¾-ton pickup (F-250 class)
   wheelR: 0.42, restLen: 0.5, sag: 0.12, bump: 0.36,         // suspension geometry
@@ -2904,6 +3271,19 @@ const WHEELS = [                                             // FL, FR, RL, RR
   new THREE.Vector3(-TRK.track / 2, TRK.attachY,  TRK.wheelbase / 2),
   new THREE.Vector3( TRK.track / 2, TRK.attachY,  TRK.wheelbase / 2),
 ];
+// the Argo shares the truck's physics with its own numbers: lighter, slower, tighter turning, softer short suspension
+const TRUCK_P = { ...TRK };
+const ARGO_P = { mass: 1100, wheelbase: 2.2, track: 1.44, cgH: 0.6, wheelR: 0.28, restLen: 0.32, sag: 0.07, bump: 0.22, mu: 0.8, crr: 0.06, cdA: 1.0, fMax: 7000, pMax: 45000, vMax: 9, vRev: 3, steerMax: 0.75, steerRate: 2.6 };
+let driveKind = 'truck';
+function setTrkParams(kind) {
+  driveKind = kind === 'argo' ? 'argo' : 'truck';
+  Object.assign(TRK, driveKind === 'argo' ? ARGO_P : TRUCK_P);
+  const [len, wid, w2] = driveKind === 'argo' ? [3.3, 1.4, 1.6] : [5.9, 1.9, 2.0];
+  TRK.k = TRK.mass * 9.81 / 4 / TRK.sag; TRK.c = 2 * 0.38 * Math.sqrt(TRK.k * TRK.mass / 4);
+  TRK.Ip = TRK.mass * (len ** 2 + wid ** 2) / 12; TRK.Ir = TRK.mass * (w2 ** 2 + wid ** 2) / 12;
+  TRK.attachY = -TRK.cgH + TRK.wheelR + TRK.restLen - TRK.sag;
+  WHEELS.forEach((w, i) => w.set((i % 2 ? 1 : -1) * TRK.track / 2, TRK.attachY, (i < 2 ? -1 : 1) * TRK.wheelbase / 2));
+}
 const G = 9.81;
 let truck = null;            // physics state for the current terrain, or null
 let driveVexSaved = null;
@@ -2913,41 +3293,17 @@ const truckGroup = new THREE.Group();
 truckGroup.visible = false;
 scene.add(truckGroup);
 const wheelSteer = [], wheelSpin = [];
-(function buildTruckModel() {
-  const M = c => new THREE.MeshLambertMaterial({ color: c });
-  const white = M(0xf1f1ec), trim = M(0x2b3035), glass = M(0x1c2731), accent = M(0xe0a43a),
-        tyre = M(0x161616), rim = M(0x9aa3a8);
-  const head = new THREE.MeshBasicMaterial({ color: 0xfff6d8 }), tail = new THREE.MeshBasicMaterial({ color: 0xc0241c });
-  const box = (w, h, l, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), mat); m.position.set(x, y, z); truckGroup.add(m); return m; };
-  const gY = -TRK.cgH;                                     // ground level in body frame
-  box(0.95, 0.22, 5.4, trim, 0, gY + 0.52, 0.05);          // frame
-  box(1.96, 0.62, 5.75, white, 0, gY + 0.98, 0.05);        // lower body (hood → bed sides)
-  box(1.98, 0.08, 5.77, accent, 0, gY + 0.86, 0.05);       // side stripe
-  box(1.90, 0.30, 2.05, white, 0, gY + 1.44, -0.35);       // cab lower
-  box(1.92, 0.44, 1.90, glass, 0, gY + 1.80, -0.35);       // window band (all round)
-  box(1.88, 0.10, 1.95, white, 0, gY + 2.06, -0.38);       // roof
-  box(1.84, 0.05, 2.25, trim, 0, gY + 1.31, 1.72);         // bed floor
-  box(0.06, 0.40, 2.30, white, -0.95, gY + 1.48, 1.72);    // bed side L
-  box(0.06, 0.40, 2.30, white, 0.95, gY + 1.48, 1.72);     // bed side R
-  box(1.96, 0.40, 0.07, white, 0, gY + 1.48, 2.88);        // tailgate
-  box(1.70, 0.40, 0.06, trim, 0, gY + 1.00, -2.92);        // grille
-  box(2.02, 0.22, 0.22, trim, 0, gY + 0.62, -2.95);        // front bumper
-  box(2.02, 0.18, 0.20, trim, 0, gY + 0.62, 3.0);          // rear bumper
-  for (const s of [-1, 1]) {
-    box(0.34, 0.16, 0.05, head, s * 0.74, gY + 1.14, -2.96);  // headlights
-    box(0.12, 0.34, 0.05, tail, s * 0.92, gY + 1.48, 2.93);   // tail lights
-  }
-  // wheels: steer group (yaw) → spin group (roll) → tyre + rim
-  WHEELS.forEach((w, i) => {
-    const steer = new THREE.Group(), spin = new THREE.Group();
-    const t = new THREE.Mesh(new THREE.CylinderGeometry(TRK.wheelR, TRK.wheelR, 0.3, 22), tyre); t.rotation.z = Math.PI / 2;
-    const r = new THREE.Mesh(new THREE.CylinderGeometry(TRK.wheelR * 0.58, TRK.wheelR * 0.58, 0.31, 12), rim); r.rotation.z = Math.PI / 2;
-    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, TRK.wheelR * 1.1), trim);   // shows rotation
-    spin.add(t, r, spoke); steer.add(spin);
-    steer.position.set(w.x * 1.02, 0, w.z);
-    truckGroup.add(steer); wheelSteer.push(steer); wheelSpin.push(spin);
-  });
-})();
+let truckModel = null;
+function buildTruckModel(kind) {                         // voxel pickup or Argo; wheels sit in the body frame where the suspension poses them
+  if (truckModel) truckGroup.remove(truckModel.root);
+  setTrkParams(kind);
+  truckModel = driveKind === 'argo' ? CREW.makeArgo({ paint: ME.paint.argo }) : CREW.makeTruck({ paint: ME.paint.truck });
+  wheelSteer.length = 0; wheelSpin.length = 0;
+  if (driveKind === 'argo') for (let i = 0; i < 4; i++) { const st = new THREE.Group(), sp = new THREE.Group(); st.add(sp); truckModel.root.add(st); wheelSteer.push(st); wheelSpin.push(sp); }   // the tracks run by speed
+  else { wheelSteer.push(...truckModel.parts.steer); wheelSpin.push(...truckModel.parts.spin); }
+  truckGroup.add(truckModel.root);
+}
+buildTruckModel(ME.veh);
 // soft ground shadow under the truck (helps judge height and slope)
 const shadowTex = (() => {
   const c = document.createElement('canvas'); c.width = 64; c.height = 128;
@@ -3063,6 +3419,7 @@ function stepTruck(s, h, inp) {
 // ---------- pose the model ----------
 function poseTruck(s) {
   truckGroup.visible = true;
+  truckShadow.scale.set(driveKind === 'argo' ? 0.8 : 1, driveKind === 'argo' ? 0.6 : 1, 1);
   const vScale = mode === 'drive' ? 1 : vex;                              // parked truck follows exaggerated terrain
   const g = groundY(s.pos.x, s.pos.z);
   truckGroup.position.set(s.pos.x, isFinite(g) ? (s.pos.y - g) + g * vScale : s.pos.y, s.pos.z);
@@ -3227,27 +3584,10 @@ const clamp1 = v => Math.max(-1, Math.min(1, v));
 // ---------- model (light utility helicopter, ≈ 12 m long, 10.2 m rotor) ----------
 const heliGroup = new THREE.Group(); heliGroup.visible = false; scene.add(heliGroup);
 const heliParts = {};
+let heliModel = null;
 (function buildHeliModel() {
-  const M = c => new THREE.MeshLambertMaterial({ color: c });
-  const body = M(0xe0a43a), white = M(0xf1f1ec), dark = M(0x2b3035);
-  const glass = new THREE.MeshLambertMaterial({ color: 0x1c2731 });
-  const add = (geo, mat, x, y, z, parent = heliGroup) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; };
-  add(new THREE.SphereGeometry(1, 20, 14), body, 0, 0.1, 0.1).scale.set(1.0, 0.95, 1.9);            // cabin
-  add(new THREE.SphereGeometry(1, 20, 14), glass, 0, 0.3, -0.75).scale.set(0.9, 0.72, 1.15);         // canopy
-  add(new THREE.BoxGeometry(0.9, 0.5, 1.6), white, 0, 1.0, 0.55);                                    // engine cowl
-  add(new THREE.CylinderGeometry(0.08, 0.08, 0.5, 8), dark, 0, 1.45, 0.3);                           // mast
-  add(new THREE.CylinderGeometry(0.16, 0.34, 5.6, 12), body, 0, 0.4, 4.3).rotation.x = Math.PI / 2;  // tail boom (thin end aft)
-  add(new THREE.BoxGeometry(0.08, 1.3, 0.75), body, 0, 0.95, 7.0);                                   // fin
-  add(new THREE.BoxGeometry(1.7, 0.06, 0.38), white, 0, 0.45, 6.2);                                  // stabiliser
-  for (const s of [-1, 1]) {
-    add(new THREE.CylinderGeometry(0.06, 0.06, 3.0, 8), dark, s * 0.95, -HELI.skidH + 0.06, 0.15).rotation.x = Math.PI / 2;   // skid
-    for (const z of [-0.6, 0.85]) add(new THREE.BoxGeometry(0.07, 0.8, 0.07), dark, s * 0.88, -HELI.skidH + 0.45, z);       // strut
-  }
-  // nav lights: red port (left), green starboard (right), white tail
-  add(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2a2a }), -1.0, 0.1, 0.1);
-  add(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: 0x2aff5a }), 1.0, 0.1, 0.1);
-  const tailLight = add(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), 0, 0.3, 7.4);
-  const beacon = add(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff3020 }), 0, 1.3, 1.0);   // anti-collision
+  heliModel = CREW.makeHeli({ paint: ME.paint.heli });
+  heliGroup.add(heliModel.root);
   // night glow around the lights (opacity follows 🌗 darkness)
   const glowTex = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 32;
@@ -3255,20 +3595,12 @@ const heliParts = {};
     gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,255,255,0.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c);
   })();
-  const glows = [[0xff2a2a, -1.0, 0.1, 0.1], [0x2aff5a, 1.0, 0.1, 0.1], [0xffffff, 0, 0.3, 7.4], [0xff3020, 0, 1.3, 1.0]].map(([c, x, y, z]) => {
+  const P = heliModel.parts;
+  const glows = [0xff2a2a, 0x2aff5a, 0xffffff, 0xff3020].map((c, i) => {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: c, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
-    sp.position.set(x, y, z); sp.scale.setScalar(1.6); heliGroup.add(sp); return sp;
+    sp.position.set(...P.lights[i]); sp.scale.setScalar(1.6); heliGroup.add(sp); return sp;
   });
-  // main rotor: two-blade + hub, plus a faint disc that fades in at speed
-  const rotor = new THREE.Group(); rotor.position.set(0, 1.75, 0.3); heliGroup.add(rotor);
-  add(new THREE.BoxGeometry(HELI.rotorR * 2, 0.05, 0.28), dark, 0, 0, 0, rotor);
-  add(new THREE.CylinderGeometry(0.18, 0.18, 0.18, 10), dark, 0, 0, 0, rotor);
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(HELI.rotorR, 40),
-    new THREE.MeshBasicMaterial({ color: 0x1a1f24, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
-  disc.rotation.x = -Math.PI / 2; disc.position.set(0, 1.75, 0.3); heliGroup.add(disc);
-  const tail = new THREE.Group(); tail.position.set(0.12, 0.95, 7.15); heliGroup.add(tail);
-  add(new THREE.BoxGeometry(0.04, 1.45, 0.12), dark, 0, 0, 0, tail);
-  Object.assign(heliParts, { rotor, disc, tail, tailLight, beacon, glows });
+  Object.assign(heliParts, { rotor: P.rotor, disc: P.disc, tail: P.tail, tailLight: P.tailLight, beacon: P.beacon, glows });
 })();
 const heliShadow = (() => {
   const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -4407,13 +4739,13 @@ const MP = (() => {
         break;
       case 'area-ok': toast(`Area shared with the room (${(m.size / 1048576).toFixed(2)} MB)`, 2000); break;
       case 'S': for (const [id, s] of Object.entries(m.p)) if (id !== myId) snap(id, s); break;
-      case 'ping': showPing(m); break;
+      case 'ping': showPing(m); gestureOf(m.from, 'point'); break;
       case 'summon': if (st.role === 'guest') summoned(m); break;
       case 'env': if (st.role === 'guest') gotEnv(m.env); break;
       case 'lock': setLocked(m.on); if (st.role === 'guest') toast(m.on ? 'The host locked the room' : 'The room is open again', 1800); break;
       case 'kicked': leave(true); toast('The host removed you from the room', 5000); break;
       case 'chat': say(m, esc(m.text)); break;
-      case 'emo': say(m, m.e, true); break;
+      case 'emo': say(m, m.e, true); gestureOf(m.from, EMO_G[m.e]); break;
       case 'follow': if (st.role === 'guest') { if (m.on) startFollow(true); else stopFollow('The host stopped Follow me'); } break;
       case 'err': toast(m.msg, 4000); if (m.fatal) leave(true); break;
     }
@@ -4531,58 +4863,58 @@ const MP = (() => {
     let s = selfAbs(); if (!s) return;
     if (st.following) s = { ...(st.last && st.last.m !== 'orbit' ? st.last : s), m: 'watch' };   // watching the host: my walker steps out of the way
     const l = st.last;
-    const moved = !l || st.force || l.m !== s.m || Math.hypot(s.E - l.E, s.N - l.N) > 0.05 || Math.abs(s.z - l.z) > 0.05 || Math.abs(wrapPI(s.y - l.y)) > 0.03 || Math.abs((s.p || 0) - (l.p || 0)) > 0.03 || Math.abs((s.r || 0) - (l.r || 0)) > 0.03;
+    s.v = MYCREW.profile();
+    const moved = !l || st.force || l.m !== s.m || JSON.stringify(s.v) !== JSON.stringify(l.v) || Math.hypot(s.E - l.E, s.N - l.N) > 0.05 || Math.abs(s.z - l.z) > 0.05 || Math.abs(wrapPI(s.y - l.y)) > 0.03 || Math.abs((s.p || 0) - (l.p || 0)) > 0.03 || Math.abs((s.r || 0) - (l.r || 0)) > 0.03;
     if (moved && now - st.lastSend >= 150) {
       const r = v => Math.round(v * 100) / 100;
-      send({ t: 's', m: s.m, E: r(s.E), N: r(s.N), z: r(s.z), y: Math.round(s.y * 1000) / 1000, p: s.p != null ? Math.round(s.p * 1000) / 1000 : undefined, r: s.r != null ? Math.round(s.r * 1000) / 1000 : undefined });
+      send({ t: 's', m: s.m, E: r(s.E), N: r(s.N), z: r(s.z), y: Math.round(s.y * 1000) / 1000, p: s.p != null ? Math.round(s.p * 1000) / 1000 : undefined, r: s.r != null ? Math.round(s.r * 1000) / 1000 : undefined, v: s.v });
       st.last = s; st.lastSend = now; st.lastHb = now; st.force = false;
     } else if (now - st.lastHb > 2000) { st.force = true; st.lastHb = now; }   // idle: re-send my position every 2 s (late joiners find me)
   }
 
-  // ---------- avatars ----------
-  const AV_GEO = (() => {
-    const hat = new THREE.SphereGeometry(0.17, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-    return { legs: new THREE.BoxGeometry(0.34, 0.86, 0.22), torso: new THREE.BoxGeometry(0.5, 0.62, 0.3), arm: new THREE.BoxGeometry(0.12, 0.6, 0.12),
-             head: new THREE.SphereGeometry(0.13, 12, 8), hat, brim: new THREE.CylinderGeometry(0.22, 0.22, 0.025, 16), ring: new THREE.RingGeometry(0.45, 0.6, 24) };
-  })();
-  const AV_MAT = { dark: new THREE.MeshLambertMaterial({ color: 0x2b3035 }), skin: new THREE.MeshLambertMaterial({ color: 0xd9b38c }), hat: new THREE.MeshLambertMaterial({ color: 0xf6f6f0 }) };
+  // ---------- avatars: voxel crew. Body, gear, vehicle and paint ride along with each player's state (v) ----------
+  const EMO_G = { '👍': 'thumbs', '👀': 'look', '⚠️': 'point', '❓': 'shrug', '👏': 'clap', '😂': 'laugh' };
+  const RING_GEO = new THREE.RingGeometry(0.45, 0.6, 24);
+  const hashStr = t => { let h = 7; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h) % 997 + 1; };
   function makeAvatar(id) {
     const p = st.players.get(id), color = p ? p.color : '#cccccc';
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-    const vest = new THREE.MeshLambertMaterial({ color });
-    const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); body.add(m); return m; };
-    add(AV_GEO.legs, AV_MAT.dark, 0, 0.43, 0); add(AV_GEO.torso, vest, 0, 1.17, 0);
-    add(AV_GEO.arm, vest, -0.32, 1.15, 0); add(AV_GEO.arm, vest, 0.32, 1.15, 0);
-    add(AV_GEO.head, AV_MAT.skin, 0, 1.62, 0); add(AV_GEO.hat, AV_MAT.hat, 0, 1.66, 0); add(AV_GEO.brim, AV_MAT.hat, 0, 1.665, -0.03);
-    const ring = new THREE.Mesh(AV_GEO.ring, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
+    const ring = new THREE.Mesh(RING_GEO, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; g.add(ring);
     const el = document.createElement('div'); el.className = 'avLbl'; el.style.background = color + 'cc';
     const lbl = new CSS2DObject(el); lbl.position.y = 2.05; g.add(lbl);
     g.visible = false; scene.add(g);
     const mk = L.circleMarker([0, 0], { radius: 6, color: '#0f1418', weight: 1.5, fillColor: color, fillOpacity: 1, interactive: false });
-    const a = { g, body, lbl, el, snaps: [], mk, vest, ring, veh: null };
+    const a = { id, g, body, lbl, el, snaps: [], mk, ring, color, veh: null, ch: null, sig: '', prof: {}, spd: 0, lp: null, mud: 0, board: null, exit: null, wasVeh: undefined, pinSeen: new Set(), greeted: false };
     avatars.set(id, a); return a;
   }
-  // other people's trucks and helicopters: copies of my own models, minus the lights (lights are costly per pixel)
-  function vehicleFor(a, m) {
-    if (a.veh && a.veh.m === m) return a.veh;
-    if (a.veh) { a.g.remove(a.veh.g); a.veh.dispose(); a.veh = null; }
-    const src = m === 'drive' ? truckGroup : heliGroup;
-    const g = src.clone(true);
-    const kill = []; g.traverse(o => { if (o.isLight || (o.isMesh && o.material && o.material.opacity < 0.1 && o.material.transparent)) kill.push(o); });
-    for (const o of kill) { o.parent.remove(o); if (o.target) o.target.parent?.remove(o.target); }
-    g.visible = true; g.position.set(0, 0, 0); g.quaternion.identity();
-    // my colour on the paint: one tinted copy of the accent material
-    const accentHex = 0xe0a43a, mine = new THREE.MeshLambertMaterial({ color: a.vest.color });
-    g.traverse(o => { if (o.isMesh && o.material && o.material.color && o.material.color.getHex() === accentHex) o.material = mine; });
-    const rotor = m === 'heli' ? g.children[heliGroup.children.indexOf(heliParts.rotor)] : null;
-    const veh = { m, g, rotor, lift: m === 'drive' ? TRK.cgH : HELI.skidH, lblY: m === 'drive' ? 3.0 : 3.4, dispose: () => mine.dispose() };
-    a.g.add(g); a.veh = veh; return veh;
+  function crewOf(a) {                                   // their crew member: rebuilt only when body or colour changes
+    const b = a.prof.b === 'f' ? 'f' : 'm', sig = b + a.color;
+    if (a.ch && a.sig === sig) return a.ch;
+    let par = a.body, pos = null;
+    if (a.ch) { par = a.ch.root.parent || a.body; pos = [a.ch.root.position.clone(), a.ch.root.rotation.y]; par.remove(a.ch.root); a.ch.dispose(); }
+    a.ch = CREW.makeCharacter({ hat: a.color, seed: hashStr(a.id), body: b, gear: a.prof.g || 'none', outfit: CREWENV.outfit });
+    if (pos) { a.ch.root.position.copy(pos[0]); a.ch.root.rotation.y = pos[1]; } else a.ch.root.rotation.y = Math.PI;   // the crew faces +Z, the app's forward is −Z
+    par.add(a.ch.root); a.sig = sig; a.ch.setMud(a.mud);
+    if (!a.greeted) { a.greeted = true; a.ch.gesture('wave'); }
+    return a.ch;
+  }
+  function vehicleFor(a, m) {                            // their truck / Argo / helicopter: our own voxel models, no lights
+    const k = m === 'heli' ? 'heli' : a.prof.k === 'argo' ? 'argo' : 'truck';
+    if (a.veh && a.veh.k === k) return a.veh;
+    if (a.veh) dropVeh(a);
+    const v = (k === 'heli' ? CREW.makeHeli : k === 'argo' ? CREW.makeArgo : CREW.makeTruck)({});
+    const veh = { m, k, v, g: v.root, lift: k === 'heli' ? CREW.HELI_D.skidH : k === 'argo' ? CREW.ARGO_D.cgH : CREW.TRK_D.cgH, lblY: k === 'heli' ? 3.4 : k === 'argo' ? 2.6 : 3.0 };
+    a.g.add(v.root); a.veh = veh; return veh;
+  }
+  function dropVeh(a) {
+    if (!a.veh) return;
+    if (a.ch && a.ch.root.parent === a.veh.g) { a.body.add(a.ch.root); a.ch.root.position.set(0, 0, 0); a.ch.root.rotation.set(0, Math.PI, 0); }
+    a.veh.g.removeFromParent(); a.veh = null; a.exit = null;
   }
   function dropAvatar(id) {
     const a = avatars.get(id); if (!a) return;
-    scene.remove(a.g); a.el.remove(); a.vest.dispose(); a.g.children.forEach(o => o.material && o.material !== a.vest && !Object.values(AV_MAT).includes(o.material) && o.material.dispose());
-    if (a.veh) a.veh.dispose();
+    dropVeh(a); scene.remove(a.g); a.el.remove(); a.ring.material.dispose(); if (a.ch) a.ch.dispose();
     map.removeLayer(a.mk); avatars.delete(id);
   }
   function snap(id, s) {
@@ -4590,10 +4922,20 @@ const MP = (() => {
     const a = avatars.get(id) || makeAvatar(id);
     a.snaps.push({ t: performance.now(), E: s.E, N: s.N, z: s.z, y: s.y || 0, p: s.p || 0, r: s.r || 0, m: s.m || 'walk' });
     if (a.snaps.length > 8) a.snaps.shift();
+    if (s.v && typeof s.v === 'object') {
+      a.prof = s.v;
+      const pin = s.v.pin;                                 // [seq, E, N, z]: the pin they dropped last
+      if (Array.isArray(pin) && pin.length === 4 && pin.every(Number.isFinite) && !a.pinSeen.has(pin[0])) {
+        a.pinSeen.add(pin[0]); const p = st.players.get(id);
+        PINS.addRemote(id + ':' + pin[0], p ? p.name : 'Guest', a.color, pin[1], pin[2], pin[3]);
+        if (a.ch && a.g.visible) a.ch.dropPin(() => {});
+      }
+    }
   }
-  let lastMap = 0, lastList = 0;
+  function gestureOf(id, g) { const a = avatars.get(id); if (a && a.ch && g) a.ch.gesture(g); }
+  let lastMap = 0, lastList = 0, lastAv = 0;
   function frameAvatars(now) {
-    const rt = now - 160;
+    const rt = now - 160, dt = Math.min(0.1, Math.max(0, (now - (lastAv || now)) / 1000)); lastAv = now;
     for (const [id, a] of avatars) {
       const S = a.snaps; if (!S.length || !T) { a.g.visible = false; continue; }
       let s0 = S[0], s1 = S[0];
@@ -4603,27 +4945,51 @@ const MP = (() => {
       const pt = s0.p + (s1.p - s0.p) * k, rl = s0.r + (s1.r - s0.r) * k;
       const ok = s1.m !== 'watch' && E > T.x0 && E < T.x1 && N > T.y0 && N < T.y1;
       a.g.visible = ok;
-      if (!ok) { if (map.hasLayer(a.mk)) map.removeLayer(a.mk); continue; }
+      if (!ok) { if (map.hasLayer(a.mk)) map.removeLayer(a.mk); if (a.exit) dropVeh(a); continue; }
       a.g.position.set(E - T.cx, (z - T.z0) * vex, -(N - T.cy));
       a.body.rotation.y = -y;
+      if (a.lp && dt > 0) { const sp = Math.hypot(E - a.lp[0], N - a.lp[1]) / dt; a.spd += (Math.min(8, sp) - a.spd) * Math.min(1, dt * 5); }
+      a.lp = [E, N];
       const p = st.players.get(id), m = s1.m, inVeh = m === 'drive' || m === 'heli';
-      const d = camera.position.distanceTo(a.g.position);
+      if (p && p.color && p.color !== a.color) { a.color = p.color; a.ring.material.color.set(p.color); a.el.style.background = p.color + 'cc'; }
+      const d = camera.position.distanceTo(a.g.position), far = d > (PHONE ? 45 : 90);
+      const ch = crewOf(a);
+      if (ch.gear !== (a.prof.g || 'none')) ch.setGear(a.prof.g || 'none');
+      if (ch.outfit !== CREWENV.outfit) ch.setOutfit(CREWENV.outfit);
+      // mud builds up riding the Argo and walking in the rain, and dries off slowly
+      const muck = inVeh ? (a.veh && a.veh.k === 'argo' ? 0.06 * Math.min(1, a.spd / 3) : 0) : (m === 'walk' && CREWENV.rain ? 0.02 * Math.min(1, a.spd) : 0);
+      a.mud = Math.max(0, Math.min(1, a.mud + (muck - 0.004) * dt)); ch.setMud(a.mud);
       if (inVeh) {
+        if (a.exit) dropVeh(a);
         const v = vehicleFor(a, m);
+        if (a.prof.pk && v.v.paint !== String(a.prof.pk).toLowerCase()) v.v.setPaint(a.prof.pk);
         v.g.visible = true; v.g.position.y = v.lift; v.g.rotation.set(pt, -y, rl, 'YXZ');
-        if (v.rotor) v.rotor.rotation.y = -now * 0.04;          // always spinning: parked helis send no rotor speed
+        if (v.k === 'heli') v.v.parts.rotor.rotation.y = -now * 0.04;          // always spinning: parked helis send no rotor speed
+        else v.v.update(dt, { speed: a.spd, wheels: true });
+        if (ch.root.parent !== v.g) { v.g.add(ch.root); a.board = { u: a.wasVeh === false ? 0 : 1 }; }   // climb in only if we saw them on foot
+        a.board.u = Math.min(1, a.board.u + dt / 1.4);
+        const P = CREW.boardPose(v.v, 0, a.board.u); ch.root.position.set(P.x, P.y, P.z); ch.root.rotation.set(0, P.yaw, 0);
+        ch.update(dt, { action: 'sit', sit: P.sit, speed: a.board.u < 0.5 ? P.speed : 0, ride: v.k, role: 'drive', far });
         a.g.scale.setScalar(Math.max(1, d / 400));
         a.lbl.position.y = v.lblY + 1;
       } else {
-        if (a.veh) a.veh.g.visible = false;
+        if (a.veh && !a.exit && a.wasVeh) { scene.attach(a.veh.g); a.exit = { u: 1 }; }   // stepping out: the vehicle stays put while they climb down
+        else if (a.veh && !a.exit) dropVeh(a);
+        if (a.exit) {
+          a.exit.u -= dt / 1.2; const P = CREW.boardPose(a.veh.v, 0, Math.max(0, a.exit.u));
+          ch.root.position.set(P.x, P.y, P.z); ch.root.rotation.set(0, P.yaw, 0);
+          ch.update(dt, { action: 'sit', sit: P.sit, speed: P.speed, ride: a.veh.k, role: 'drive', far });
+          if (a.exit.u <= 0) dropVeh(a);
+        } else ch.update(dt, { speed: m === 'walk' ? a.spd : 0, action: a.prof.ph ? 'photo' : 'idle', far });
         // stay readable from far away (orbit): grow with distance, ≥ 1:1 up close
         a.g.scale.setScalar(Math.max(1, d / 90));
         a.lbl.position.y = 2.05;
       }
+      a.wasVeh = inVeh;
       a.ring.visible = m !== 'heli';
       const txt = `${ICON[m] && m !== 'walk' ? ICON[m] + ' ' : ''}${p ? p.name : '…'}`;
       if (a.el.textContent !== txt) a.el.textContent = txt;
-      a.body.visible = m === 'walk' || m === 'fly' || m === 'orbit';
+      a.body.visible = (m === 'walk' || m === 'fly' || m === 'orbit') && !a.exit;
       if (now - lastMap > 300) { a.mk.setLatLng(ll(E, N)); if (!map.hasLayer(a.mk)) a.mk.addTo(map); }
     }
     if (now - lastMap > 300) lastMap = now;
@@ -4890,9 +5256,9 @@ const MP = (() => {
   addEventListener('beforeunload', () => { st.want = false; });
 
   return {
-    get active() { return active(); }, get role() { return st.role; },
+    get active() { return active(); }, get role() { return st.role; }, get color() { return st.color; }, force() { st.force = true; },
     _say: (t) => send({ t: 'chat', text: t }), _emo: (e) => send({ t: 'emo', e }), get _locked() { return st.locked; }, get _feed() { return [...$('feed').children].map(x => x.textContent); },
-    _drop() { const w = st.ws; if (!w) return; st.ws = null; try { w.close(4999); } catch (e) {} status('Connection lost — reconnecting…'); retry(); }, get _code() { return st.code; }, get _players() { return [...st.players.values()].map(p => p.name); }, get _avatars() { return [...avatars.entries()].map(([id, a]) => ({ id, vis: a.g.visible, x: a.g.position.x, z: a.g.position.z, n: a.snaps.length })); }, get _pings() { return pings.length; }, get _follow() { return st.following; }, _env: () => ({ tod: TOD.env(), rain: WEATHER.env() }), get _veh() { return [...avatars.values()].map(a => a.veh ? a.veh.m + ':' + a.veh.g.visible + ':' + (a.veh.g.position.y).toFixed(2) : 'none'); },
+    _drop() { const w = st.ws; if (!w) return; st.ws = null; try { w.close(4999); } catch (e) {} status('Connection lost — reconnecting…'); retry(); }, get _code() { return st.code; }, get _players() { return [...st.players.values()].map(p => p.name); }, get _avatars() { return [...avatars.entries()].map(([id, a]) => ({ id, vis: a.g.visible, x: a.g.position.x, z: a.g.position.z, n: a.snaps.length })); }, get _pings() { return pings.length; }, get _follow() { return st.following; }, _env: () => ({ tod: TOD.env(), rain: WEATHER.env() }), get _veh() { return [...avatars.values()].map(a => a.veh ? a.veh.m + ':' + a.veh.g.visible + ':' + (a.veh.g.position.y).toFixed(2) : 'none'); }, get _crew() { return [...avatars.values()].map(a => a.ch ? { kind: a.ch.kind, gear: a.ch.gear, outfit: a.ch.outfit, k: a.veh ? a.veh.k : null, seated: !!(a.veh && a.ch.root.parent === a.veh.g), busy: a.ch.busy, mud: +a.mud.toFixed(2) } : null); },
     onTerrain, pingHere, _pingAt: (E, N) => pingAt(E, N),
     frame(now) { if (st.queue && !loading) { const q = st.queue; st.queue = null; receiveArea(q); }   // an area that arrived while something else was loading
       if (!active() && !avatars.size) return; sendState(now); frameEnv(now); frameFollow(); frameAvatars(now); framePings(now); },
@@ -5418,6 +5784,7 @@ function loop(now) {
   const dt = Math.min(clock.getDelta(), 0.1);
   let p = mergePads(readPad(), readTouch());
   PHOTOS.camStep();
+  MYCREW.frame(dt); PINS.frame();
   if (p && PHOTOS.padView(p)) p = null;                 // photo open: B closes, D-pad steps; nothing else moves
   if (p) padButtons(p);
   if (T && mode === 'drive') driveFrame(dt, p);
@@ -5558,7 +5925,7 @@ const LAYOUT = (() => {
   const bPh = btn('tPhotos', 'cam', 'Photos', 'Photos from a folder, placed on the terrain by their GPS');
   const bP = btn('tMp', 'people', 'Multiplayer');
   top.appendChild(h('div', { class: 'sp' }));
-  for (const id of ['pingBtn', 'sayBtn']) { const b = $(id); b.classList.add('gb'); top.appendChild(b); }
+  for (const id of ['pinBtn', 'pingBtn', 'sayBtn']) { const b = $(id); b.classList.add('gb'); top.appendChild(b); }
   const bF = btn('tFull', 'gear', 'Full screen', 'Full screen');
   const fsSet = () => { const on = !!document.fullscreenElement; bF.innerHTML = (on ? SVGI.unfull : SVGI.full) + `<span class="t">${on ? 'Exit full screen' : 'Full screen'}</span>`; bF.title = on ? 'Exit full screen' : 'Full screen'; };
   fsSet(); bF.classList.toggle('hidden', !(document.fullscreenEnabled || document.webkitFullscreenEnabled));
@@ -5734,6 +6101,167 @@ const LAYOUT = (() => {
     camera.position.set(orbit.target.x + o.x * c - o.z * s2, camera.position.y, orbit.target.z + o.x * s2 + o.z * c); orbit.update(); kick();
   }, { passive: true });
   el.addEventListener('touchend', e => { if (e.touches.length < 2) a0 = null; }, { passive: true });
+})();
+
+// ======================================================================
+//  MYCREW: my own crew member — climbs into the truck / Argo / helicopter and sits at the wheel or stick where
+//  the chase camera sees it. Also the outfits everyone wears (rain / winter), and the "You" + paint settings.
+// ======================================================================
+const MYCREW = (() => {
+  let ch = null, sig = '', inV = null, board = 1, mud = 0, envT = 0;
+  const hat = () => (MP.active && MP.color) || CREW.HATS[0];
+  function profile() {
+    return { b: ME.b, g: ME.g, k: driveKind, pk: String(mode === 'heli' ? ME.paint.heli : ME.paint[driveKind]).toLowerCase(), ph: PHOTOS.viewing ? 1 : 0, pin: PINS.lastMine };
+  }
+  function env() {                                       // rain jackets while it rains; parkas and toques when Day & night is set to a winter date
+    const w = WEATHER.env(), t = TOD.env(), mo = +String(t.date || '').split('-')[1];
+    CREWENV.rain = !!(w.on && w.r > 0.1);
+    CREWENV.outfit = CREWENV.rain ? 'rain' : (t.on && [11, 12, 1, 2, 3].includes(mo)) ? 'winter' : 'none';
+  }
+  function frame(dt) {
+    if ((envT -= dt) <= 0) { envT = 1; env(); }
+    if (truckModel && truckGroup.visible) truckModel.update(dt, { speed: truck ? truck.v : 0, steer: truck ? truck.steer / TRK.steerMax : 0, wheels: false });
+    const v = mode === 'drive' && truck && truckGroup.visible ? truckModel : mode === 'heli' && heli && heliGroup.visible ? heliModel : null;
+    const key = ME.b + hat();
+    if (!ch || key !== sig) { if (ch) { ch.root.removeFromParent(); ch.dispose(); } ch = CREW.makeCharacter({ hat: hat(), seed: 7, body: ME.b, gear: ME.g, outfit: CREWENV.outfit }); sig = key; inV = null; }
+    if (ch.gear !== ME.g) ch.setGear(ME.g);
+    if (ch.outfit !== CREWENV.outfit) ch.setOutfit(CREWENV.outfit);
+    if (v !== inV) {
+      ch.root.removeFromParent(); inV = v;
+      if (v) { v.root.add(ch.root); board = (v === heliModel && heli && !heli.landed) || (v === truckModel && truck && Math.abs(truck.v) > 1) ? 1 : 0; }   // already moving (the start flight): no climbing in
+    }
+    if (!v) return;
+    const argoRun = v === truckModel && driveKind === 'argo' && truck ? Math.min(1, Math.abs(truck.v) / 3) : 0;
+    mud = Math.max(0, Math.min(1, mud + (argoRun * 0.06 - 0.004) * dt)); ch.setMud(mud);
+    ch.root.visible = !(v === heliModel && typeof HCAM !== 'undefined' && HCAM.view === 'cockpit');   // the cockpit camera sits in my head
+    board = Math.min(1, board + dt / 1.4);
+    const P = CREW.boardPose(v, 0, board); ch.root.position.set(P.x, P.y, P.z); ch.root.rotation.set(0, P.yaw, 0);
+    ch.update(dt, { action: 'sit', sit: P.sit, speed: board < 0.5 ? P.speed : 0, ride: v === heliModel ? 'heli' : driveKind, role: 'drive' });
+  }
+  // ---- "You" in the Multiplayer panel: body, gear, which ground vehicle ----
+  const segH = (id, opts, cur) => `<div class="seg" id="${id}" role="group">${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${v === cur ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const you = document.createElement('div');
+  you.innerHTML = `<div class="crewRow"><span class="k">You</span>${segH('meBody', [['m', 'Male'], ['f', 'Female']], ME.b)}</div>
+    <div class="crewRow"><span class="k">Gear</span>${segH('meGear', [['none', 'None'], ['camera', 'Camera'], ['clipboard', 'Clipboard'], ['pack', 'Backpack']], ME.g)}</div>
+    <div class="crewRow"><span class="k">Drive</span>${segH('meVeh', [['truck', 'Truck'], ['argo', 'Argo']], ME.veh)}</div>`;
+  $('mpName').insertAdjacentElement('afterend', you);
+  const mark = (id, v) => document.querySelectorAll(`#${id} button`).forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  $('meBody').onclick = e => { const b = e.target.closest('button'); if (!b) return; b.blur(); ME.b = b.dataset.v; mark('meBody', ME.b); saveMe(); MP.force?.(); };
+  $('meGear').onclick = e => { const b = e.target.closest('button'); if (!b) return; b.blur(); ME.g = b.dataset.v; mark('meGear', ME.g); saveMe(); MP.force?.(); };
+  $('meVeh').onclick = e => { const b = e.target.closest('button'); if (!b || b.dataset.v === driveKind) return; b.blur(); setVehicle(b.dataset.v); };
+  function setVehicle(kind) {
+    ME.veh = kind; saveMe(); mark('meVeh', kind);
+    const old = truck; buildTruckModel(kind); inV = null;
+    if (old && old.T === T) { truck = spawnTruck(old.pos.x, old.pos.z, old.yaw); if (truck) { truck.T = T; poseTruck(truck); } }
+    toast(kind === 'argo' ? 'Argo 8×8: slower, turns tight, climbs anything' : 'Pickup truck', 1800); MP.force?.(); kick();
+  }
+  // ---- paint, in Settings ----
+  const PAL = { truck: ['#f1f2ee', '#b9c0c4', '#24292d', '#c8332b', '#2f6fb3', '#3f6b3a'], heli: ['#d8453c', '#f1f2ee', '#f2c300', '#2f6fb3', '#ff7a1a', '#2b3136'], argo: ['#5c625f', '#4f5b3a', '#c8332b', '#f2c300', '#2f6fb3', '#24292d'] };
+  const pg = $('p_set');
+  if (pg) {
+    const box = document.createElement('div'); box.className = 'group';
+    box.innerHTML = Object.entries({ truck: 'Truck', heli: 'Heli', argo: 'Argo' }).map(([k, l]) => `<div class="crewRow"><span class="k">${l}</span><div class="paintSw" data-k="${k}">${PAL[k].map(h => `<button type="button" data-h="${h}" style="background:${h}" aria-label="${l} paint ${h}" class="${h === ME.paint[k] ? 'on' : ''}"></button>`).join('')}</div></div>`).join('');
+    const hd = document.createElement('div'); hd.className = 'stat'; hd.textContent = 'Vehicle paint'; pg.appendChild(hd); pg.appendChild(box);
+    box.onclick = e => { const b = e.target.closest('button'), w = e.target.closest('.paintSw'); if (!b || !w) return; b.blur(); const k = w.dataset.k; ME.paint[k] = b.dataset.h; saveMe();
+      w.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+      if (k === 'heli') heliModel.setPaint(b.dataset.h); else if (k === driveKind) truckModel.setPaint(b.dataset.h);
+      MP.force?.(); kick(); };
+  }
+  return { frame, profile, setVehicle, get ch() { return ch; } };
+})();
+
+// ======================================================================
+//  PINS: drop a pin where you stand (F or the flag button). Each pin keeps easting / northing, lat / lon, ground
+//  elevation, who and when, and a note; it shows as a survey flag on the terrain and a dot on the map. Pins from the
+//  room arrive with each player's state. Export as CSV or KMZ from Sites. Kept only in this tab — export to keep them.
+// ======================================================================
+const PINS = (() => {
+  const list = [], group = new THREE.Group(); scene.add(group);
+  const stakeG = CREW.vox([[0.05, 1.3, 0.05, 0, 0.65, 0, '#d8dde0']]), flagG = CREW.plain([[0.02, 0.34, 0.52, 0, 1.12, 0.26]]);
+  let n = 0, mySeq = 0, lastMine = null;
+  const sec = document.createElement('div'); sec.className = 'sec'; sec.id = 'pinsSec';
+  sec.innerHTML = `<h3>Pins <span class="k" id="pinN"></span></h3>
+    <div class="row"><button id="pinCsv" disabled>Export CSV</button><button id="pinKmz" disabled>Export KMZ</button><button id="pinClr" disabled>Clear</button></div>
+    <div class="stat">Press F or the flag button to drop a pin where you stand. Pins stay in this tab only.</div><div id="pinList"></div>`;
+  ($('p_sites') || document.body).appendChild(sec);
+  function add(o) {
+    const p = { n: ++n, key: o.key || 'me:' + n, E: o.E, N: o.N, z: o.z, by: o.by, color: o.color, t: new Date().toISOString(), note: '' };
+    [p.lat, p.lon] = ll(p.E, p.N);
+    const g = new THREE.Group(); g.add(new THREE.Mesh(stakeG, CREW.bodyMat), new THREE.Mesh(flagG, new THREE.MeshLambertMaterial({ color: p.color }))); group.add(g); p.obj = g;
+    p.mk = L.circleMarker([p.lat, p.lon], { radius: 5, color: '#0f1418', weight: 1.5, fillColor: p.color, fillOpacity: 1 }).bindTooltip(`Pin ${p.n} · ${esc(p.by)}`).addTo(map);
+    list.push(p); render(); kick(); return p;
+  }
+  function dropMine() {
+    if (!T) return;
+    let x, zz;
+    if (mode === 'drive' && truck) { x = truck.pos.x; zz = truck.pos.z; }
+    else if (mode === 'heli' && heli) { x = heli.pos.x; zz = heli.pos.z; }
+    else if (mode === 'orbit') { x = orbit.target.x; zz = orbit.target.z; }
+    else { camera.getWorldDirection(tf); const l = Math.hypot(tf.x, tf.z) || 1; x = camera.position.x + tf.x / l * 1.2; zz = camera.position.z + tf.z / l * 1.2; }
+    const E = x + T.cx, N = T.cy - zz, z = heightAt(E, N);
+    if (!isFinite(z)) return toast('No ground here to pin', 1500);
+    const me = $('mpName').value.trim() || 'Me';
+    const p = add({ E, N, z, by: MP.active ? me : 'Me', color: (MP.active && MP.color) || '#f2c300' });
+    mySeq++; lastMine = [mySeq, Math.round(E * 100) / 100, Math.round(N * 100) / 100, Math.round(z * 100) / 100]; MP.force?.();
+    toast(`Pin ${p.n} · E ${E.toFixed(1)} N ${N.toFixed(1)} · ${z.toFixed(1)} m`, 2200); navigator.vibrate?.(12);
+  }
+  function addRemote(key, by, color, E, N, z) { if (list.some(p => p.key === key)) return; add({ key, by, color, E, N, z }); }
+  function remove(p) { group.remove(p.obj); p.obj.children[1].material.dispose(); map.removeLayer(p.mk); list.splice(list.indexOf(p), 1); render(); kick(); }
+  function render() {
+    $('pinN').textContent = list.length ? `(${list.length})` : '';
+    for (const id of ['pinCsv', 'pinKmz', 'pinClr']) $(id).disabled = !list.length;
+    $('pinList').innerHTML = list.map(p => `<div class="pn" data-n="${p.n}"><i style="background:${esc(p.color)}"></i><div class="t"><div><b>Pin ${p.n}</b> · ${esc(p.by)}</div>
+      <div class="s">E ${p.E.toFixed(1)} · N ${p.N.toFixed(1)} · ${p.z.toFixed(1)} m · ${p.t.slice(11, 16)} UTC</div><input type="text" placeholder="Note" value="${esc(p.note)}" aria-label="Note for pin ${p.n}"></div><button type="button" title="Remove this pin">✕</button></div>`).join('');
+  }
+  $('pinList').addEventListener('input', e => { const r = e.target.closest('.pn'); if (!r) return; const p = list.find(q => q.n === +r.dataset.n); if (p) p.note = e.target.value; });
+  $('pinList').addEventListener('click', e => { const r = e.target.closest('.pn'); if (!r) return; const p = list.find(q => q.n === +r.dataset.n); if (!p) return;
+    if (e.target.closest('button')) return remove(p);
+    if (!e.target.closest('input') && typeof flyToLL === 'function') flyToLL(p.lat, p.lon, 'Pin ' + p.n); });
+  $('pinClr').onclick = () => { if (confirm(`Remove all ${list.length} pins?`)) [...list].forEach(remove); };
+  // ---- export ----
+  const stamp = () => { const d = new Date(), z = v => String(v).padStart(2, '0'); return `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}`; };
+  function save(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+  const q = v => { const t = String(v ?? ''); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  function csv() {
+    const rows = [['id', 'name', 'player', 'latitude', 'longitude', 'easting', 'northing', 'epsg', 'elevation_m', 'time_utc', 'note']];
+    for (const p of list) rows.push([p.n, 'Pin ' + p.n, p.by, p.lat.toFixed(7), p.lon.toFixed(7), p.E.toFixed(2), p.N.toFixed(2), WORK_EPSG, p.z.toFixed(2), p.t, p.note]);
+    return '﻿' + rows.map(r => r.map(q).join(',')).join('\r\n') + '\r\n';
+  }
+  const xe = t => String(t).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[c]);
+  function kml() {
+    const kc = h => { const c = h.replace('#', ''); return 'ff' + c.slice(4, 6) + c.slice(2, 4) + c.slice(0, 2); };
+    const cols = [...new Set(list.map(p => p.color))];
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Slope Walk pins ${stamp()}</name>\n` +
+      cols.map((c, i) => `<Style id="c${i}"><IconStyle><color>${kc(c)}</color><scale>1.1</scale><Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon></IconStyle></Style>`).join('\n') + '\n' +
+      list.map(p => `<Placemark><name>Pin ${p.n}</name><description>${xe(p.note)}</description><styleUrl>#c${cols.indexOf(p.color)}</styleUrl><TimeStamp><when>${p.t}</when></TimeStamp>` +
+        `<ExtendedData><Data name="player"><value>${xe(p.by)}</value></Data><Data name="easting"><value>${p.E.toFixed(2)}</value></Data><Data name="northing"><value>${p.N.toFixed(2)}</value></Data>` +
+        `<Data name="epsg"><value>${WORK_EPSG}</value></Data><Data name="elevation_m"><value>${p.z.toFixed(2)}</value></Data></ExtendedData>` +
+        `<Point><altitudeMode>clampToGround</altitudeMode><coordinates>${p.lon.toFixed(7)},${p.lat.toFixed(7)},${p.z.toFixed(2)}</coordinates></Point></Placemark>`).join('\n') + '\n</Document></kml>\n';
+  }
+  const CRC = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[i] = c >>> 0; } return t; })();
+  function zip(name, text) {                               // one stored (uncompressed) file: all a KMZ needs
+    const data = new TextEncoder().encode(text), nm = new TextEncoder().encode(name);
+    let crc = 0xFFFFFFFF; for (const b of data) crc = CRC[(crc ^ b) & 255] ^ (crc >>> 8); crc = (crc ^ 0xFFFFFFFF) >>> 0;
+    const lh = new DataView(new ArrayBuffer(30)), ch = new DataView(new ArrayBuffer(46)), end = new DataView(new ArrayBuffer(22));
+    [[0, 0x04034b50, 4], [4, 20, 2], [8, 0, 2], [14, crc, 4], [18, data.length, 4], [22, data.length, 4], [26, nm.length, 2]].forEach(([o, v, w]) => w === 4 ? lh.setUint32(o, v, true) : lh.setUint16(o, v, true));
+    [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [16, crc, 4], [20, data.length, 4], [24, data.length, 4], [28, nm.length, 2], [42, 0, 4]].forEach(([o, v, w]) => w === 4 ? ch.setUint32(o, v, true) : ch.setUint16(o, v, true));
+    const cdOff = 30 + nm.length + data.length;
+    [[0, 0x06054b50, 4], [8, 1, 2], [10, 1, 2], [12, 46 + nm.length, 4], [16, cdOff, 4]].forEach(([o, v, w]) => w === 4 ? end.setUint32(o, v, true) : end.setUint16(o, v, true));
+    return new Blob([lh, nm, data, ch, nm, end], { type: 'application/vnd.google-earth.kmz' });
+  }
+  $('pinCsv').onclick = e => { e.currentTarget.blur(); save(new Blob([csv()], { type: 'text/csv;charset=utf-8' }), `slope-walk-pins_${stamp()}.csv`); };
+  $('pinKmz').onclick = e => { e.currentTarget.blur(); save(zip('doc.kml', kml()), `slope-walk-pins_${stamp()}.kmz`); };
+  $('pinBtn').onclick = e => { e.currentTarget.blur(); dropMine(); };
+  addEventListener('keydown', e => { if (e.code !== 'KeyF' || e.repeat || e.target.closest?.('input,textarea,select') || !T) return; dropMine(); });
+  function frame() {
+    if (!list.length || !T) return;
+    for (const p of list) {
+      const inA = p.E > T.x0 && p.E < T.x1 && p.N > T.y0 && p.N < T.y1; p.obj.visible = inA; if (!inA) continue;
+      p.obj.position.set(p.E - T.cx, (p.z - T.z0) * vex, T.cy - p.N);
+      p.obj.scale.setScalar(Math.max(1, camera.position.distanceTo(p.obj.position) / 40));   // stays visible from orbit height
+    }
+  }
+  return { frame, dropMine, addRemote, csv, kml, zip, get list() { return list; }, get lastMine() { return lastMine; } };
 })();
 
 // ======================================================================
@@ -6338,7 +6866,7 @@ const START = (() => {
   return { get open() { return open; }, leave };
 })();
 
-window.__slopeWalk = { busy: m => busy(m), orbit, PHOTOS, MP, AREA, JUMP, TP, get mode() { return mode; }, get truck() { return truck; }, get heli() { return heli; }, HELI, stepHeli, TRK, stepTruck, spawnTruck, groundY: (x, z) => groundY(x, z), setMode, renderer, pick, scene, cam: camera, parseGo, contourGroup, heightAt, get mesh() { return mesh; }, get T() { return T; }, get SITES() { return SITES; }, get INDEX() { return INDEX; }, indexEntries, goSite, loadArea, loadKmz };
+window.__slopeWalk = { busy: m => busy(m), CREW, MYCREW, PINS, ME, get truckModel() { return truckModel; }, get heliModel() { return heliModel; }, get driveKind() { return driveKind; }, orbit, PHOTOS, MP, AREA, JUMP, TP, get mode() { return mode; }, get truck() { return truck; }, get heli() { return heli; }, HELI, stepHeli, TRK, stepTruck, spawnTruck, groundY: (x, z) => groundY(x, z), setMode, renderer, pick, scene, cam: camera, parseGo, contourGroup, heightAt, get mesh() { return mesh; }, get T() { return T; }, get SITES() { return SITES; }, get INDEX() { return INDEX; }, indexEntries, goSite, loadArea, loadKmz };
 </script>
 </body>
 </html>
