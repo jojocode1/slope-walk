@@ -468,11 +468,20 @@
   .tb.down{background:rgba(79,209,197,.35)!important;border-color:#4fd1c5!important}
   #pingBtn svg.i,#sayBtn svg.i,#pinBtn svg.i{width:18px;height:18px}
   #pinBtn svg{color:#ffd27a}
+  .clab{display:flex;align-items:center;gap:8px;margin:12px 0 6px;font-size:12px;color:var(--mute)}
+  .clab:first-of-type{margin-top:2px}
+  .clab kbd{font:600 10px system-ui,sans-serif;padding:1px 6px;border-radius:5px;border:1px solid rgba(255,255,255,.18);color:#cfd8dc}
+  .cgrid{display:grid;gap:4px;padding:3px;border-radius:14px;background:rgba(0,0,0,.28)}
+  .pnl .cgrid button{border-radius:11px!important;padding:8px 6px!important;white-space:nowrap;min-width:0;background:transparent!important;border:1px solid transparent!important;box-shadow:none!important}
+  .pnl .cgrid button.on{background:linear-gradient(180deg,#3a464e,#28323a 50%,#4a565e)!important;border-color:rgba(255,255,255,.3)!important;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.35)!important}
+  .cnote{font-size:11px;color:var(--mute);margin-top:6px;line-height:1.4}
+  .cveh{display:flex;align-items:center;gap:10px;padding:5px 0}
+  .pnl .cveh .cgo{width:64px;flex:none;padding:6px 0!important}
   .crewRow{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}
   .crewRow > .k{width:52px;font-size:12px}
   .crewRow .seg{flex:1}
   .crewRow .seg button{flex:1;padding:0 8px}
-  .paintSw{display:flex;gap:6px;flex-wrap:wrap}
+  .paintSw{display:flex;gap:6px;flex-wrap:wrap;flex:1}
   .paintSw button{width:24px;height:24px;min-width:0;border-radius:7px;padding:0;border:0;box-shadow:0 0 0 1px rgba(0,0,0,.45),inset 0 -4px 0 rgba(0,0,0,.18)}
   .paintSw button.on{box-shadow:0 0 0 2px #fff,inset 0 -4px 0 rgba(0,0,0,.18)}
   #pinsSec h3{display:flex;align-items:center;gap:8px}
@@ -564,7 +573,7 @@
 
   /* a little colour on the icons (text stays white) */
   #tLidar svg{color:#5fe0d2} #tMap svg{color:#8fdcae} #tView svg{color:#b5e48c} #tWx svg{color:#86c9ff} #tSites svg{color:#ff9f8a}
-  #tPhotos svg{color:#ffd27a} #tMp svg{color:#c9a7ff} #pingBtn svg{color:#ff8f80} #sayBtn svg{color:#9fd4ff} #tSet svg{color:#cfd8dc}
+  #tPhotos svg{color:#ffd27a} #tCrew svg{color:#f2c300} #tMp svg{color:#c9a7ff} #pingBtn svg{color:#ff8f80} #sayBtn svg{color:#9fd4ff} #tSet svg{color:#cfd8dc}
   #rainBtn svg{color:#86c9ff} #todBtn svg{color:#ffcf6b}
   #p_mp #mpLive .row button svg{color:#c9a7ff} #p_mp #mpLive .row button.danger svg{color:#ffb4a8}
   .seg button svg.i{color:inherit}
@@ -586,28 +595,6 @@
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 </head>
 <body>
-<div id="start" role="dialog" aria-label="Slope Walk start">
-  <div class="scard">
-    <canvas id="heroGl" aria-label="Animated intro over a demo slope"></canvas><div id="heroDip"></div><div class="scrim"></div>
-    <header class="sbar">
-      <div class="brand"><svg width="20" height="20" viewBox="0 0 30 30" aria-hidden="true"><path d="M2 24 L10 12 L15 18 L21 8 L28 24 Z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/></svg>Slope Walk</div>
-      <button class="gb hidden" id="sReopen" type="button"></button>
-      <button class="gb dark" id="sLoad" type="button"><svg viewBox="0 0 20 20"><path d="M2 5h6l2 2h8v9H2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="t">Load LiDAR</span></button>
-      <button class="gb" id="sSkip" type="button" title="Open the tool without the intro">Skip</button>
-    </header>
-    <div id="sLoader" aria-live="polite">
-      <div class="hd"><span class="mono" id="sLbl">Indexing LiDAR</span><span class="pc" id="sPct">0%</span></div>
-      <canvas id="sScan" width="640" height="360" role="img" aria-label="Your LiDAR tile coverage, drawn as it is indexed"></canvas>
-      <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="sBar"><i id="sBarI"></i></div>
-      <span class="mono" id="sFoot">Reading tile names…</span>
-    </div>
-    <span class="mono tag">Demo terrain · generated in your browser</span>
-    <div class="hud mono" aria-hidden="true"><span id="hShot"></span></div>
-    <h1>Walk the slope before you walk the slope.</h1>
-    <p>Load your LiDAR, then drive or fly the slope in 3D. <b>Your tiles are read in your browser and never leave your computer.</b></p>
-    <a class="key" id="sGo" href="#" role="button" aria-disabled="true" aria-label="Start: fly into a random area of your LiDAR"><span class="sh"></span><span class="ed"></span><span class="fc">START</span></a>
-  </div>
-</div>
 <aside id="side">
   <header>
     <div class="brand">Slope <span>Walk</span></div>
@@ -719,7 +706,8 @@
     <button data-mode="orbit" class="on">Orbit</button>
     <button data-mode="walk">Walk</button>
     <button data-mode="fly">Fly</button>
-    <button data-mode="drive" title="Drive a pickup across the terrain (third-person)">Drive</button>
+    <button data-mode="drive" data-veh="truck" title="Drive the pickup truck">Truck</button>
+    <button data-mode="drive" data-veh="argo" title="Drive the Argo 8×8: slower, turns tight, climbs anything">Argo</button>
     <button data-mode="heli" title="Fly a helicopter over the terrain (arcade-plus physics)">Heli</button>
   </div>
   <div class="group">
@@ -2720,7 +2708,7 @@ $('vex').oninput = e => {
   orbit.target.y *= vex / old;
   if (mode !== 'orbit') groundWalker(true);
 };
-document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { b.blur(); setMode(b.dataset.mode); });   // blur: Space/Enter must drive, not re-click
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { b.blur(); if (b.dataset.veh && b.dataset.veh !== driveKind) MYCREW.setVehicle(b.dataset.veh, true); setMode(b.dataset.mode); });   // blur: Space/Enter must drive, not re-click
 
 const HELP = {
   orbit: '<b>Drag</b> rotate · <b>Right-drag</b> pan · <b>Wheel</b> zoom · <b>Double-click</b> terrain to walk · <b>M</b> map · <b>/</b> go to',
@@ -2731,7 +2719,7 @@ const HELP = {
 };
 const HELP_PAD = {
   orbit: '<svg class="ico" viewBox="0 0 24 16" aria-hidden="true"><path d="M6 2h12a5 5 0 0 1 4.6 7l-1.4 3.4a2.6 2.6 0 0 1-4.3.7L15 11H9l-1.9 2.1a2.6 2.6 0 0 1-4.3-.7L1.4 9A5 5 0 0 1 6 2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M6.5 5.5v3M5 7h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="16.5" cy="6" r="1" fill="currentColor"/><circle cx="18.5" cy="8" r="1" fill="currentColor"/></svg> <b>Left stick</b> pan · <b>Right stick</b> rotate · <b>LT/RT</b> zoom · <b>A</b> walk · <b>◀▶</b> sites · <b>Y</b> map',
-  walk: '<svg class="ico" viewBox="0 0 24 16" aria-hidden="true"><path d="M6 2h12a5 5 0 0 1 4.6 7l-1.4 3.4a2.6 2.6 0 0 1-4.3.7L15 11H9l-1.9 2.1a2.6 2.6 0 0 1-4.3-.7L1.4 9A5 5 0 0 1 6 2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M6.5 5.5v3M5 7h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="16.5" cy="6" r="1" fill="currentColor"/><circle cx="18.5" cy="8" r="1" fill="currentColor"/></svg> <b>Left stick</b> run · <b>Right stick</b> look · <b>LT</b> sprint · <b>A</b> jump · <b>X</b> reading · <b>▲</b> fly · <b>B</b> orbit',
+  walk: '<svg class="ico" viewBox="0 0 24 16" aria-hidden="true"><path d="M6 2h12a5 5 0 0 1 4.6 7l-1.4 3.4a2.6 2.6 0 0 1-4.3.7L15 11H9l-1.9 2.1a2.6 2.6 0 0 1-4.3-.7L1.4 9A5 5 0 0 1 6 2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M6.5 5.5v3M5 7h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="16.5" cy="6" r="1" fill="currentColor"/><circle cx="18.5" cy="8" r="1" fill="currentColor"/></svg> <b>Left stick</b> run · <b>Right stick</b> look · <b>LT</b> sprint · <b>A</b> jump · <b>X</b> drop pin · <b>▲</b> fly · <b>B</b> orbit',
   fly: '<svg class="ico" viewBox="0 0 24 16" aria-hidden="true"><path d="M6 2h12a5 5 0 0 1 4.6 7l-1.4 3.4a2.6 2.6 0 0 1-4.3.7L15 11H9l-1.9 2.1a2.6 2.6 0 0 1-4.3-.7L1.4 9A5 5 0 0 1 6 2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M6.5 5.5v3M5 7h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="16.5" cy="6" r="1" fill="currentColor"/><circle cx="18.5" cy="8" r="1" fill="currentColor"/></svg> <b>Left stick</b> move · <b>Right stick</b> look · <b>▲▼</b> up/down · <b>LT</b> fast · <b>LS</b> walk · <b>B</b> orbit',
   heli: '<svg class="ico" viewBox="0 0 24 16" aria-hidden="true"><path d="M6 2h12a5 5 0 0 1 4.6 7l-1.4 3.4a2.6 2.6 0 0 1-4.3.7L15 11H9l-1.9 2.1a2.6 2.6 0 0 1-4.3-.7L1.4 9A5 5 0 0 1 6 2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M6.5 5.5v3M5 7h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="16.5" cy="6" r="1" fill="currentColor"/><circle cx="18.5" cy="8" r="1" fill="currentColor"/></svg> <b>Left stick</b> climb / turn · <b>Right stick</b> fly · <b>LT / RT</b> boost · <b>Y</b> camera · <b>X</b> searchlight · <b>▲</b> patrol · <b>A</b> get out (landed) · <b>▼</b> set down · <b>B</b> orbit',
   drive: '<svg class="ico" viewBox="0 0 24 16" aria-hidden="true"><path d="M6 2h12a5 5 0 0 1 4.6 7l-1.4 3.4a2.6 2.6 0 0 1-4.3.7L15 11H9l-1.9 2.1a2.6 2.6 0 0 1-4.3-.7L1.4 9A5 5 0 0 1 6 2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M6.5 5.5v3M5 7h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="16.5" cy="6" r="1" fill="currentColor"/><circle cx="18.5" cy="8" r="1" fill="currentColor"/></svg> <b>RT/LT</b> gas / brake–reverse · <b>Left stick</b> steer · <b>Right stick</b> look · <b>B</b> handbrake · <b>Y</b> camera · <b>A</b> get out · <b>▼</b> reset',
@@ -2741,11 +2729,11 @@ function setMode(m, at, reset) {
   const was = mode, prev = reset ? 'orbit' : mode; mode = m;
   onModeUI(m);
   JUMP.vy = 0; JUMP.air = false;
-  document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  markModes(m);
   $('help').innerHTML = (PAD.idx != null ? HELP_PAD : HELP)[m];
   $('cross').style.display = m === 'walk' || m === 'fly' ? 'block' : 'none';
   $('patrolGrp').classList.toggle('hidden', m !== 'heli');
-  $('readTitle').textContent = m === 'orbit' ? 'Cursor' : m === 'drive' ? 'Truck' : m === 'heli' ? 'Helicopter' : 'Crosshair';
+  $('readTitle').textContent = m === 'orbit' ? 'Cursor' : m === 'drive' ? (driveKind === 'argo' ? 'Argo' : 'Truck') : m === 'heli' ? 'Helicopter' : 'Crosshair';
   orbit.enabled = m === 'orbit';
   if (!T) return;
   if (was === 'drive' && m !== 'drive') leaveDrive(reset ? null : m);
@@ -2780,12 +2768,16 @@ function setMode(m, at, reset) {
     }
   }
 }
+function markModes(m = mode) { document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === m && (!b.dataset.veh || b.dataset.veh === driveKind))); }
 function groundWalker(force, extra = 0) {
   const E = camera.position.x + T.cx, N = T.cy - camera.position.z;
   let z = heightAt(E, N); if (!isFinite(z)) z = T.zmin;
   const gy = (z - T.z0) * vex + EYE;
   if (mode === 'walk' && JUMP.air && !force) {
     if (camera.position.y <= gy) { camera.position.y = gy; JUMP.air = false; JUMP.vy = 0; }   // landed
+  } else if (mode === 'walk' && !force) {                     // follow the ground smoothly: 0.5 m LiDAR roughness shouldn't shake the view
+    const y = camera.position.y, d = gy - y;
+    camera.position.y = d > 1.2 || d < -2.5 ? gy : Math.max(gy - 0.25, y + d * (1 - Math.exp(-walkDt * 16)));
   } else if (mode === 'walk' || (force && mode !== 'fly')) camera.position.y = gy;
   else if (force && extra) camera.position.y = gy + extra;
   else if (mode === 'fly') camera.position.y = Math.max(camera.position.y, gy);
@@ -3175,14 +3167,29 @@ function makeHeli({ paint = '#d8453c', trim = '#f1f2ee' } = {}) {
     [.7, .6, 1.4, 0, 2.0, 2.4, R], [.5, .45, 2.0, 0, 1.92, 4.0, R], [.34, .32, 2.3, 0, 1.86, 6.1, R], [.36, .06, 5.6, 0, 1.92, 4.6, W],
     [.08, 1.3, .75, 0, 2.3, 7.0, R], [.08, .5, .4, 0, 1.45, 7.05, R], [1.7, .06, .38, 0, 1.82, 6.2, W], ...[-1, 1].map(sx => [.05, .3, .3, sx * .85, 1.86, 6.2, R]),
     ...[-1, 1].flatMap(sx => [[.07, .8, .07, sx * .88, .45, -.6, K], [.07, .8, .07, sx * .88, .45, .85, K]]), [1.82, .07, .07, 0, .82, -.6, K], [1.82, .07, .07, 0, .82, .85, K],
-    [1.7, .05, 3.2, 0, 1.12, .1, I], [1.62, .3, .3, 0, 1.75, -1.48, I],
+    [1.7, .05, 3.2, 0, 1.12, .1, I],
+    // ---- cockpit: instrument panel under a glareshield, switch row, centre pedestal with the radio stack, pedals ----
+    [1.62, .32, .12, 0, 1.75, -1.4, '#2a2f33'], [1.5, .2, .3, 0, 1.68, -1.6, '#1a1d20'], [1.66, .025, .12, 0, 1.92, -1.39, '#1d2226'], [1.62, .015, .015, 0, 1.905, -1.345, '#3a4147'],
+    ...Array.from({ length: 12 }, (_, i) => [.026, .045, .026, -.62 + i * .113, 1.615, -1.325, i % 4 === 3 ? '#d8261d' : '#c9cfd3']),
+    ...Array.from({ length: 12 }, (_, i) => [.05, .03, .02, -.62 + i * .113, 1.6, -1.335, '#111416']),
+    [.3, .46, .62, 0, 1.39, -1.02, '#2a2f33'], [.31, .03, .63, 0, 1.635, -1.02, '#1a1e21'],
+    ...[[-.08, -.82], [.06, -.82], [-.08, -.98], [.06, -.98], [-.08, -1.14], [.06, -1.14]].map(([x, z]) => [.05, .035, .05, x, 1.665, z, '#c9cfd3']),
+    [.22, .01, .1, 0, 1.652, -.9, '#3a2c10'], [.22, .01, .1, 0, 1.652, -1.06, '#3a2c10'], [.22, .01, .1, 0, 1.652, -1.22, '#0e2a14'],
+    ...[[.33, .2], [.57, .2], [-.57, .2], [-.33, .2]].map(([x]) => [.1, .04, .18, x, 1.2, -1.24, '#3b4146']),
     ...[-1, 1].flatMap(sx => [[.54, .12, .5, sx * .45, 1.18, -.55, I], [.54, .62, .12, sx * .45, 1.52, -.25, I]]), [1.6, .12, .5, 0, 1.18, .75, I], [1.6, .62, .12, 0, 1.52, 1.05, I],
-    [.05, .42, .05, .45, 1.42, -.95, K], [.05, .05, .4, -.05, 1.3, -.75, K], ...[-1, 1].map(sx => [.06, .32, .7, sx * .97, 1.9, .55, K]),
+    [.05, .42, .05, .45, 1.42, -.95, K], [.07, .13, .07, .45, 1.68, -.95, '#121518'], [.025, .025, .025, .45, 1.75, -.92, '#d8261d'],   // cyclic, grip, trigger
+    [.05, .05, .42, .19, 1.3, -.72, K], [.07, .07, .12, .19, 1.33, -.95, '#121518'],                                                   // collective + throttle grip ...[-1, 1].map(sx => [.06, .32, .7, sx * .97, 1.9, .55, K]),
   ], paintMat));
-  g.add(mesh(plain([[1.8, .76, 1.5, 0, 2.01, -1.0], [1.3, .34, .3, 0, 1.6, -1.95], [1.9, .4, .9, 0, 2.08, .58], [1.6, .04, 1.5, 0, 2.43, -.98]]), glassMat, false));   // canopy, chin bubble, cabin windows, roof glass over the seats
+  const glass = glassMat.clone();                         // its own glass, so the cockpit camera can see through it more clearly
+  g.add(mesh(plain([[1.8, .76, 1.5, 0, 2.01, -1.0], [1.3, .34, .3, 0, 1.6, -1.95], [1.9, .4, .9, 0, 2.08, .58], [1.6, .04, 1.5, 0, 2.43, -.98]]), glass, false));   // canopy, chin bubble, cabin windows, roof glass over the seats
   const sk = cached('skid', () => new THREE.CylinderGeometry(.065, .065, 3.0, 8).rotateX(Math.PI / 2)), tip = cached('skidTip', () => new THREE.CylinderGeometry(.065, .065, .5, 8).rotateX(-(Math.PI / 2 - .6)));
   for (const sx of [-1, 1]) { const a = mesh(sk); a.position.set(sx * .95, .065, .15); const b = mesh(tip); b.position.set(sx * .95, .206, -1.556); g.add(a, b); }
-  g.add(mesh(plain([[.5, .14, .02, -.4, 1.8, -1.32], [.5, .14, .02, .4, 1.8, -1.32]]), scrMat, false));
+  // glass cockpit: one canvas across the panel face — map (left), engine & radios (middle), attitude (right, pilot side)
+  const pc = document.createElement('canvas'); pc.width = 1024; pc.height = 176; const pg = pc.getContext('2d');
+  const ptex = new THREE.CanvasTexture(pc); ptex.colorSpace = THREE.SRGBColorSpace; ptex.anisotropy = 4;
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(1.52, .262), new THREE.MeshBasicMaterial({ map: ptex, toneMapped: false })); face.position.set(0, 1.76, -1.336); g.add(face);
+  const panel = { tex: ptex, draw(st) { drawPanel(pg, st || {}); ptex.needsUpdate = true; } };
+  panel.draw({});
   const dot = (m, x, y, z, r = .08) => { const o = new THREE.Mesh(new THREE.BoxGeometry(r, r, r), m); o.position.set(x, y, z); g.add(o); return o; };
   dot(redMat, -.98, 1.45, .1); dot(greenMat, .98, 1.45, .1); dot(lampMat, 0, .9, -1.7, .14);
   const tailLight = dot(new THREE.MeshBasicMaterial({ color: '#ffffff' }), 0, 1.86, 7.42), beacon = dot(new THREE.MeshBasicMaterial({ color: '#ff3020' }), 0, 3.05, 1.45, .12);
@@ -3197,9 +3204,67 @@ function makeHeli({ paint = '#d8453c', trim = '#f1f2ee' } = {}) {
   // light anchors in the body frame, for the glow sprites (port, starboard, tail, beacon)
   const lights = [[-.98, .1, .1], [.98, .1, .1], [0, .51, 7.42], [0, 1.7, 1.45]];
   let a = 0, t = 0;
-  return vehicle(root, -HELI_D.skidH, seats, doors, paintMat, { rotor: blades, disc, tail, tailLight, beacon, lights }, (dt, { rotor = 1 } = {}) => {
+  return vehicle(root, -HELI_D.skidH, seats, doors, paintMat, { rotor: blades, disc, tail, tailLight, beacon, lights, glass, panel }, (dt, { rotor = 1 } = {}) => {
     t += dt; a += dt * rotor * 26; blades.rotation.y = -a; tail.rotation.x = a * 4.5; disc.material.opacity = .14 * rotor; beacon.visible = (t * 1.6) % 1 < .15; });
 }
+// instruments, drawn on the heli panel canvas (1024 × 176). st: { pitch, roll (rad), kt, alt (m), agl (m), hdg (°), vs (m/s), nr, tq (%), E, N }
+function drawPanel(g, st) {
+  const W = 1024, H = 176, n = v => (isFinite(v) ? v : 0);
+  const pitch = n(st.pitch), roll = n(st.roll), kt = n(st.kt), alt = n(st.alt), agl = n(st.agl), hdg = ((n(st.hdg) % 360) + 360) % 360, vs = n(st.vs), nr = st.nr == null ? 100 : st.nr, tq = n(st.tq);
+  g.fillStyle = '#0a0d0f'; g.fillRect(0, 0, W, H);
+  const bez = (x, w) => { g.fillStyle = '#1d2226'; g.fillRect(x, 4, w, H - 8); g.fillStyle = '#04070a'; g.fillRect(x + 7, 11, w - 14, H - 22); for (let i = 0; i < 6; i++) { g.fillStyle = '#353c42'; g.fillRect(x + 14 + i * ((w - 40) / 5), H - 8, 12, 4); } };
+  const txt = (t, x, y, c = '#e9f2f6', f = '600 15px monospace', a = 'left') => { g.fillStyle = c; g.font = f; g.textAlign = a; g.fillText(t, x, y); };
+  // ---- MFD: moving map, north up, track line and range rings ----
+  bez(6, 300); g.save(); g.beginPath(); g.rect(13, 11, 286, H - 22); g.clip();
+  g.fillStyle = '#0d1a14'; g.fillRect(13, 11, 286, H - 22);
+  const cx = 156, cy = 92, e0 = n(st.E), n0 = n(st.N);
+  g.strokeStyle = 'rgba(120,200,150,.16)'; g.lineWidth = 1;
+  for (let k = -6; k <= 6; k++) { const gx = cx + ((k * 100 - (e0 % 100)) * 0.35), gy = cy + ((k * 100 + (n0 % 100)) * 0.35); g.beginPath(); g.moveTo(gx, 11); g.lineTo(gx, H); g.stroke(); g.beginPath(); g.moveTo(13, gy); g.lineTo(300, gy); g.stroke(); }
+  g.strokeStyle = 'rgba(120,220,255,.45)'; for (const r of [30, 60]) { g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke(); }
+  g.save(); g.translate(cx, cy); g.rotate(hdg * Math.PI / 180);
+  g.strokeStyle = '#ff4fd8'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -80); g.stroke();
+  g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(0, -9); g.lineTo(7, 7); g.lineTo(0, 3); g.lineTo(-7, 7); g.closePath(); g.fill(); g.restore();
+  txt('N', cx, 26, '#9fe6b8', '700 13px monospace', 'center'); txt('MAP  0.25 NM', 20, H - 18, '#9fe6b8', '600 12px monospace');
+  txt(`E ${Math.round(e0)}`, 292, 28, '#cfe8ff', '600 12px monospace', 'right'); txt(`N ${Math.round(n0)}`, 292, 43, '#cfe8ff', '600 12px monospace', 'right');
+  g.restore();
+  // ---- middle: warning lights, rotor / torque dials, fuel, radios ----
+  bez(316, 392);
+  const ann = [['ENG', 0], ['XMSN', 0], ['FUEL', 0], ['GEN', 1], ['BATT', 1], ['CHIP', 0], ['DOOR', 0], ['LITS', 1]];
+  ann.forEach(([t, on], i) => { const x = 328 + i * 46.5; g.fillStyle = on ? '#123d1f' : '#1c1f22'; g.fillRect(x, 16, 42, 20); txt(t, x + 21, 31, on ? '#5dff8f' : '#59626a', '700 11px monospace', 'center'); });
+  const dial = (x, y, r, v, lo, hi, lab, unit) => {
+    g.lineWidth = 6; g.strokeStyle = '#2b3237'; g.beginPath(); g.arc(x, y, r, Math.PI * .75, Math.PI * 2.25); g.stroke();
+    g.strokeStyle = '#2fd16a'; g.beginPath(); g.arc(x, y, r, Math.PI * .75 + (lo / 120) * Math.PI * 1.5, Math.PI * .75 + (hi / 120) * Math.PI * 1.5); g.stroke();
+    const a = Math.PI * .75 + Math.min(120, Math.max(0, v)) / 120 * Math.PI * 1.5;
+    g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * (r - 4), y + Math.sin(a) * (r - 4)); g.stroke();
+    txt(Math.round(v) + unit, x, y + r * .72, '#ffffff', '700 15px monospace', 'center'); txt(lab, x, y + r + 16, '#8fa3ae', '600 11px monospace', 'center');
+  };
+  dial(378, 92, 34, nr, 95, 104, 'NR', '%'); dial(466, 92, 34, tq, 20, 85, 'TQ', '%');
+  g.fillStyle = '#1c1f22'; g.fillRect(522, 50, 18, 92); g.fillStyle = '#2fd16a'; g.fillRect(522, 50 + 92 * .28, 18, 92 * .72); txt('FUEL', 531, 156, '#8fa3ae', '600 10px monospace', 'center');
+  g.fillStyle = '#0c0f11'; g.fillRect(556, 48, 140, 92);
+  txt('COM1', 564, 66, '#8fa3ae', '600 11px monospace'); txt('123.450', 690, 66, '#ffb020', '700 17px monospace', 'right');
+  txt('NAV1', 564, 92, '#8fa3ae', '600 11px monospace'); txt('113.90', 690, 92, '#ffb020', '700 17px monospace', 'right');
+  txt('XPDR', 564, 118, '#8fa3ae', '600 11px monospace'); txt('1200', 690, 118, '#5dff8f', '700 17px monospace', 'right');
+  txt('ALT', 564, 134, '#59626a', '600 10px monospace');
+  // ---- PFD: attitude ball, speed tape, altitude tape, heading ----
+  bez(716, 302); g.save(); g.beginPath(); g.rect(723, 11, 288, H - 22); g.clip();
+  const ax = 867, ay = 88, ppd = 3.2;
+  g.save(); g.translate(ax, ay); g.rotate(-roll); g.translate(0, pitch * 180 / Math.PI * ppd);
+  g.fillStyle = '#2f6fcf'; g.fillRect(-400, -400, 800, 400); g.fillStyle = '#7a4f2a'; g.fillRect(-400, 0, 800, 400);
+  g.strokeStyle = '#ffffff'; g.lineWidth = 2; g.beginPath(); g.moveTo(-400, 0); g.lineTo(400, 0); g.stroke();
+  g.lineWidth = 1.5; for (let d = -30; d <= 30; d += 10) { if (!d) continue; const y = -d * ppd, w = d % 20 ? 18 : 30; g.beginPath(); g.moveTo(-w, y); g.lineTo(w, y); g.stroke(); }
+  g.restore();
+  g.strokeStyle = '#ffd400'; g.lineWidth = 4; g.beginPath(); g.moveTo(ax - 46, ay); g.lineTo(ax - 14, ay); g.lineTo(ax - 8, ay + 8); g.moveTo(ax + 46, ay); g.lineTo(ax + 14, ay); g.lineTo(ax + 8, ay + 8); g.stroke();
+  g.fillStyle = '#ffd400'; g.fillRect(ax - 3, ay - 3, 6, 6);
+  const tape = (x, v, lab) => { g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(x, 20, 52, H - 52); g.fillStyle = '#000'; g.fillRect(x - 2, ay - 14, 56, 28); g.strokeStyle = '#ffffff'; g.lineWidth = 1.5; g.strokeRect(x - 2, ay - 14, 56, 28);
+    txt(String(Math.round(v)), x + 26, ay + 6, '#ffffff', '700 17px monospace', 'center'); txt(lab, x + 26, 34, '#9fe6ff', '600 11px monospace', 'center'); };
+  tape(730, kt, 'KT'); tape(952, alt * 3.281, 'FT');
+  txt(`AGL ${Math.round(agl * 3.281)}`, 1004, H - 36, '#5dff8f', '700 12px monospace', 'right');
+  txt(`VS ${vs >= 0 ? '+' : ''}${Math.round(vs * 196.85)}`, 730, H - 36, '#cfe8ff', '600 12px monospace');
+  g.fillStyle = '#000'; g.fillRect(ax - 34, H - 34, 68, 22); g.strokeStyle = '#ffffff'; g.strokeRect(ax - 34, H - 34, 68, 22);
+  txt(String(Math.round(hdg)).padStart(3, '0') + '°', ax, H - 17, '#ffffff', '700 15px monospace', 'center');
+  g.restore();
+}
+
 // ---------- Argo 8×8 (Frontier class, ≈ 3.3 m × 1.6 m): plastic tub on eight wheels inside rubber tracks, roll cage, tiller steering ----------
 function makeArgo({ paint = '#5c625f' } = {}) {
   const root = new THREE.Group(), g = new THREE.Group(); g.position.y = -ARGO_D.cgH; root.add(g);
@@ -3483,14 +3548,15 @@ addEventListener('pointerup', () => { dDrag = null; });
 addEventListener('pointermove', e => {
   if (!dDrag || (mode !== 'drive' && mode !== 'heli')) return;
   DCAM.yawOff -= (e.clientX - dDrag[0]) * 0.006;
-  const pMin = mode === 'heli' && HCAM.view === 'cockpit' ? -0.7 : 0.04;
+  const pMin = mode === 'heli' && HCAM.view === 'cockpit' ? -0.7 : mode === 'heli' && HCAM.view === 'pilot' ? -0.4 : 0.04;
   DCAM.pitch = Math.min(1.4, Math.max(pMin, DCAM.pitch + (e.clientY - dDrag[1]) * 0.005));
   dDrag = [e.clientX, e.clientY]; DCAM.lastInput = performance.now();
 });
 renderer.domElement.addEventListener('wheel', e => {
   if (mode !== 'drive' && mode !== 'heli') return;
   e.preventDefault();
-  DCAM.dist = Math.min(mode === 'heli' ? 200 : 80, Math.max(6, DCAM.dist * (e.deltaY > 0 ? 1.12 : 1 / 1.12)));
+  const pv = mode === 'heli' && HCAM.view === 'pilot';
+  DCAM.dist = Math.min(pv ? 6 : mode === 'heli' ? 200 : 80, Math.max(pv ? 1.4 : 6, DCAM.dist * (e.deltaY > 0 ? 1.12 : 1 / 1.12)));
 }, { passive: false });
 
 // ---------- enter / leave ----------
@@ -3853,16 +3919,27 @@ function poseHeli(s) {
     heliShadow.material.opacity = Math.max(0.08, 1 - air / 60);
   }
 }
-const HCAM_VIEWS = { chase: { pitch: 0.22, dist: 22 }, high: { pitch: 0.85, dist: 60 }, cockpit: { pitch: 0.12, dist: 0 }, belly: { pitch: 0, dist: 0 } };
-const HCAM = { view: 'chase', order: ['chase', 'high', 'cockpit', 'belly'],
-               names: { chase: 'chase', high: 'high chase', cockpit: 'cockpit (drag to look around)', belly: 'belly cam: straight down' } };
+const HCAM_VIEWS = { chase: { pitch: 0.22, dist: 22 }, high: { pitch: 0.85, dist: 60 }, cockpit: { pitch: 0.3, dist: 0 }, pilot: { pitch: 0.12, dist: 2.7 }, belly: { pitch: 0, dist: 0 } };
+const HCAM = { view: 'chase', order: ['chase', 'high', 'cockpit', 'pilot', 'belly'],
+               names: { chase: 'chase', high: 'high chase', cockpit: 'cockpit (drag to look around)', pilot: 'pilot, through the windscreen (drag to move round, wheel to zoom)', belly: 'belly cam: straight down' } };
+const PILOT_HEAD = new THREE.Vector3(0.45, 0.78, -0.64), _pv = new THREE.Vector3(), _ph = new THREE.Vector3();
 const COCKPIT_EYE = new THREE.Vector3(0.45, 0.86, -0.92);          // the pilot's eyes: right seat, over the panel, under the canopy bar
 function setHeliView(v, quiet) {
   HCAM.view = v; Object.assign(DCAM, HCAM_VIEWS[v]); DCAM.yawOff = 0;
+  if (heliModel) heliModel.parts.glass.opacity = v === 'cockpit' ? 0.06 : v === 'pilot' ? 0.14 : 0.3;   // see out clearly from inside
+  camera.near = v === 'cockpit' || v === 'pilot' ? 0.05 : 0.3; camera.updateProjectionMatrix();
   $('cross').style.display = v === 'belly' ? 'block' : 'none';
   if (!quiet) toast('Camera: ' + HCAM.names[v], 1400);
 }
 function heliCamera(s, h, snap) {
+  if (HCAM.view === 'pilot') {                                    // in front of the windscreen, looking back at the pilot
+    heliGroup.updateMatrixWorld();
+    const r = DCAM.dist, a = DCAM.yawOff, pz = Math.max(-0.4, Math.min(1.2, DCAM.pitch));
+    _ph.copy(PILOT_HEAD); heliGroup.localToWorld(_ph);
+    _pv.set(PILOT_HEAD.x + Math.sin(a) * r * Math.cos(pz), PILOT_HEAD.y + Math.sin(pz) * r, PILOT_HEAD.z - Math.cos(a) * r * Math.cos(pz)); heliGroup.localToWorld(_pv);
+    camera.position.copy(_pv); camera.up.set(0, 1, 0); camera.lookAt(_ph);
+    return;
+  }
   if (HCAM.view === 'cockpit' || HCAM.view === 'belly') {
     heliGroup.updateMatrixWorld();
     if (HCAM.view === 'cockpit') {
@@ -4303,9 +4380,10 @@ function padButtons(p) {
     else if (mode === 'walk') { if (!JUMP.air) { JUMP.air = true; JUMP.vy = JUMP_V; } }
     else snap();
   }
-  if (p.pressed(2) && mode === 'walk') snap();
+  if (p.pressed(2) && (mode === 'walk' || mode === 'fly')) PINS.dropMine();          // X: drop a pin
+  if (p.pressed(0) && mode === 'fly') snap();
   if (p.pressed(1) && mode !== 'orbit') setMode('orbit');                          // B
-  if (p.pressed(2) && mode !== 'walk') {                                           // X: cycle colour (walk: reading)
+  if (p.pressed(2) && mode === 'orbit') {                                          // X: cycle colour (walk / fly: pin)
     const i = (COLOURS.indexOf($('colour').value) + 1) % COLOURS.length;
     $('colour').value = COLOURS[i]; $('colour').onchange();
     toast('Colour: ' + $('colour').selectedOptions[0].text, 1500);
@@ -4357,7 +4435,7 @@ function padOrbit(p, dt) {
 //   Left half: floating joystick (move · steer · heli collective+yaw). Right half: drag to look (heli: second joystick = cyclic).
 //   Orbit: the layer is off so OrbitControls gets one-finger rotate / two-finger zoom+pan; double-tap terrain = walk there.
 const TP = { lx: 0, ly: 0, rx: 0, ry: 0, lt: 0, rt: 0, hold: new Set(), queued: new Set(), active: false };
-const SVGI = {orbit: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="9.5" ry="4.5" transform="rotate(-25 12 12)"/></svg>',truck: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 15V8h10v7M12 10h5l3 3v2H12"/><circle cx="6.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/></svg>',heli: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18M12 5v3M6 11c0-1.7 2.7-3 6-3s5 1.5 5 4-2 4-5 4H8M17 12h4l1-2M9 16l-1 3M15 16l1 3M6 19h12"/></svg>',walk: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4.5" r="2"/><path d="M11 8.5l-3 3 2 2M11 8.5l3 2 3 1M11 8.5l-1 6-3 6M10 14.5l4 2 1 4.5"/></svg>',jump: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V6M7 10l5-5 5 5M6 21h12"/></svg>',sprint: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6l6 6-6 6M13 6l6 6-6 6"/></svg>',out: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/></svg>',gas: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5M6 11l6-6 6 6"/></svg>',brake: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>',down: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg>',up: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V8M7 13l5-5 5 5M5 4h14"/></svg>',pin: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.4"/></svg>',chat: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>',eye: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>',gather: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l5 5M20 4l-5 5M4 20l5-5M20 20l-5-5"/><circle cx="12" cy="12" r="2.6"/></svg>',qr: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/></svg>',lock: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',unlock: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg>',screen: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',leave: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></svg>',full: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',unfull: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',cam: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4l2-2h6l2 2h4v12H3z"/><circle cx="12" cy="13" r="3.5"/></svg>',patrol: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18c3-8 13-4 16-12"/><circle cx="4" cy="18" r="1.6"/><circle cx="20" cy="6" r="1.6"/></svg>',reset: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12a7 7 0 1 0 2-5M5 4v4h4"/></svg>',read: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-10 4 6 2-3 6 7z"/></svg>',fly: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l7-2 4-7 2 1-2 6 6 1 1 2-7 1-4 5H8l2-5-6-1z"/></svg>'};
+const SVGI = {argo: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M6 7v4M18 7v4M3 11h18l-1 3H4z"/><rect x="3" y="15" width="18" height="5" rx="2.5"/><circle cx="7" cy="17.5" r=".6"/><circle cx="12" cy="17.5" r=".6"/><circle cx="17" cy="17.5" r=".6"/></svg>',orbit: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="9.5" ry="4.5" transform="rotate(-25 12 12)"/></svg>',truck: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 15V8h10v7M12 10h5l3 3v2H12"/><circle cx="6.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/></svg>',heli: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18M12 5v3M6 11c0-1.7 2.7-3 6-3s5 1.5 5 4-2 4-5 4H8M17 12h4l1-2M9 16l-1 3M15 16l1 3M6 19h12"/></svg>',walk: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4.5" r="2"/><path d="M11 8.5l-3 3 2 2M11 8.5l3 2 3 1M11 8.5l-1 6-3 6M10 14.5l4 2 1 4.5"/></svg>',jump: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V6M7 10l5-5 5 5M6 21h12"/></svg>',sprint: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6l6 6-6 6M13 6l6 6-6 6"/></svg>',out: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/></svg>',gas: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5M6 11l6-6 6 6"/></svg>',brake: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>',down: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg>',up: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V8M7 13l5-5 5 5M5 4h14"/></svg>',pin: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.4"/></svg>',chat: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>',eye: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>',gather: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l5 5M20 4l-5 5M4 20l5-5M20 20l-5-5"/><circle cx="12" cy="12" r="2.6"/></svg>',qr: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/></svg>',lock: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',unlock: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg>',screen: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',leave: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></svg>',full: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',unfull: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',cam: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4l2-2h6l2 2h4v12H3z"/><circle cx="12" cy="13" r="3.5"/></svg>',patrol: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18c3-8 13-4 16-12"/><circle cx="4" cy="18" r="1.6"/><circle cx="20" cy="6" r="1.6"/></svg>',reset: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12a7 7 0 1 0 2-5M5 4v4h4"/></svg>',read: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-10 4 6 2-3 6 7z"/></svg>',fly: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l7-2 4-7 2 1-2 6 6 1 1 2-7 1-4 5H8l2-5-6-1z"/></svg>'};
 const TBTN = {   // [icon, label, action, extra class]   action: {press: button} one-shot · {hold: button | 'lt' | 'rt'}
   orbit: [[SVGI.walk, 'Walk', { press: 0 }]],
   walk:  [[SVGI.sprint, 'Sprint', { hold: 'lt' }], ['', '', null], [SVGI.jump, 'Jump', { press: 0 }, 'big']],
@@ -4508,8 +4586,8 @@ const PHONEUI = (() => {
   $('hideSide').onclick = () => drawer(false);
   $('hideSide').textContent = '✕';
   // compact bar: mode icons; colour + effects + sun live in ⚙
-  const ICON = { orbit: SVGI.orbit, walk: SVGI.walk, fly: SVGI.fly, drive: SVGI.truck, heli: SVGI.heli };
-  document.querySelectorAll('[data-mode]').forEach(b => { b.title = b.textContent; b.setAttribute('aria-label', b.textContent); b.innerHTML = ICON[b.dataset.mode]; });
+  const ICON = { orbit: SVGI.orbit, walk: SVGI.walk, fly: SVGI.fly, drive: SVGI.truck, heli: SVGI.heli, argo: SVGI.argo };
+  document.querySelectorAll('[data-mode]').forEach(b => { b.title = b.textContent; b.setAttribute('aria-label', b.textContent); b.innerHTML = ICON[b.dataset.veh === 'argo' ? 'argo' : b.dataset.mode]; });
   const more = $('more'), fx = $('fxRow');
   more.insertBefore($('colour').parentElement, more.firstChild);
   for (const id of ['rainBtn', 'todBtn']) fx.appendChild($(id));
@@ -5791,7 +5869,8 @@ const WEATHER = (() => {
 
 
 const clock = new THREE.Clock();
-const fwd = new THREE.Vector3(), right = new THREE.Vector3(), mv = new THREE.Vector3();
+const fwd = new THREE.Vector3(), right = new THREE.Vector3(), mv = new THREE.Vector3(), wVel = new THREE.Vector3();
+let wUp = 0, walkDt = 0.016;
 function loop(now) {
   requestAnimationFrame(loop);
   if (isBusy) { clock.getDelta(); return; }   // don't compete with tile decoding
@@ -5799,7 +5878,6 @@ function loop(now) {
   const dt = Math.min(clock.getDelta(), 0.1);
   let p = mergePads(readPad(), readTouch());
   PHOTOS.camStep();
-  MYCREW.frame(dt); PINS.frame();
   if (p && PHOTOS.padView(p)) p = null;                 // photo open: B closes, D-pad steps; nothing else moves
   if (p) padButtons(p);
   if (T && mode === 'drive') driveFrame(dt, p);
@@ -5825,8 +5903,11 @@ function loop(now) {
     if (mv.lengthSq()) mv.normalize();
     if (p) mv.addScaledVector(fwd, -p.ly).addScaledVector(right, p.lx);           // analog: partial tilt = slower
     if (mv.lengthSq() > 1) mv.normalize();
-    if (mv.lengthSq()) {
-      mv.multiplyScalar(speed * dt);
+    // ease into and out of movement (no snapping between stop and full speed): quick on foot, floatier in the air
+    const ke = 1 - Math.exp(-dt * (mode === 'walk' ? 11 : 4.5));
+    wVel.x += (mv.x * speed - wVel.x) * ke; wVel.z += (mv.z * speed - wVel.z) * ke;
+    mv.set(wVel.x * dt, 0, wVel.z * dt);
+    if (mv.lengthSq() > 1e-10) {
       const nx = camera.position.x + mv.x, nz = camera.position.z + mv.z;
       if (isFinite(heightAt(nx + T.cx, T.cy - nz))) { camera.position.x = nx; camera.position.z = nz; }
       else {
@@ -5839,13 +5920,16 @@ function loop(now) {
     let up = 0;
     if (mode === 'fly') { if (keys.Space) up += 1; if (keys.KeyC) up -= 1; if (p) { if (p.down(12)) up += 1; if (p.down(13)) up -= 1; } }
     else if (p && p.pressed(12)) setMode('fly');                                   // D-pad ▲ in walk: take off
-    if (up) camera.position.y += up * speed * (up < 0 ? 2.5 : 1.5) * dt;          // dive fast, climb a bit slower
+    wUp += (up * speed * (up < 0 ? 2.5 : 1.5) - wUp) * (1 - Math.exp(-dt * 5));    // dive fast, climb a bit slower, eased
+    if (mode === 'fly' && Math.abs(wUp) > 1e-3) camera.position.y += wUp * dt; else if (mode !== 'fly') wUp = 0;
     if (mode === 'walk' && JUMP.air) { JUMP.vy -= 9.81 * dt; camera.position.y += JUMP.vy * dt; }   // real-world 1 m hop at any Vert ×
-    groundWalker(false);
+    walkDt = dt; groundWalker(false);
   } else {
+    wVel.set(0, 0, 0); wUp = 0;
     if (T && p) padOrbit(p, dt);
     if (orbit.update()) kick();
   }
+  MYCREW.frame(dt); PINS.frame();
   if (T) { updateReadout(now || 0); updateCamMarker(now || 0); }
   TOD.frame(dt); WEATHER.frame(dt); PHOTOS.frame(dt); WATER.frame(dt); MP.frame(now || 0);
   const t = now || 0;
@@ -5926,6 +6010,7 @@ const LAYOUT = (() => {
     pin: '<svg viewBox="0 0 20 20"><path d="M10 18s6-5.5 6-10a6 6 0 0 0-12 0c0 4.5 6 10 6 10z" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="10" cy="8" r="2" fill="currentColor"/></svg>',
     people: '<svg viewBox="0 0 20 20"><circle cx="7" cy="7" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="14" cy="8" r="2.1" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2 17c.5-3 2.5-4.5 5-4.5s4.5 1.5 5 4.5 M12 12.6c2.6-.3 4.6 1 5.2 4.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
     cam: '<svg viewBox="0 0 20 20"><path d="M3 6h3l1.5-2h5L14 6h3v10H3z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="10" cy="11" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
+    crew: '<svg viewBox="0 0 20 20"><path d="M3.5 12.5a6.5 6.5 0 0 1 13 0 M2 12.5h16v2H2z M10 6v-1.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></svg>',
     gear: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10 1v3M10 16v3M1 10h3M16 10h3M3.6 3.6l2.1 2.1M14.3 14.3l2.1 2.1M3.6 16.4l2.1-2.1M14.3 5.7l2.1-2.1" stroke="currentColor" stroke-width="1.7"/></svg>',
   };
   const top = h('header', { id: 'top' });
@@ -5940,6 +6025,7 @@ const LAYOUT = (() => {
   const bW = btn('tWx', 'rain', 'Weather', 'Water, rain and time of day');
   const bS = btn('tSites', 'pin', 'Sites');
   const bPh = btn('tPhotos', 'cam', 'Photos', 'Photos from a folder, placed on the terrain by their GPS');
+  const bC = btn('tCrew', 'crew', 'Crew', 'Your character, gear, camera and vehicles');
   const bP = btn('tMp', 'people', 'Multiplayer');
   top.appendChild(h('div', { class: 'sp' }));
   for (const id of ['pinBtn', 'pingBtn', 'sayBtn']) { const b = $(id); b.classList.add('gb'); top.appendChild(b); }
@@ -5965,6 +6051,7 @@ const LAYOUT = (() => {
   const pS = pnl('sites', bS, 'Sites'); pS.appendChild($('sitesSec'));
   const pP = pnl('mp', bP, 'Multiplayer'); pP.appendChild($('mpSec'));
   pnl('photos', bPh, 'Photos');                                    // filled by PHOTOS
+  pnl('crew', bC, 'Crew');                                         // filled by MYCREW
   const pG = pnl('set', bG, 'Settings');
   for (const g of [...$('more').children]) if (!['fxRow', 'sunSlot'].includes(g.id)) pG.appendChild(g);
   // things that float under the bar: patrol autopilot (heli)
@@ -6128,7 +6215,8 @@ const MYCREW = (() => {
   let ch = null, sig = '', inV = null, board = 1, mud = 0, envT = 0;
   let tp = false; try { tp = localStorage.getItem('sw.tp') === '1'; } catch (e) {}
   const eye0 = new THREE.Vector3(), tpQ = new THREE.Quaternion(), tpP = new THREE.Vector3(), fw = new THREE.Vector3(), rt = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), cam3 = new THREE.Vector3();
-  let tpSpd = 0, tpHz = 0, tpOn = false;
+  let tpSpd = 0, tpHz = 0, tpOn = false, tpLook = false, tpWarm = false;
+  const tgt3 = new THREE.Vector3(), look3 = new THREE.Vector3();
   const hat = () => (MP.active && MP.color) || CREW.HATS[0];
   function profile() {
     return { b: ME.b, g: ME.g, k: driveKind, pk: String(mode === 'heli' ? ME.paint.heli : ME.paint[driveKind]).toLowerCase(), ph: PHOTOS.viewing ? 1 : 0, pin: PINS.lastMine };
@@ -6140,6 +6228,7 @@ const MYCREW = (() => {
   }
   function frame(dt) {
     if ((envT -= dt) <= 0) { envT = 1; env(); }
+    heliPanel(dt);
     if (truckModel && truckGroup.visible) truckModel.update(dt, { speed: truck ? truck.v : 0, steer: truck ? truck.steer / TRK.steerMax : 0, wheels: false });
     const v = mode === 'drive' && truck && truckGroup.visible ? truckModel : mode === 'heli' && heli && heliGroup.visible ? heliModel : null;
     const key = ME.b + hat();
@@ -6162,7 +6251,7 @@ const MYCREW = (() => {
   // ---- third person on foot (walk / fly): the camera logic stays first-person; only the render steps back behind me ----
   function onFoot(dt) {
     const want = tp && (mode === 'walk' || mode === 'fly') && !!T;
-    if (!want) { if (ch.root.parent) ch.root.removeFromParent(); tpOn = false; eye0.copy(camera.position); return; }
+    if (!want) { if (ch.root.parent) ch.root.removeFromParent(); tpOn = false; tpWarm = false; eye0.copy(camera.position); return; }
     if (ch.root.parent !== scene) { scene.add(ch.root); eye0.copy(camera.position); tpSpd = tpHz = 0; }
     ch.root.visible = true; tpOn = true;
     const dx = camera.position.x - eye0.x, dz = camera.position.z - eye0.z, dy = camera.position.y - eye0.y, k = Math.min(1, dt * 6), q = Math.max(dt, 1e-3);
@@ -6171,53 +6260,73 @@ const MYCREW = (() => {
     const ahead = mode === 'fly' ? 1.4 : 0;               // flying flat out, my body lies forward of where I look from
     ch.root.position.set(camera.position.x + Math.sin(yaw) * ahead, camera.position.y - EYE, camera.position.z - Math.cos(yaw) * ahead); ch.root.rotation.set(0, Math.PI - yaw, 0);
     ch.update(dt, { speed: mode === 'fly' ? tpSpd : JUMP.air ? 0 : tpHz, action: mode === 'fly' ? 'fly' : PHOTOS.viewing ? 'photo' : 'idle' });
-  }
-  function tpBefore() {                                   // called right before rendering: step the camera back over my shoulder
-    if (!tpOn) return false;
-    tpP.copy(camera.position); tpQ.copy(camera.quaternion);
+    // camera: behind and over the shoulder; right-drag swings it round me, and it eases back behind once I move
+    if (performance.now() - tpInput > 1500 && tpHz > 0.5) { tpYaw *= Math.exp(-dt * 1.6); tpPitch *= Math.exp(-dt * 1.6); }
+    const fly = mode === 'fly', back = tpDist * (fly ? 1.8 : 1), lift = (fly ? 0.9 : 0.35) * Math.min(1.6, tpDist / 4.2);
     camera.getWorldDirection(fw); rt.crossVectors(fw, UP).normalize();
-    const fly = mode === 'fly', back = fly ? 7.5 : 4.2;      // flying: my body hangs below the eye, so the camera drops to it
-    cam3.copy(camera.position).addScaledVector(fw, -back).addScaledVector(rt, fly ? 0 : 0.55); cam3.y += fly ? 0.9 : 0.35;
-    const g = groundY(cam3.x, cam3.z); if (isFinite(g)) cam3.y = Math.max(cam3.y, g * vex + 0.4);
-    camera.position.copy(cam3); camera.updateMatrixWorld(); return true;
+    tpLook = Math.abs(tpYaw) > 0.02 || Math.abs(tpPitch) > 0.02;
+    if (!tpLook) tgt3.copy(camera.position).addScaledVector(fw, -back).addScaledVector(rt, fly ? 0 : 0.55).addScaledVector(UP, lift);
+    else {
+      const a = yaw + tpYaw, hz = Math.cos(tpPitch) * back;
+      look3.set(ch.root.position.x, ch.root.position.y + 1.4, ch.root.position.z);
+      tgt3.set(look3.x - Math.sin(a) * hz, look3.y + lift + Math.sin(tpPitch) * back, look3.z + Math.cos(a) * hz);
+    }
+    const gC = groundY(tgt3.x, tgt3.z); if (isFinite(gC)) tgt3.y = Math.max(tgt3.y, gC * vex + 0.4);
+    if (cam3.distanceToSquared(tgt3) > 400 || !tpWarm) { cam3.copy(tgt3); tpWarm = true; } else cam3.lerp(tgt3, 1 - Math.exp(-dt * 14));
   }
+  function tpBefore() { if (!tpOn) return false; tpP.copy(camera.position); tpQ.copy(camera.quaternion); camera.position.copy(cam3); if (tpLook) camera.lookAt(look3); camera.updateMatrixWorld(); return true; }
   function tpAfter() { camera.position.copy(tpP); camera.quaternion.copy(tpQ); camera.updateMatrixWorld(); }
   function setTP(v, quiet) { tp = v; try { localStorage.setItem('sw.tp', v ? '1' : '0'); } catch (e) {} document.querySelectorAll('#tpSeg button').forEach(b => b.classList.toggle('on', (b.dataset.v === '1') === tp)); if (!quiet) toast(tp ? 'Third person' : 'First person', 1200); kick(); }
   addEventListener('keydown', e => { if (e.code !== 'KeyV' || e.repeat || e.target.closest?.('input,textarea,select') || !(mode === 'walk' || mode === 'fly')) return; setTP(!tp); });
-  // ---- "You" in the Multiplayer panel: body, gear, which ground vehicle ----
-  const segH = (id, opts, cur) => `<div class="seg" id="${id}" role="group">${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${v === cur ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-  const you = document.createElement('div');
-  you.innerHTML = `<div class="crewRow"><span class="k">You</span>${segH('meBody', [['m', 'Male'], ['f', 'Female']], ME.b)}</div>
-    <div class="crewRow"><span class="k">Gear</span>${segH('meGear', [['none', 'None'], ['camera', 'Camera'], ['clipboard', 'Clipboard'], ['pack', 'Backpack']], ME.g)}</div>
-    <div class="crewRow"><span class="k">Drive</span>${segH('meVeh', [['truck', 'Truck'], ['argo', 'Argo']], ME.veh)}</div>`;
-  $('mpName').insertAdjacentElement('afterend', you);
-  const mark = (id, v) => document.querySelectorAll(`#${id} button`).forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  // ---- the Crew panel: character, gear, camera on foot, vehicles and paint ----
+  const PAL = { truck: ['#f1f2ee', '#b9c0c4', '#24292d', '#c8332b', '#2f6fb3', '#3f6b3a'], argo: ['#5c625f', '#4f5b3a', '#c8332b', '#f2c300', '#2f6fb3', '#24292d'], heli: ['#d8453c', '#f1f2ee', '#f2c300', '#2f6fb3', '#ff7a1a', '#2b3136'] };
+  const grid = (id, opts, cur, cols) => `<div class="cgrid" id="${id}" role="group" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${String(v) === String(cur) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const pc = $('p_crew');
+  pc.insertAdjacentHTML('beforeend', `
+    <div class="clab">Character</div>${grid('meBody', [['m', 'Male'], ['f', 'Female']], ME.b, 2)}
+    <div class="clab">Gear</div>${grid('meGear', [['none', 'None'], ['camera', 'Camera'], ['clipboard', 'Clipboard'], ['pack', 'Backpack']], ME.g, 2)}
+    <div class="clab">Camera on foot <kbd>V</kbd></div>${grid('tpSeg', [[0, 'First person'], [1, 'Third person']], tp ? 1 : 0, 2)}
+    <div class="cnote">Third person: wheel to zoom, right-drag to look around you.</div>
+    <div class="clab">Vehicles</div>
+    ${[['truck', 'Truck'], ['argo', 'Argo'], ['heli', 'Heli']].map(([k, l]) => `<div class="cveh"><button type="button" class="cgo${k === 'heli' ? '' : ''}" data-go="${k}" title="${k === 'heli' ? 'Fly the helicopter' : 'Drive the ' + l}">${l}</button><div class="paintSw" data-k="${k}">${PAL[k].map(h => `<button type="button" data-h="${h}" style="background:${h}" aria-label="${l} paint ${h}" class="${h === ME.paint[k] ? 'on' : ''}"></button>`).join('')}</div></div>`).join('')}
+    <div class="cnote">Your choices stay in this browser. Everyone in the room sees your character and paint.</div>`);
+  const mark = (id, v) => document.querySelectorAll(`#${id} button`).forEach(b => b.classList.toggle('on', b.dataset.v === String(v)));
   $('meBody').onclick = e => { const b = e.target.closest('button'); if (!b) return; b.blur(); ME.b = b.dataset.v; mark('meBody', ME.b); saveMe(); MP.force?.(); };
   $('meGear').onclick = e => { const b = e.target.closest('button'); if (!b) return; b.blur(); ME.g = b.dataset.v; mark('meGear', ME.g); saveMe(); MP.force?.(); };
-  $('meVeh').onclick = e => { const b = e.target.closest('button'); if (!b || b.dataset.v === driveKind) return; b.blur(); setVehicle(b.dataset.v); };
-  function setVehicle(kind) {
-    ME.veh = kind; saveMe(); mark('meVeh', kind);
+  $('tpSeg').onclick = e => { const b = e.target.closest('button'); if (b) { b.blur(); setTP(b.dataset.v === '1'); } };
+  pc.addEventListener('click', e => {
+    const go = e.target.closest('[data-go]');
+    if (go) { go.blur(); const k = go.dataset.go; if (!T) return toast('Load an area first', 1500); if (k === 'heli') setMode('heli'); else { if (k !== driveKind) setVehicle(k, true); setMode('drive'); } LAYOUT.close?.(); return; }
+    const b = e.target.closest('.paintSw button'), w = e.target.closest('.paintSw'); if (!b || !w) return; b.blur();
+    const k = w.dataset.k; ME.paint[k] = b.dataset.h; saveMe(); w.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    if (k === 'heli') heliModel.setPaint(b.dataset.h); else if (k === driveKind) truckModel.setPaint(b.dataset.h);
+    MP.force?.(); kick();
+  });
+  function setVehicle(kind, quiet) {
+    ME.veh = kind; saveMe();
     const old = truck; buildTruckModel(kind); inV = null;
     if (old && old.T === T) { truck = spawnTruck(old.pos.x, old.pos.z, old.yaw); if (truck) { truck.T = T; poseTruck(truck); } }
-    toast(kind === 'argo' ? 'Argo 8×8: slower, turns tight, climbs anything' : 'Pickup truck', 1800); MP.force?.(); kick();
+    markModes(); if (mode === 'drive') $('readTitle').textContent = kind === 'argo' ? 'Argo' : 'Truck';
+    if (!quiet) toast(kind === 'argo' ? 'Argo 8×8: slower, turns tight, climbs anything' : 'Pickup truck', 1800); MP.force?.(); kick();
   }
-  // ---- paint, in Settings ----
-  const PAL = { truck: ['#f1f2ee', '#b9c0c4', '#24292d', '#c8332b', '#2f6fb3', '#3f6b3a'], heli: ['#d8453c', '#f1f2ee', '#f2c300', '#2f6fb3', '#ff7a1a', '#2b3136'], argo: ['#5c625f', '#4f5b3a', '#c8332b', '#f2c300', '#2f6fb3', '#24292d'] };
-  const pg = $('p_set');
-  if (pg) {
-    const box = document.createElement('div'); box.className = 'group';
-    box.innerHTML = Object.entries({ truck: 'Truck', heli: 'Heli', argo: 'Argo' }).map(([k, l]) => `<div class="crewRow"><span class="k">${l}</span><div class="paintSw" data-k="${k}">${PAL[k].map(h => `<button type="button" data-h="${h}" style="background:${h}" aria-label="${l} paint ${h}" class="${h === ME.paint[k] ? 'on' : ''}"></button>`).join('')}</div></div>`).join('');
-    const cv = document.createElement('div'); cv.className = 'group';
-    cv.innerHTML = `<div class="crewRow"><span class="k">On foot</span><div class="seg" id="tpSeg" role="group" aria-label="Walk and fly camera"><button type="button" data-v="0" class="${tp ? '' : 'on'}">First person</button><button type="button" data-v="1" class="${tp ? 'on' : ''}">Third person</button></div></div>`;
-    cv.onclick = e => { const b = e.target.closest('button'); if (b) { b.blur(); setTP(b.dataset.v === '1'); } };
-    pg.appendChild(cv);
-    const hd = document.createElement('div'); hd.className = 'stat'; hd.textContent = 'Vehicle paint'; pg.appendChild(hd); pg.appendChild(box);
-    box.onclick = e => { const b = e.target.closest('button'), w = e.target.closest('.paintSw'); if (!b || !w) return; b.blur(); const k = w.dataset.k; ME.paint[k] = b.dataset.h; saveMe();
-      w.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
-      if (k === 'heli') heliModel.setPaint(b.dataset.h); else if (k === driveKind) truckModel.setPaint(b.dataset.h);
-      MP.force?.(); kick(); };
+  // ---- third person: wheel zoom, right-drag to orbit around me (eases back behind when I move) ----
+  let tpDist = 4.2, tpYaw = 0, tpPitch = 0, tpDrag = null, tpInput = 0;
+  const cv = renderer.domElement, onFootTP = () => tp && (mode === 'walk' || mode === 'fly') && !!T;
+  cv.addEventListener('wheel', e => { if (!onFootTP()) return; e.preventDefault(); tpDist = Math.min(30, Math.max(1.6, tpDist * (e.deltaY > 0 ? 1.12 : 1 / 1.12))); tpInput = performance.now(); kick(); }, { passive: false });
+  cv.addEventListener('contextmenu', e => { if (onFootTP()) e.preventDefault(); });
+  cv.addEventListener('pointerdown', e => { if (e.button === 2 && onFootTP()) { tpDrag = [e.clientX, e.clientY]; e.preventDefault(); } });
+  addEventListener('pointerup', e => { if (e.button === 2) tpDrag = null; });
+  addEventListener('pointermove', e => { if (!tpDrag) return; tpYaw -= (e.clientX - tpDrag[0]) * 0.006; tpPitch = Math.max(-0.5, Math.min(1.2, tpPitch + (e.clientY - tpDrag[1]) * 0.004)); tpDrag = [e.clientX, e.clientY]; tpInput = performance.now(); kick(); });
+  function pinAnim() { if (tpOn && ch) ch.dropPin(() => {}); }
+  // ---- heli panel: refresh the glass cockpit ~10× a second while flying ----
+  let panT = 0;
+  function heliPanel(dt) {
+    if (mode !== 'heli' || !heli || !heliModel || (panT -= dt) > 0) return; panT = 0.1;
+    const s = heli, kt = Math.hypot(s.vel.x, s.vel.z) * 1.944, g = groundY(s.pos.x, s.pos.z), alt = s.pos.y - HELI.skidH;
+    heliModel.parts.panel.draw({ pitch: s.pitch, roll: s.roll, kt, alt: alt + T.z0, agl: isFinite(g) ? alt - g : 0, hdg: s.yaw * 180 / Math.PI, vs: s.vel.y,
+      nr: 100, tq: Math.min(110, 18 + kt * 0.45 + Math.max(0, s.vel.y) * 6), E: s.pos.x + T.cx, N: T.cy - s.pos.z });
   }
-  return { frame, profile, setVehicle, tpBefore, tpAfter, setTP, get tp() { return tp; }, get ch() { return ch; } };
+  return { frame, profile, setVehicle, tpBefore, tpAfter, setTP, pinAnim, get tp() { return tp; }, get ch() { return ch; } };
 })();
 
 // ======================================================================
@@ -6252,7 +6361,7 @@ const PINS = (() => {
     if (!isFinite(z)) return toast('No ground here to pin', 1500);
     const me = $('mpName').value.trim() || 'Me';
     const p = add({ E, N, z, by: MP.active ? me : 'Me', color: (MP.active && MP.color) || '#f2c300' });
-    mySeq++; lastMine = [mySeq, Math.round(E * 100) / 100, Math.round(N * 100) / 100, Math.round(z * 100) / 100]; MP.force?.();
+    MYCREW.pinAnim(); mySeq++; lastMine = [mySeq, Math.round(E * 100) / 100, Math.round(N * 100) / 100, Math.round(z * 100) / 100]; MP.force?.();
     toast(`Pin ${p.n} · E ${E.toFixed(1)} N ${N.toFixed(1)} · ${z.toFixed(1)} m`, 2200); navigator.vibrate?.(12);
   }
   function addRemote(key, by, color, E, N, z) { if (list.some(p => p.key === key)) return; add({ key, by, color, E, N, z }); }
@@ -6834,75 +6943,12 @@ const PHOTOS = (() => {
 //  the helicopter lifts, the camera rides behind it, then eases into the cockpit.
 // ======================================================================
 const START = (() => {
-  const el = $('start');
-  if (!el) return { open: false };
+  // no start screen: the tool opens on the full map (Load LiDAR is in the bar); the first area you load, you start
+  // walking from its middle (nearest real ground for corridors)
   let rejoin = false; try { rejoin = !!sessionStorage.getItem('sw.mproom'); } catch (e) {}
-  if (Q.get('room') || Q.get('area') || Q.get('nostart') === '1' || rejoin) { el.remove(); return { open: false }; }
-  const body = document.body; body.classList.add('starting');
-  let open = true;
-  // loader: a LiDAR "scan" — a sweep line passes over a dark grid while headers are read; once the index is in, your tile
-  // footprints light up in teal (the map's coverage colour) as the sweep crosses them
-  const cv = $('sScan'), g = cv.getContext('2d'), W = cv.width, Hh = cv.height;
-  let shownP = 0, target = 0, done = false, raf = 0, sweep = 0, revealT0 = 0, rects = null;
-  function layout() {
-    const b = INDEX.bounds, pad = 18, sx = (W - pad * 2) / (b.x1 - b.x0), sy = (Hh - pad * 2) / (b.y1 - b.y0), k = Math.min(sx, sy);
-    const ox = (W - (b.x1 - b.x0) * k) / 2, oy = (Hh - (b.y1 - b.y0) * k) / 2;
-    rects = INDEX.tiles.map(t => [ox + (t.x0 - b.x0) * k, oy + (b.y1 - t.y1) * k, Math.max(2.5, (t.x1 - t.x0) * k), Math.max(2.5, (t.y1 - t.y0) * k)]);
-    rects.sort((a, b) => a[0] - b[0]);
-  }
-  function paint(now) {
-    if (!$('sScan')) { raf = 0; return; }
-    if (!done && target < 0.9) target = Math.min(0.9, target + 0.0015);        // creeps while we wait on the disk
-    shownP += (target - shownP) * 0.12; if (Math.abs(target - shownP) < 0.002) shownP = target;
-    g.fillStyle = '#0b1115'; g.fillRect(0, 0, W, Hh);
-    g.strokeStyle = 'rgba(255,255,255,.05)'; g.lineWidth = 1;                // survey grid
-    for (let x = 0; x <= W; x += 32) { g.beginPath(); g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, Hh); g.stroke(); }
-    for (let y = 0; y <= Hh; y += 32) { g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(W, y + 0.5); g.stroke(); }
-    let sx;
-    if (rects) {                                                              // tiles revealed by one west → east pass
-      const u = Math.min(1, (now - revealT0) / 1400); sx = u * (W + 40) - 20;
-      for (const r of rects) if (r[0] < sx) { const age = Math.min(1, (sx - r[0]) / 90);
-        g.fillStyle = `rgba(79,209,197,${0.28 + 0.5 * (1 - age)})`; g.fillRect(r[0], r[1], r[2], r[3]); }
-      if (u >= 1) { g.strokeStyle = 'rgba(79,209,197,.9)'; g.lineWidth = 1; for (const r of rects) g.strokeRect(r[0] + 0.5, r[1] + 0.5, r[2] - 1, r[3] - 1); }
-      if (u >= 1 && shownP >= 0.999) { $('sPct').textContent = '100%'; raf = 0; return; }
-    } else { sweep = (sweep + 7) % (W + 60); sx = sweep - 30; }
-    const gr = g.createLinearGradient(sx - 40, 0, sx, 0); gr.addColorStop(0, 'rgba(79,209,197,0)'); gr.addColorStop(1, 'rgba(79,209,197,.35)');
-    g.fillStyle = gr; g.fillRect(sx - 40, 0, 40, Hh); g.fillStyle = '#9ff3ea'; g.fillRect(sx, 0, 1.5, Hh);
-    const pc = Math.round(shownP * 100);
-    $('sPct').textContent = pc + '%'; $('sBarI').style.width = pc + '%'; $('sBar').setAttribute('aria-valuenow', pc);
-    raf = requestAnimationFrame(paint);
-  }
-  function loaderOn() { $('sLoader').classList.add('on'); $('sLoader').classList.remove('done'); done = false; rects = null; $('sLbl').textContent = 'Indexing LiDAR'; if (!raf) raf = requestAnimationFrame(paint); }
-  function rooted() {
-    done = true; target = 1; layout(); revealT0 = performance.now(); if (!raf) raf = requestAnimationFrame(paint);
-    $('sLoader').classList.add('on', 'done'); $('sLbl').textContent = 'Ready';
-    $('sFoot').textContent = `${INDEX.tiles.length.toLocaleString()} tiles · ${INDEX.label}`;
-    $('sGo').setAttribute('aria-disabled', 'false'); $('sGo').classList.add('ready');
-  }
-  // the folder pickers are the tool's own; their progress messages drive the loader while the start screen is up
-  const busy0 = busy;
-  busy = msg => {
-    busy0(msg);
-    if (!open) return;
-    if (msg) { loaderOn(); const m = /(\d+)\s*\/\s*(\d+)/.exec(msg); if (m) target = Math.max(target, 0.1 + 0.8 * (+m[1] / Math.max(1, +m[2]))); $('sFoot').textContent = msg; }
-    else if (INDEX) rooted();
-  };
-  $('sLoad').onclick = e => { e.currentTarget.blur(); $('openFolder').click(); };
-  setTimeout(() => { const r = $('reopen'); if (!r.classList.contains('hidden')) { const b = $('sReopen'); b.textContent = r.textContent; b.classList.remove('hidden'); b.onclick = e => { e.currentTarget.blur(); r.click(); }; } }, 400);
-  function leave() {
-    if (!open) return; open = false;
-    el.classList.add('leaving'); body.classList.remove('starting');
-    setTimeout(() => { try { window.__hero && window.__hero.stop(); } catch (e) {} el.remove(); resize(); }, 950);
-  }
-  $('sSkip').onclick = () => leave();
-  $('sGo').onclick = e => {
-    e.preventDefault();
-    if (!INDEX) { $('openFolder').click(); return; }
-    leave(); walkNext = true;
-    setTimeout(() => { toggleBig(true); setTimeout(() => { map.invalidateSize(); miniFit(); }, 120); toast('Click the map to drop a pin, then Go. You start walking in the middle of that area.', 5000); }, 300);
-  };
-  // the first area loaded after START: walk from the middle of the LiDAR there (nearest real ground for corridors)
-  let walkNext = false;
+  if (Q.get('room') || Q.get('area') || rejoin) return { open: false, leave() {} };
+  let walkNext = true;
+  if (Q.get('nostart') !== '1') setTimeout(() => { toggleBig(true); setTimeout(() => { map.invalidateSize(); miniFit(); }, 120); }, 250);
   const la0 = loadArea;
   loadArea = async (...args) => {
     const r = await la0(...args);
@@ -6913,7 +6959,7 @@ const START = (() => {
     }
     return r;
   };
-  return { get open() { return open; }, leave };
+  return { open: false, leave() {} };
 })();
 
 window.__slopeWalk = { busy: m => busy(m), CREW, MYCREW, PINS, ME, get truckModel() { return truckModel; }, get heliModel() { return heliModel; }, get driveKind() { return driveKind; }, orbit, PHOTOS, MP, AREA, JUMP, TP, get mode() { return mode; }, get truck() { return truck; }, get heli() { return heli; }, HELI, stepHeli, TRK, stepTruck, spawnTruck, groundY: (x, z) => groundY(x, z), setMode, renderer, pick, scene, cam: camera, parseGo, contourGroup, heightAt, get mesh() { return mesh; }, get T() { return T; }, get SITES() { return SITES; }, get INDEX() { return INDEX; }, indexEntries, goSite, loadArea, loadKmz };
