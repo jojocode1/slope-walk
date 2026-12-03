@@ -116,7 +116,7 @@
   #more{position:absolute;top:calc(100% + 6px);left:0;display:flex;flex-direction:column;align-items:stretch;gap:6px;
         background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.35);z-index:6}
   #todBtn.on{border-color:var(--acc);color:var(--acc)}
-  #waterBtn,#rainBtn,#todBtn{font-size:14px;line-height:1;padding:6px 9px;background:var(--panel);border:1px solid var(--line);border-radius:9px;min-width:34px}
+  #waterBtn,#rainBtn,#snowBtn,#todBtn{font-size:14px;line-height:1;padding:6px 9px;background:var(--panel);border:1px solid var(--line);border-radius:9px;min-width:34px}
   #waterBtn.on{border-color:#4aa8ff;color:#4aa8ff}
   #rainBtn.on{border-color:#9fb8d0;color:#9fb8d0}
   #patrolGrp select{max-width:190px}
@@ -468,10 +468,11 @@
   .tb.down{background:rgba(79,209,197,.35)!important;border-color:#4fd1c5!important}
   #pingBtn svg.i,#sayBtn svg.i,#pinBtn svg.i,#tapeBtn svg.i{width:18px;height:18px}
   #pinBtn svg{color:#ffd27a}
-  #wkRec.rec{background:rgba(255,80,70,.25);border-color:#ff6b5e;color:#ffd3cf}
+  #wkRec.rec{background:rgba(155,225,93,.25);border-color:#9be15d;color:#e6ffd2}
   #wkList .pn button{margin-left:2px}
   #wkBar{position:fixed;left:50%;bottom:62px;transform:translateX(-50%);z-index:35;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:14px;width:min(640px,calc(100vw - 24px));box-sizing:border-box;
     background:rgba(14,20,25,.82);border:1px solid rgba(255,255,255,.16);border-top:3px solid #9be15d;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#eef2f4;font-size:12.5px}
+  #wkBar{width:auto}
   #wkBar #wbName{max-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
   #wkBar input[type=range]{flex:1;min-width:60px} #wkBar #wbT{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mute)}
   #wkBar button,#wkBar select{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);color:#eef2f4;border-radius:8px;padding:4px 8px;font:inherit;font-size:12px}
@@ -516,6 +517,9 @@
   #pinList .pn .t{flex:1;min-width:0}
   #pinList .pn .s{color:var(--mute);font-size:11px}
   #pinList .pn{cursor:pointer}
+  #pinHover{position:fixed;z-index:38;pointer-events:none;max-width:220px;padding:7px 10px;border-radius:11px;background:rgba(14,20,25,.85);border:1px solid rgba(255,255,255,.18);color:#eef2f4;font-size:12px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+  #pinHover img{display:block;width:100%;max-height:110px;object-fit:cover;border-radius:7px;margin-top:5px}
+  #pinHover .k{color:var(--mute);font-size:11px;margin-top:3px}
   #pinList .pn:hover{background:rgba(255,255,255,.05)}
   #pinCard{position:fixed;left:50%;bottom:62px;transform:translateX(-50%);z-index:40;width:min(440px,calc(100vw - 24px));padding:12px 14px 12px;border-radius:16px;
     background:rgba(14,20,25,.82);border:1px solid rgba(255,255,255,.16);border-top:3px solid var(--tc,#f2c300);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#eef2f4;font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
@@ -581,7 +585,7 @@
   #busy{background:rgba(8,12,16,.55)!important;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
   #busy > div{background:none!important;border:0!important;min-width:0!important;display:grid;justify-items:center;gap:18px;padding:0!important}
   #busyCv{width:220px;height:150px}
-  #busy #busyT{border:0;padding:0;min-width:0;font:500 14px/1 'Inter Tight',system-ui,sans-serif;letter-spacing:.02em;background:linear-gradient(90deg,#8f9ba2 0%,#8f9ba2 35%,#fff 50%,#8f9ba2 65%,#8f9ba2 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:busyShine 1.8s linear infinite}
+  #busy #busyT{border:0;padding:0 2px 2px;min-width:0;font:500 14px/1.5 'Inter Tight',system-ui,sans-serif;letter-spacing:.02em;background:linear-gradient(90deg,#8f9ba2 0%,#8f9ba2 35%,#fff 50%,#8f9ba2 65%,#8f9ba2 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:busyShine 1.8s linear infinite}
   @media(max-width:1180px){#top .gb .t{display:none}#top .gb{padding:0 11px}}
   @keyframes busyShine{from{background-position:120% 0}to{background-position:-130% 0}}
   /* ===== map: dark survey look, pin + Go card, peel a corner to put it away ===== */
@@ -590,6 +594,8 @@
   .leaflet-control-zoom{display:none!important}
   #mapOv .mapBtns{bottom:12px;left:12px;right:auto!important}
   .swPin{filter:drop-shadow(0 6px 8px rgba(0,0,0,.55))}
+  .leaflet-tooltip.swSel{background:rgba(16,22,27,.78);color:#e6ecef;border:1px solid rgba(79,209,197,.6);border-radius:999px;padding:4px 10px;font:600 12px system-ui,Segoe UI,sans-serif;box-shadow:0 8px 20px -10px #000}
+  .leaflet-tooltip.swSel::before{display:none}
   .leaflet-popup.swGo .leaflet-popup-content-wrapper{background:rgba(16,22,27,.66);color:#e6ecef;border:1px solid rgba(255,255,255,.18);border-radius:999px;box-shadow:0 10px 24px -12px #000;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:0}
   .leaflet-popup.swGo .leaflet-popup-tip{background:rgba(16,22,27,.66)}
   .leaflet-popup.swGo .leaflet-popup-content{margin:4px;min-width:0;width:auto!important;font:12px/1 system-ui,Segoe UI,sans-serif}
@@ -616,7 +622,7 @@
   /* a little colour on the icons (text stays white) */
   #tLidar svg{color:#5fe0d2} #tMap svg{color:#8fdcae} #tView svg{color:#b5e48c} #tWx svg{color:#86c9ff} #tSites svg{color:#ff9f8a}
   #tPhotos svg{color:#ffd27a} #tCrew svg{color:#f2c300} #tMp svg{color:#c9a7ff} #pingBtn svg{color:#ff8f80} #sayBtn svg{color:#9fd4ff} #tSet svg{color:#cfd8dc}
-  #rainBtn svg{color:#86c9ff} #snowBtn svg{color:#e8f3ff} #snowBtn.on{border-color:#e8f3ff} #todBtn svg{color:#ffcf6b}
+  #rainBtn svg{color:#86c9ff} #snowBtn svg{color:#e8f3ff} #snowBtn.on{border-color:#cfe6ff;color:#cfe6ff} #todBtn svg{color:#ffcf6b}
   #p_mp #mpLive .row button svg{color:#c9a7ff} #p_mp #mpLive .row button.danger svg{color:#ffb4a8}
   .seg button svg.i{color:inherit}
   #busy{opacity:0;transition:opacity .25s ease}
@@ -799,7 +805,7 @@
     <input type="range" id="rain" min="0" max="100" step="5" value="50" style="width:110px">
     <span id="rainV">Moderate</span>
   </div>
-  <button id="snowBtn" title="Snow: falling snow and snow cover that settles on gentle ground and leaves steep faces bare"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v16M3.1 6l13.8 8M3.1 14l13.8-8M8 3.5l2 1.6 2-1.6M8 16.5l2-1.6 2 1.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <button id="snowBtn" title="Snow: falling snow and snow cover that settles on gentle ground and leaves steep faces bare"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 11a3.5 3.5 0 0 1 .5-7 4.5 4.5 0 0 1 8.6 1.4A3 3 0 0 1 14.5 11z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><g fill="currentColor"><circle cx="6" cy="14.5" r="1.1"/><circle cx="10" cy="16.5" r="1.1"/><circle cx="14" cy="14.5" r="1.1"/><circle cx="8" cy="18.6" r=".9"/><circle cx="12.2" cy="18.8" r=".9"/></g></svg></button>
   <div class="group hidden" id="snowGrp" title="Snowfall and how much snow lies on the ground">
     <label>Snowfall</label><input type="range" id="snowFall" min="0" max="100" step="5" value="45" style="width:90px"><span id="snowFallV">Moderate</span>
     <label style="margin-left:8px">Cover</label><input type="range" id="snowCover" min="0" max="100" step="5" value="60" style="width:90px"><span id="snowCoverV">60%</span>
@@ -1338,6 +1344,7 @@ const orbit = new OrbitControls(camera, renderer.domElement);
 orbit.enableDamping = true;
 orbit.maxPolarAngle = Math.PI * 0.495;
 orbit.screenSpacePanning = false;
+if (!matchMedia('(pointer: coarse)').matches) { orbit.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }; orbit.zoomToCursor = true; }   // like Google Earth: grab the ground; Shift/Ctrl+drag also rotates
 const plc = new PointerLockControls(camera, document.body);
 
 function vw() { return view.clientWidth; } function vh() { return view.clientHeight; }
@@ -1428,6 +1435,7 @@ async function indexEntries(entries, label) {
   markCoverage();
   miniFit();
   busy(null);
+  if (!T && !document.body.classList.contains('mp-guest') && new URLSearchParams(location.search).get('nostart') !== '1') { toggleBig(true); setTimeout(() => { map.invalidateSize(); miniFit(); }, 140); }   // open the big map on the LiDAR
 }
 
 function tilesIn(x0, y0, x1, y1) {
@@ -2564,39 +2572,29 @@ map.on('mousemove', e => {
   if (!map.hasLayer(hoverSq)) hoverSq.addTo(map);
 });
 map.on('mouseout', () => map.removeLayer(hoverSq));
-// pick a spot: click drops a pin (or moves it), drag the pin to fine-tune; the square shows what will load; Go loads it
+// pick a spot: click on LiDAR selects the square, click inside it again (or double-click) loads it; dragging still pans
 const PIN = (() => {
-  const icon = L.divIcon({ className: 'swPin', iconSize: [30, 40], iconAnchor: [15, 38], popupAnchor: [0, -38],
-    html: '<svg width="30" height="40" viewBox="0 0 30 40"><path d="M15 39s13-12.6 13-23A13 13 0 0 0 2 16c0 10.4 13 23 13 23z" fill="#fff" stroke="#1d2a31" stroke-width="1.2"/><circle cx="15" cy="15.5" r="4.6" fill="#1d2a31"/></svg>' });
-  const sq = L.polygon([], { color: '#4fd1c5', weight: 2, fill: true, fillColor: '#4fd1c5', fillOpacity: 0.12, interactive: false });
-  let mk = null, pop = null, here = false;
-  function card(E, N) {
-    const R = +$('radius').value, has = tilesIn(E - R, N - R, E + R, N + R).length > 0;
-    if (here) return `<div class="swGoCard here">You're here</div>`;
-    if (!has) return `<div class="swGoCard none">No LiDAR here</div>`;
-    const opts = [...$('radius').options].map(o => `<option value="${o.value}"${o.value == $('radius').value ? ' selected' : ''}>${o.textContent}</option>`).join('');
-    return `<div class="swGoCard"><select class="rad" aria-label="Area size">${opts}</select><button class="go" type="button">Go</button></div>`;
-  }
-  function refresh() {
-    if (!mk) return; const { lat, lng } = mk.getLatLng(), [E, N] = utm(lat, lng), R = +$('radius').value;
+  const sq = L.polygon([], { color: '#4fd1c5', weight: 2, fill: true, fillColor: '#4fd1c5', fillOpacity: 0.16, interactive: false });
+  const tip = L.tooltip({ permanent: true, direction: 'top', className: 'swSel', offset: [0, -4], interactive: false });
+  let sel = null, at = null;
+  function show(E, N, msg) {
+    const R = +$('radius').value; at = [E, N];
     sq.setLatLngs(sqLatLngs(E, N, R)); if (!map.hasLayer(sq)) sq.addTo(map);
-    if (!pop) pop = L.popup({ className: 'swGo', closeButton: false, autoClose: false, closeOnClick: false, autoPan: true, offset: [0, -4] });
-    pop.setLatLng(mk.getLatLng()).setContent(card(E, N)); if (!map.hasLayer(pop)) pop.openOn(map);
-    const el = pop.getElement(); if (!el) return;
-    if (!el.querySelector('.go')) { L.DomEvent.disableClickPropagation(el); return; }
-    el.querySelector('.rad').onchange = e => { $('radius').value = e.target.value; refresh(); };
-    el.querySelector('.go').onclick = async () => { if (!INDEX) return; if (document.body.classList.contains('bigmap')) toggleBig(false); hide(); await loadArea(E, N, +$('radius').value); };
-    L.DomEvent.disableClickPropagation(el);
+    tip.setLatLng(ll(E, N + R)).setContent(msg); if (!map.hasLayer(tip)) tip.addTo(map);
   }
+  const covered = (E, N) => { const R = +$('radius').value; return tilesIn(E - R, N - R, E + R, N + R).length > 0; };
+  async function go(E, N) { if (loading) return; hide(); if (goMarker) { map.removeLayer(goMarker); goMarker = null; } if (document.body.classList.contains('bigmap')) toggleBig(false); await loadArea(E, N, +$('radius').value); }
   function place(latlng, isHere) {
-    here = !!isHere; if (goMarker) { map.removeLayer(goMarker); goMarker = null; }   // the pin replaces the go-to dot
-    if (!mk) { mk = L.marker(latlng, { icon, draggable: true, autoPan: true, keyboard: false }).addTo(map);
-      mk.on('drag', () => { const { lat, lng } = mk.getLatLng(), [E, N] = utm(lat, lng); sq.setLatLngs(sqLatLngs(E, N, +$('radius').value)); if (pop) map.closePopup(pop); });
-      mk.on('dragstart', () => { here = false; }); mk.on('dragend', refresh); }
-    else mk.setLatLng(latlng);
-    map.removeLayer(hoverSq); refresh();
+    const [E, N] = utm(latlng.lat ?? latlng[0], latlng.lng ?? latlng[1]), R = +$('radius').value;
+    if (isHere) { sel = null; return show(E, N, "You're here"); }
+    if (sel && Math.abs(E - sel[0]) < R && Math.abs(N - sel[1]) < R) return go(sel[0], sel[1]);
+    if (!covered(E, N)) { hide(); return toast('No LiDAR here', 1200); }
+    sel = [E, N]; map.removeLayer(hoverSq); show(E, N, 'Click again to load');
   }
-  function hide() { if (mk) { map.removeLayer(mk); mk = null; } if (pop) { map.closePopup(pop); pop = null; } map.removeLayer(sq); }
+  function hide() { sel = null; at = null; map.removeLayer(sq); map.removeLayer(tip); }
+  function refresh() { if (at) show(at[0], at[1], sel ? 'Click again to load' : "You're here"); }
+  map.doubleClickZoom.disable();
+  map.on('dblclick', e => { if (!INDEX) return; const [E, N] = utm(e.latlng.lat, e.latlng.lng); if (covered(E, N)) go(E, N); });
   return { place, hide, refresh, here: () => { if (T) place(ll((T.x0 + T.x1) / 2, (T.y0 + T.y1) / 2), true); } };
 })();
 map.on('click', e => {
@@ -2871,11 +2869,11 @@ $('vex').oninput = e => {
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { b.blur(); if (b.dataset.veh && b.dataset.veh !== driveKind) MYCREW.setVehicle(b.dataset.veh, true); setMode(b.dataset.mode); });   // blur: Space/Enter must drive, not re-click
 
 const HELP = {
-  orbit: '<b>Drag</b> rotate · <b>Right-drag</b> pan · <b>Wheel</b> zoom · <b>Double-click</b> terrain to walk · <b>M</b> map · <b>/</b> go to',
-  walk: '<b>Click</b> to look · <b>WASD</b> run · <b>Shift</b> sprint · <b>Space</b> jump · <b>V</b> 3rd person · <b>L</b> headlamp · <b>Esc</b> release mouse · crosshair reads slope',
-  fly: '<b>Click</b> to look · <b>WASD</b> move · <b>Space/C</b> up/down · <b>Shift</b> fast · <b>V</b> 3rd person · <b>L</b> headlamp · <b>Esc</b> release mouse',
-  heli: '<b>Space/C</b> climb / descend (<b>Shift+C</b> fast) · <b>W/S</b> forward / back · <b>A/D</b> sideways · <b>Q/E</b> turn · <b>Shift</b> fast · <b>Drag</b> look · <b>Wheel</b> zoom · <b>V</b> camera (chase / high / cockpit / belly) · <b>L</b> searchlight · <b>P</b> patrol · <b>E</b> get out (landed) · <b>R</b> set down',
-  drive: '<b>W/S</b> gas / brake–reverse · <b>A/D</b> steer · <b>Space</b> handbrake · <b>Drag</b> look around · <b>Wheel</b> zoom · <b>C</b> camera · <b>L</b> lights · <b>E</b> get out · <b>R</b> reset',
+  orbit: '<b>Drag</b> pan · <b>Right-drag</b> rotate · <b>Wheel</b> zoom · <b>Double-click</b> walk here',
+  walk: '<b>WASD</b> move · <b>Click</b> mouse look · <b>Space</b> jump · <b>V</b> view · <b>F</b> pin · <b>T</b> tape',
+  fly: '<b>WASD</b> fly where you look · <b>Space/C</b> up/down · <b>Shift</b> fast · <b>V</b> view',
+  heli: '<b>WASD</b> move · <b>Q/E</b> turn · <b>Space/C</b> up/down · <b>V</b> view · <b>E</b> exit',
+  drive: '<b>W/S</b> gas/brake · <b>A/D</b> steer · <b>Space</b> handbrake · <b>C</b> view · <b>E</b> exit',
 };
 const HELP_PAD = {
   orbit: '<svg class="ico" viewBox="0 0 24 16" aria-hidden="true"><path d="M6 2h12a5 5 0 0 1 4.6 7l-1.4 3.4a2.6 2.6 0 0 1-4.3.7L15 11H9l-1.9 2.1a2.6 2.6 0 0 1-4.3-.7L1.4 9A5 5 0 0 1 6 2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M6.5 5.5v3M5 7h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="16.5" cy="6" r="1" fill="currentColor"/><circle cx="18.5" cy="8" r="1" fill="currentColor"/></svg> <b>Left stick</b> pan · <b>Right stick</b> rotate · <b>LT/RT</b> zoom · <b>A</b> walk · <b>◀▶</b> sites · <b>Y</b> map',
@@ -2942,7 +2940,16 @@ function groundWalker(force, extra = 0) {
   else if (force && extra) camera.position.y = gy + extra;
   else if (mode === 'fly') camera.position.y = Math.max(camera.position.y, gy);
 }
-renderer.domElement.addEventListener('click', () => { if (!TOUCH && (mode === 'walk' || mode === 'fly') && !plc.isLocked) plc.lock(); });
+let dragLook = null;
+renderer.domElement.addEventListener('pointerdown', e => { if (TOUCH || e.button !== 0 || plc.isLocked || !(mode === 'walk' || mode === 'fly')) return; dragLook = { x: e.clientX, y: e.clientY, moved: false }; });
+addEventListener('pointermove', e => {
+  if (!dragLook || plc.isLocked) return;
+  const dx = e.clientX - dragLook.x, dy = e.clientY - dragLook.y; if (!dragLook.moved && Math.hypot(dx, dy) < 4) return;
+  dragLook.moved = true; dragLook.x = e.clientX; dragLook.y = e.clientY;
+  euler.setFromQuaternion(camera.quaternion); euler.y -= dx * 0.0035; euler.x = Math.max(-1.45, Math.min(1.45, euler.x - dy * 0.0035)); camera.quaternion.setFromEuler(euler); kick();
+});
+addEventListener('pointerup', () => { if (dragLook) setTimeout(() => { dragLook = null; }, 0); });
+renderer.domElement.addEventListener('click', () => { if (!TOUCH && (mode === 'walk' || mode === 'fly') && !plc.isLocked && !(dragLook && dragLook.moved)) plc.lock(); });
 renderer.domElement.addEventListener('dblclick', e => {
   if (mode !== 'orbit' || !T) return;
   const r = renderer.domElement.getBoundingClientRect();
@@ -3215,13 +3222,14 @@ function makeCharacter({ hat = HATS[0], seed = 1, variety = false, body: kind = 
     // ---- flying: hover upright with the cape hanging; at speed, lie out flat, fist forward, cape streaming and flapping ----
     body.rotation.x = 0; body.position.z = 0; cape[0].visible = s.fly > .02;
     if (s.fly > .01) {
-      const f = s.fly, sup = f * Math.min(1, s.spd / 5), A = 1.35 * sup, mix = (o, v, k) => o + (v - o) * k;
+      const f = s.fly; s.sup = ease(s.sup || 0, f * Math.min(1, s.spd / 5), 2.5, dt); s.cph = ((s.cph || 0) + dt * (3.5 + 4.5 * s.sup)) % 628;   // eased: no snapping when speed jitters
+      const sup = s.sup, A = 1.35 * sup, mix = (o, v, k) => o + (v - o) * k;
       body.rotation.x = A; body.position.z = -.9 * Math.sin(A); body.position.y += .9 * (1 - Math.cos(A)) + Math.sin(s.t * 2.2) * .05 * f;
       armR.rotation.x = mix(armR.rotation.x, -2.95, sup); armR.rotation.z = mix(armR.rotation.z, .3 * (1 - sup), f);
       armL.rotation.x = mix(armL.rotation.x, -.25 * sup, f); armL.rotation.z = mix(armL.rotation.z, -.3 * (1 - sup), f);
       legL.rotation.x = mix(legL.rotation.x, .06 + Math.sin(s.t * 2.6) * .1 * (1 - sup), f); legR.rotation.x = mix(legR.rotation.x, -.02 - Math.sin(s.t * 2.6) * .1 * (1 - sup), f);
       head.rotation.x = mix(head.rotation.x, -.95 * sup, f);
-      for (let i = 0; i < 3; i++) cape[i].rotation.x = (i ? .1 * sup : .14 + .3 * sup) + Math.sin(s.t * (5 + 9 * sup) - i * 1.1) * (.05 + .16 * sup);
+      for (let i = 0; i < 3; i++) cape[i].rotation.x = (i ? .1 * sup : .14 + .3 * sup) + Math.sin(s.cph - i * .9) * (.04 + .09 * sup) * (1 + .35 * i);   // a ripple running down the cape
     }
     // ---- gestures: one-shot poses layered on top, faded in and out ----
     if (s.g) {
@@ -3292,7 +3300,7 @@ function makeTruck({ paint = '#f1f2ee', stripe = '#3aa0e0' } = {}) {
     [2.08, .24, .3, 0, .6, -2.98, K], [2.06, .2, .24, 0, .6, 3.0, K], [.9, .06, .3, 0, .72, 3.06, S],
     [1.9, .24, 1.95, 0, 1.45, -.35, W], ...[-1.28, -.38, .58].flatMap(z => [[.09, .62, .09, -.93, 1.88, z, W], [.09, .62, .09, .93, 1.88, z, W]]),
     [.09, .62, .09, 0, 1.88, -1.3, W], [1.92, .1, 2.0, 0, 2.24, -.37, W],
-    [1.2, .1, .26, 0, 2.34, -.95, K], ...[-.42, -.14, .14, .42].map(x => [.24, .08, .2, x, 2.41, -.95, '#ffb020']),
+    [1.2, .1, .26, 0, 2.34, -.95, K],
     ...[-1, 1].flatMap(sx => [[.08, .2, .24, sx * 1.08, 1.72, -1.2, K], [.16, .04, .05, sx * 1.0, 1.66, -1.2, K], [.03, .05, .16, sx * .995, 1.5, -.78, K], [.03, .05, .16, sx * .995, 1.5, .2, K], [.02, .32, .02, sx * .985, 1.17, -.39, D]]),
     [1.84, .05, 2.25, 0, 1.33, 1.72, I], ...[-1, 1].map(sx => [.08, .34, 2.3, sx * .94, 1.5, 1.72, W]), ...[-1, 1].map(sx => [.1, .05, 2.32, sx * .94, 1.69, 1.72, K]),
     [1.96, .36, .08, 0, 1.5, 2.87, W], [1.84, .34, .06, 0, 1.5, .6, W], [1.8, .3, .46, 0, 1.68, .88, S], [1.82, .03, .48, 0, 1.84, .88, '#c3c9cd'],
@@ -3317,7 +3325,10 @@ function makeTruck({ paint = '#f1f2ee', stripe = '#3aa0e0' } = {}) {
   const y0 = 1.0 - TRK_D.cgH, seats = [{ p: new THREE.Vector3(-.45, y0, -.22), role: 'drive' }, { p: new THREE.Vector3(.45, y0, -.22), role: 'ride' }];
   const doors = [new THREE.Vector3(-1.4, -TRK_D.cgH, -.22), new THREE.Vector3(1.4, -TRK_D.cgH, -.22)];
   let roll = 0, t = 0;
-  return vehicle(root, -TRK_D.cgH, seats, doors, paintMat, { steer, spin, swl, flag }, (dt, { speed = 0, steer: a = 0, wheels = true } = {}) => {
+  // amber light bar on the roof: its own material so it can flash (beacon.at = glow anchors in the body frame)
+  const barMat = new THREE.MeshBasicMaterial({ color: '#ffb020' }); g.add(lit(barMat, [-.42, -.14, .14, .42].map(x => [.24, .08, .2, x, 2.41, -.95])));
+  const beacon = { mat: barMat, at: [-.42, -.14, .14, .42].map(x => [x, 2.45 - TRK_D.cgH, -.95]) };
+  return vehicle(root, -TRK_D.cgH, seats, doors, paintMat, { steer, spin, swl, flag, beacon }, (dt, { speed = 0, steer: a = 0, wheels = true } = {}) => {
     t += dt; if (wheels) { roll -= speed * dt / TRK_D.wheelR; spin.forEach(s => { s.rotation.x = roll; }); steer[0].rotation.y = steer[1].rotation.y = -a * .47; }
     swl.rotation.z = a * 1.6; flag.rotation.y = Math.sin(t * 3.3) * .3 + Math.min(.8, Math.abs(speed) * .05); });
 }
@@ -3450,7 +3461,7 @@ function makeArgo({ paint = '#5c625f' } = {}) {
   ], paintMat));
   const fl = mesh(new THREE.BoxGeometry(.02, .3, .42).translate(0, 0, .21), new THREE.MeshLambertMaterial({ color: '#ff5a3a' })); fl.position.set(-.84, 3.0, 1.25); g.add(fl);
   g.add(lit(lampMat, [[.2, .14, .04, -.55, .95, -1.89], [.2, .14, .04, .55, .95, -1.89]]));
-  const bea = mesh(new THREE.BoxGeometry(.14, .12, .14), amberMat, false); bea.position.set(.3, 2.33, -.85); g.add(bea);
+  const beaMat = new THREE.MeshBasicMaterial({ color: '#ffb020' }), bea = mesh(new THREE.BoxGeometry(.14, .12, .14), beaMat, false); bea.position.set(.3, 2.33, -.85); g.add(bea);
   const wg = cached('wheelA', () => new THREE.CylinderGeometry(ARGO_D.wheelR, ARGO_D.wheelR, .26, 14).rotateZ(Math.PI / 2)), hg = cached('hubA', () => new THREE.CylinderGeometry(.12, .12, .27, 8).rotateZ(Math.PI / 2));
   const wm = new THREE.MeshLambertMaterial({ color: '#2b2f32' }), hub = new THREE.MeshLambertMaterial({ color: '#8d969b' }), wheels = [];
   for (const sx of [-1, 1]) for (const z of [-1.1, -.37, .37, 1.1]) { const w = new THREE.Group(); w.add(mesh(wg, wm), mesh(hg, hub)); w.position.set(sx * ARGO_D.track / 2, .34, z); g.add(w); wheels.push(w); }
@@ -3472,7 +3483,7 @@ function makeArgo({ paint = '#5c625f' } = {}) {
   const y0 = .96 - ARGO_D.cgH, seats = [{ p: new THREE.Vector3(0, y0, -.62), role: 'drive' }, { p: new THREE.Vector3(-.42, y0, .55), role: 'ride' }, { p: new THREE.Vector3(.42, y0, .55), role: 'ride' }];
   const doors = [new THREE.Vector3(-1.4, -ARGO_D.cgH, -.62), new THREE.Vector3(-1.4, -ARGO_D.cgH, .55), new THREE.Vector3(1.4, -ARGO_D.cgH, .55)];
   let t = 0;
-  return vehicle(root, -ARGO_D.cgH, seats, doors, paintMat, { wheels, lugs, flag: fl, beacon: bea }, (dt, { speed = 0 } = {}) => {
+  return vehicle(root, -ARGO_D.cgH, seats, doors, paintMat, { wheels, lugs, flag: fl, beacon: { mat: beaMat, at: [[.3, 2.36 - ARGO_D.cgH, -.85]], mesh: bea } }, (dt, { speed = 0 } = {}) => {
     t += dt; if (speed) { off -= speed * dt; layLugs(); for (const w of wheels) w.rotation.x -= speed * dt / ARGO_D.wheelR; }
     fl.rotation.y = Math.sin(t * 3.1) * .35 + Math.sin(t * 7.3) * .08; bea.visible = (t * 1.4) % 1 < .5; });
 }
@@ -5233,7 +5244,7 @@ const MP = (() => {
     if (a.ch && a.sig === sig) return a.ch;
     let par = a.body, pos = null;
     if (a.ch) { par = a.ch.root.parent || a.body; pos = [a.ch.root.position.clone(), a.ch.root.rotation.y]; par.remove(a.ch.root); a.ch.dispose(); }
-    a.ch = CREW.makeCharacter({ hat: a.color, seed: hashStr(a.id), body: b, gear: a.prof.g || 'none', outfit: CREWENV.outfit });
+    a.ch = CREW.makeCharacter({ hat: a.color, seed: hashStr(a.id), body: b, gear: 'none', outfit: CREWENV.outfit });
     if (pos) { a.ch.root.position.copy(pos[0]); a.ch.root.rotation.y = pos[1]; } else a.ch.root.rotation.y = Math.PI;   // the crew faces +Z, the app's forward is −Z
     par.add(a.ch.root); a.sig = sig; a.ch.setMud(a.mud);
     if (!a.greeted) { a.greeted = true; a.ch.gesture('wave'); }
@@ -5308,7 +5319,6 @@ const MP = (() => {
       if (p && p.color && p.color !== a.color) { a.color = p.color; a.ring.material.color.set(p.color); a.el.style.background = p.color + 'cc'; }
       const d = camera.position.distanceTo(a.g.position), far = d > (PHONE ? 45 : 90);
       const ch = crewOf(a);
-      if (ch.gear !== (a.prof.g || 'none')) ch.setGear(a.prof.g || 'none');
       if (ch.outfit !== CREWENV.outfit) ch.setOutfit(CREWENV.outfit);
       // mud builds up riding the Argo and walking in the rain, and dries off slowly
       const muck = inVeh ? (a.veh && a.veh.k === 'argo' ? 0.06 * Math.min(1, a.spd / 3) : 0) : (m === 'walk' && CREWENV.rain ? 0.02 * Math.min(1, a.spd) : 0);
@@ -6155,6 +6165,46 @@ const SNOW = (() => {
   const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 4; pts.visible = false; scene.add(pts);
   const SIZES = [24, 48, 96, 192, 384], drift = new THREE.Vector3();
   let on = false, f = 0.45, cover = 0.6, shown = 0;
+  // kicked-up snow: puffs at your boots, spray off the truck / Argo wheels (only where snow lies: gentle ground)
+  const KN = 600, kp = new Float32Array(KN * 3).fill(-1e5), kv = new Float32Array(KN * 3), kl = new Float32Array(KN);
+  const kg = new THREE.BufferGeometry(); kg.setAttribute('position', new THREE.BufferAttribute(kp, 3).setUsage(THREE.DynamicDrawUsage));
+  const kpts = new THREE.Points(kg, new THREE.PointsMaterial({ color: 0xf4f7fb, size: 0.16, sizeAttenuation: true, transparent: true, opacity: 0.85, depthWrite: false }));
+  kpts.frustumCulled = false; kpts.visible = false; scene.add(kpts);
+  let kNext = 0, kAcc = 0, kLive = 0;
+  function emit(x, y, z, vx, vy, vz, spread) {
+    const i = kNext; kNext = (kNext + 1) % KN;
+    kp[i * 3] = x + (Math.random() - .5) * spread; kp[i * 3 + 1] = y; kp[i * 3 + 2] = z + (Math.random() - .5) * spread;
+    kv[i * 3] = vx + (Math.random() - .5) * 1.2; kv[i * 3 + 1] = vy * (.6 + Math.random() * .8); kv[i * 3 + 2] = vz + (Math.random() - .5) * 1.2; kl[i] = .5 + Math.random() * .5;
+  }
+  const snowy = (x, z) => { if (!T || shown < .25) return false; const E = x + T.cx, N = T.cy - z, gx = cellVal(T.GX, E, N), gy = cellVal(T.GY, E, N); return isFinite(gx) && Math.hypot(gx, gy) < .65; };
+  function kick_(dt) {
+    let rate = 0, src = null;
+    if (mode === 'walk' && T) { const sp = Math.hypot(wVel.x, wVel.z); if (sp > .6 && !JUMP.air) { rate = 14 * sp; src = 'walk'; } }
+    else if (mode === 'drive' && truck && !truck.airborne) { const sp = Math.abs(truck.v); if (sp > 1) { rate = Math.min(260, 26 * sp); src = 'drive'; } }
+    if (src) {
+      kAcc += rate * dt;
+      while (kAcc >= 1) {
+        kAcc -= 1;
+        if (src === 'walk') {
+          const x = camera.position.x - wVel.x * .05, z = camera.position.z - wVel.z * .05; if (!snowy(x, z)) continue;
+          emit(x, groundY(x, z) * vex + .05, z, -wVel.x * .15, 1.4, -wVel.z * .15, .35);
+        } else {
+          const s = truck, fx = Math.sin(s.yaw), fz = -Math.cos(s.yaw), rx = Math.cos(s.yaw), rz = Math.sin(s.yaw), side = Math.random() < .5 ? -1 : 1, back = (driveKind === 'argo' ? .9 : 1.7) * (Math.random() < .5 ? 1 : -1);
+          const x = s.pos.x + rx * side * TRK.track * .5 - fx * back, z = s.pos.z + rz * side * TRK.track * .5 - fz * back; if (!snowy(x, z)) continue;
+          const v = Math.sign(s.v) * Math.min(9, Math.abs(s.v));
+          emit(x, groundY(x, z) + .15, z, -fx * v * .35 + rx * side * 1.2, 1.5 + Math.min(3, Math.abs(s.v) * .25), -fz * v * .35 + rz * side * 1.2, .4);
+        }
+      }
+    } else kAcc = 0;
+    kLive = 0;
+    for (let i = 0; i < KN; i++) {
+      if (kl[i] <= 0) continue; kl[i] -= dt;
+      if (kl[i] <= 0) { kp[i * 3 + 1] = -1e5; continue; }
+      kLive++; kv[i * 3 + 1] -= 6 * dt; const dr = Math.exp(-dt * 2.5); kv[i * 3] *= dr; kv[i * 3 + 2] *= dr;
+      kp[i * 3] += kv[i * 3] * dt; kp[i * 3 + 1] += kv[i * 3 + 1] * dt; kp[i * 3 + 2] += kv[i * 3 + 2] * dt;
+    }
+    kpts.visible = kLive > 0; if (kLive) { kg.attributes.position.needsUpdate = true; kick(); }
+  }
   const label = v => v < 0.03 ? 'None' : v < 0.3 ? 'Light' : v < 0.65 ? 'Moderate' : 'Heavy';
   // snow haze: fog closer and whiter; a little overcast
   const fog0 = atmosFog;
@@ -6185,6 +6235,7 @@ const SNOW = (() => {
     frame(dt) {
       const want = on ? cover : 0;                                          // cover eases in / melts out
       if (Math.abs(want - shown) > 0.001) { shown += (want - shown) * Math.min(1, dt * 1.5); SNOWU.uSnow.value = shown; kick(); }
+      kick_(dt);
       if (!on || !T || f < 0.02) return;
       const g = heightAt(camera.position.x + T.cx, T.cy - camera.position.z), hab = isFinite(g) ? camera.position.y - (g - T.z0) * vex : 100;
       const S = SIZES.find(x => x >= hab * 1.2) || SIZES[SIZES.length - 1], H = S * 0.9, k = S / 24;
@@ -6225,7 +6276,7 @@ function loop(now) {
       euler.x = Math.max(-1.45, Math.min(1.45, euler.x - p.ry * dt * 1.7));
       camera.quaternion.setFromEuler(euler);
     }
-    camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
+    camera.getWorldDirection(fwd); const fwdY = mode === 'fly' ? fwd.y : 0; fwd.y = 0; fwd.normalize();
     right.crossVectors(fwd, camera.up).normalize();
     mv.set(0, 0, 0);
     if (keys.KeyW || keys.ArrowUp) mv.add(fwd);
@@ -6238,6 +6289,11 @@ function loop(now) {
     // ease into and out of movement (no snapping between stop and full speed): quick on foot, floatier in the air
     const ke = 1 - Math.exp(-dt * (mode === 'walk' ? 11 : 4.5));
     wVel.x += (mv.x * speed - wVel.x) * ke; wVel.z += (mv.z * speed - wVel.z) * ke;
+    if (mode === 'fly') {                                                            // flying goes where you look (W climbs when you look up)
+      const fb = Math.max(-1, Math.min(1, (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + (p ? -p.ly : 0)));
+      wVel.y = (wVel.y || 0) + (fb * speed * fwdY - (wVel.y || 0)) * ke;
+      if (Math.abs(wVel.y) > 1e-3) camera.position.y += wVel.y * dt;
+    } else wVel.y = 0;
     mv.set(wVel.x * dt, 0, wVel.z * dt);
     if (mv.lengthSq() > 1e-10) {
       const nx = camera.position.x + mv.x, nz = camera.position.z + mv.z;
@@ -6545,6 +6601,25 @@ const LAYOUT = (() => {
 //  so it follows the hitch like a real one: cuts inside on turns, swings the other way when reversing, and jackknifes
 //  past ~80°. Its weight goes into the truck physics (TOW.load).
 // ======================================================================
+// amber beacons on the truck light bar and the Argo: steady by day; at night they strobe and throw a glow
+const BEACON = (() => {
+  const tex = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.3, 'rgba(255,255,255,.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); })();
+  const S = new WeakMap();
+  function sprites(m) {
+    let a = S.get(m);
+    if (!a) { a = m.parts.beacon.at.map(p => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: 0xffa020, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); sp.position.set(...p); sp.scale.setScalar(1.5); sp.visible = false; m.root.add(sp); return sp; }); S.set(m, a); }
+    return a;
+  }
+  function apply(m, t) {
+    if (!m || !m.parts || !m.parts.beacon) return;
+    const night = TOD_ON ? TOD.night : 0, on = night > 0.12, b = m.parts.beacon, sp = sprites(m), n = sp.length;
+    let any = false;
+    sp.forEach((x, i) => { const ph = (t * 1.8 + (n > 1 ? (i < n / 2 ? 0 : .5) : 0)) % 1, f = on && (ph < .09 || (ph > .16 && ph < .25)); any = any || f; x.visible = f; x.material.opacity = f ? Math.min(1, .35 + night) : 0; });
+    b.mat.color.setHex(!on ? 0xffb020 : any ? 0xffd070 : 0x4a2e06);
+  }
+  return { frame() { const t = performance.now() / 1000; if (truckGroup.visible) apply(truckModel, t); apply(TOW.parkTruck, t + .3); } };
+})();
 const TOW = (() => {
   const HITCH = new THREE.Vector3(0, -0.32, 3.32), H = new THREE.Vector3(), F = new THREE.Vector3();
   let tr = null, st = null, lastT = 0, jackToast = 0;
@@ -6556,23 +6631,26 @@ const TOW = (() => {
   const footW = new THREE.Vector3(), tmpF = new THREE.Vector3();
   function rampFoot() { tr.root.updateMatrixWorld(); tr.cargoAt(1); tr.argo.root.updateMatrixWorld(); tr.argo.root.getWorldPosition(footW); tmpF.set(0, 0, -1).transformDirection(tr.argo.root.matrixWorld); return footW; }
   function canUnload() { return mode === 'drive' && on() && tr && tr.argo && !park && !anim && truck && Math.abs(truck.v) < 0.6 && !truck.airborne && !T_.jacked; }
-  function nearRamp() {
-    if (!park || anim || mode !== 'drive' || driveKind !== 'argo' || !truck || !tr) return false;
-    const f = rampFoot(); tr.cargoAt(1); return Math.hypot(truck.pos.x - f.x, truck.pos.z - f.z) < 4;
+  function rampDist() {
+    if (!park || mode !== 'drive' || driveKind !== 'argo' || !truck || !tr) return Infinity;
+    const f = rampFoot(); return Math.hypot(truck.pos.x - f.x, truck.pos.z - f.z);
   }
+  const nearRamp = (d = 7) => !anim && rampDist() < d;
   function unload() {
     if (!canUnload()) return toast(!truck || mode !== 'drive' || !on() ? 'Drive the truck with the trailer on to unload the Argo' : 'Stop the truck first (and straighten the trailer)', 2000);
     anim = { dir: 1, t: 0 }; tr.argo.setPaint(ME.paint.argo); kick();
   }
+  // loading: drive up near the ramp foot (any angle) and it takes over: lines the Argo up, climbs the ramp, ramp folds up
+  const APP_T = 1.3;
   function load() {
     if (!park || anim) return;
-    if (!nearRamp()) return toast('Drive the Argo to the foot of the trailer ramp, then press U', 2200);
-    const yawR = Math.atan2(tmpF.x, -tmpF.z), d = Math.abs(((truck.yaw - yawR) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI);
-    if (d > 0.6) return toast('Line up facing the ramp', 1600);
-    if (Math.abs(truck.v) > 1) return toast('Slow down at the ramp', 1400);
+    if (!nearRamp()) return toast('Drive the Argo to the trailer ramp', 1800);
+    const f = rampFoot().clone(), yawR = Math.atan2(tmpF.x, -tmpF.z);
+    anim = { dir: -1, t: -APP_T, from: { x: truck.pos.x, z: truck.pos.z, yaw: truck.yaw }, to: { x: f.x, z: f.z, yaw: yawR } }; kick();
+  }
+  function swapToTrailer() {
     T_.hideActive = true; truckGroup.visible = false; truckShadow.visible = false;
     tr.argo.root.visible = true; tr.argo.setPaint(ME.paint.argo); tr.cargoAt(1);
-    anim = { dir: -1, t: 0 }; kick();
   }
   function finishUnload() {
     anim = null;
@@ -6604,10 +6682,20 @@ const TOW = (() => {
     const gl = groundY(s0.x + px * R, s0.z + pz * R), gr = groundY(s0.x - px * R, s0.z - pz * R), g = isFinite(gl) ? gl : isFinite(gr) ? gr : hb;
     CREW.poseTrailer(tr, s0, H, (isFinite(gl) ? gl : g) * vs, (isFinite(gr) ? gr : g) * vs);
     tr.setRamp(1);
+    if (!anim && driveKind === 'argo' && mode === 'drive' && truck) {          // auto-load: roll up close to the ramp foot (once you've driven away from it)
+      const d = rampDist(); if (d > 8) park.armed = true; else if (park.armed && d < 5 && Math.abs(truck.v) < 12) load();
+    }
     if (anim) {
       anim.t += dt; const t = anim.t;
-      tr.cargoAt(1 - cl(t / ROLL_T)); tr.setRamp(1 - cl((t - ROLL_T) / RAMP_T));
-      if (t >= ROLL_T + RAMP_T) finishLoad();
+      if (t < 0) {                                                               // line up: ease the Argo onto the foot of the ramp
+        const u = (x => x * x * (3 - 2 * x))(cl((t + APP_T) / APP_T)), A = anim.from, B = anim.to;
+        let dy = B.yaw - A.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+        if (truck) { truck.pos.x = A.x + (B.x - A.x) * u; truck.pos.z = A.z + (B.z - A.z) * u; truck.yaw = A.yaw + dy * u; truck.v = 0; poseTruck(truck); }
+      } else {
+        if (!anim.swapped) { anim.swapped = true; swapToTrailer(); }
+        tr.cargoAt(1 - cl(t / ROLL_T)); tr.setRamp(1 - cl((t - ROLL_T) / RAMP_T));
+        if (t >= ROLL_T + RAMP_T) finishLoad();
+      }
     }
   }
   function button() {
@@ -6638,9 +6726,8 @@ const TOW = (() => {
       if (t >= RAMP_T + ROLL_T) finishUnload();
     }
     T_.jacked = mode === 'drive' && st.jack;
-    if (T_.jacked && performance.now() - jackToast > 4000) { jackToast = performance.now(); toast('Jackknifed — pull forward to straighten the trailer', 2500); }
   }
-  const T_ = { frame, jacked: false, hideActive: false, unload, loadArgo: load, finishLoad, get busy() { return !!anim; }, get parked() { return !!park; },
+  const T_ = { frame, jacked: false, hideActive: false, get parkTruck() { return park && park.tm; }, rampDist, get armed() { return park && park.armed; }, unload, loadArgo: load, finishLoad, get busy() { return !!anim; }, get parked() { return !!park; },
     load: () => (on() && !park ? 1700 : 0), reset() { st = null; }, setArgoPaint(c) { if (tr && tr.argo) tr.argo.setPaint(c); }, get trailer() { return tr; }, get state() { return st; },
     set(v) { ME.tow = !!v; saveMe(); st = null; if (!v && park) { const P = park; park = null; scene.remove(P.tm.root); if (tr && tr.argo) { tr.argo.root.visible = true; tr.cargoAt(0); tr.setRamp(0); } } if (mode === 'drive') towCam(); MP.force?.(); kick(); } };
   return T_;
@@ -6658,7 +6745,7 @@ const MYCREW = (() => {
   const tgt3 = new THREE.Vector3(), look3 = new THREE.Vector3();
   const hat = () => (MP.active && MP.color) || CREW.HATS[0];
   function profile() {
-    return { b: ME.b, g: ME.g, k: driveKind, pk: String(mode === 'heli' ? ME.paint.heli : ME.paint[driveKind]).toLowerCase(), ph: PHOTOS.viewing ? 1 : 0, pin: PINS.lastMine, pi: PINS.lastEdit, tw: ME.tow && driveKind === 'truck' ? 1 : 0 };
+    return { b: ME.b, g: 'none', k: driveKind, pk: String(mode === 'heli' ? ME.paint.heli : ME.paint[driveKind]).toLowerCase(), ph: PHOTOS.viewing ? 1 : 0, pin: PINS.lastMine, pi: PINS.lastEdit, tw: ME.tow && driveKind === 'truck' ? 1 : 0 };
   }
   function env() {                                       // rain jackets while it rains; parkas and toques when Day & night is set to a winter date
     const w = WEATHER.env(), t = TOD.env(), mo = +String(t.date || '').split('-')[1];
@@ -6667,12 +6754,11 @@ const MYCREW = (() => {
   }
   function frame(dt) {
     if ((envT -= dt) <= 0) { envT = 1; env(); }
-    heliPanel(dt); TOW.frame(dt);
+    heliPanel(dt); TOW.frame(dt); BEACON.frame();
     if (truckModel && truckGroup.visible) truckModel.update(dt, { speed: truck ? truck.v : 0, steer: truck ? truck.steer / TRK.steerMax : 0, wheels: false });
     const v = mode === 'drive' && truck && truckGroup.visible ? truckModel : mode === 'heli' && heli && heliGroup.visible ? heliModel : null;
     const key = ME.b + hat();
-    if (!ch || key !== sig) { if (ch) { ch.root.removeFromParent(); ch.dispose(); } ch = CREW.makeCharacter({ hat: hat(), seed: 7, body: ME.b, gear: ME.g, outfit: CREWENV.outfit }); sig = key; inV = null; }
-    if (ch.gear !== ME.g) ch.setGear(ME.g);
+    if (!ch || key !== sig) { if (ch) { ch.root.removeFromParent(); ch.dispose(); } ch = CREW.makeCharacter({ hat: hat(), seed: 7, body: ME.b, gear: 'none', outfit: CREWENV.outfit }); sig = key; inV = null; }
     if (ch.outfit !== CREWENV.outfit) ch.setOutfit(CREWENV.outfit);
     if (v !== inV) {
       ch.root.removeFromParent(); inV = v; tpOn = false;
@@ -6723,16 +6809,13 @@ const MYCREW = (() => {
   const pc = $('p_crew');
   pc.insertAdjacentHTML('beforeend', `
     <div class="clab">Character</div>${grid('meBody', [['m', 'Male'], ['f', 'Female']], ME.b, 2)}
-    <div class="clab">Gear</div>${grid('meGear', [['none', 'None'], ['camera', 'Camera'], ['clipboard', 'Clipboard'], ['pack', 'Backpack']], ME.g, 2)}
     <div class="clab">Camera on foot <kbd>V</kbd></div>${grid('tpSeg', [[0, 'First person'], [1, 'Third person']], tp ? 1 : 0, 2)}
-    <div class="cnote">Third person: wheel to zoom, right-drag to look around you.</div>
     <div class="clab">Vehicles</div>
     <div class="cveh"><span class="cgo" style="visibility:hidden"></span>${grid('meTow', [[1, 'Trailer with Argo'], [0, 'No trailer']], ME.tow ? 1 : 0, 2)}</div>
     ${[['truck', 'Truck'], ['argo', 'Argo'], ['heli', 'Heli']].map(([k, l]) => `<div class="cveh"><button type="button" class="cgo${k === 'heli' ? '' : ''}" data-go="${k}" title="${k === 'heli' ? 'Fly the helicopter' : 'Drive the ' + l}">${l}</button><div class="paintSw" data-k="${k}">${PAL[k].map(h => `<button type="button" data-h="${h}" style="background:${h}" aria-label="${l} paint ${h}" class="${h === ME.paint[k] ? 'on' : ''}"></button>`).join('')}</div></div>`).join('')}
-    <div class="cnote">Your choices stay in this browser. Everyone in the room sees your character and paint.</div>`);
+    <div class="cnote">Saved in this browser.</div>`);
   const mark = (id, v) => document.querySelectorAll(`#${id} button`).forEach(b => b.classList.toggle('on', b.dataset.v === String(v)));
   $('meBody').onclick = e => { const b = e.target.closest('button'); if (!b) return; b.blur(); ME.b = b.dataset.v; mark('meBody', ME.b); saveMe(); MP.force?.(); };
-  $('meGear').onclick = e => { const b = e.target.closest('button'); if (!b) return; b.blur(); ME.g = b.dataset.v; mark('meGear', ME.g); saveMe(); MP.force?.(); };
   $('meTow').onclick = e => { const b = e.target.closest('button'); if (!b) return; b.blur(); TOW.set(b.dataset.v === '1'); mark('meTow', ME.tow ? 1 : 0); };
   $('meTow').style.flex = '1';
   $('tpSeg').onclick = e => { const b = e.target.closest('button'); if (b) { b.blur(); setTP(b.dataset.v === '1'); } };
@@ -6789,7 +6872,7 @@ const PINS = (() => {
   const sec = document.createElement('div'); sec.className = 'sec'; sec.id = 'pinsSec';
   sec.innerHTML = `<h3>Inspection pins <span class="k" id="pinN"></span></h3>
     <div class="row"><button id="pinCsv" disabled>Report CSV</button><button id="pinKmz" disabled>Export KMZ</button><button id="pinClr" disabled>Clear</button></div>
-    <div class="stat">F, the flag button or X on a pad drops a pin where you stand, then pick a type, description and photo. Tap a pin to edit it. Pins stay in this tab only, so export them.</div><div id="pinList"></div>`;
+    <div class="stat">F or the flag drops a pin. Click one to edit. Export to keep.</div><div id="pinList"></div>`;
   ($('p_sites') || document.body).appendChild(sec);
   const colorOf = p => p.type ? TYPES[TI(p.type)][2] : p.pc;
   const pid = p => 'P-' + String(p.n).padStart(2, '0');
@@ -6935,8 +7018,34 @@ const PINS = (() => {
   $('pinKmz').onclick = async e => { e.currentTarget.blur(); save(await kmz(), `slope-walk-inspection_${stamp()}.kmz`); };
   $('pinBtn').onclick = e => { e.currentTarget.blur(); dropMine(); };
   addEventListener('keydown', e => { if (e.code !== 'KeyF' || e.repeat || e.target.closest?.('input,textarea,select') || !T) return; dropMine(); });
+  // ---- hover a pin (mouse in orbit, the crosshair on foot) to see it; click (or Enter) to edit ----
+  const hov = document.createElement('div'); hov.id = 'pinHover'; hov.className = 'hidden'; document.body.appendChild(hov);
+  let hot = null, hotT = 0, downAt = null; const pv = new THREE.Vector3();
+  function hover() {
+    if (performance.now() - hotT < 90) return; hotT = performance.now();
+    let best = null, bd = Infinity; const locked = plc.isLocked, cvr = renderer.domElement.getBoundingClientRect();
+    const aim = mode === 'orbit' ? (mouse ? [mouse[0], mouse[1]] : null) : (locked || mode === 'drive' || mode === 'heli') ? [cvr.width / 2, cvr.height / 2] : (mouse ? [mouse[0], mouse[1]] : null);
+    if (aim && !cur && !(typeof TAPE !== 'undefined' && TAPE.on) && !(typeof WALKS !== 'undefined' && WALKS.tracing)) for (const p of list) {
+      if (!p.obj.visible) continue; pv.copy(p.obj.position); pv.y += 1.1 * p.obj.scale.y;
+      const dist = camera.position.distanceTo(pv); if (mode !== 'orbit' && dist > 80) continue;
+      pv.project(camera); if (pv.z > 1) continue;
+      const x = (pv.x + 1) / 2 * cvr.width, y = (1 - pv.y) / 2 * cvr.height, d = Math.hypot(x - aim[0], y - aim[1]);
+      if (d < (mode === 'orbit' ? 24 : 40) && d < bd) { bd = d; best = p; best._sx = x + cvr.left; best._sy = y + cvr.top; }
+    }
+    if (best !== hot) { hot = best; if (hot) hov.innerHTML = `<b style="color:${esc(colorOf(hot))}">■</b> <b>${esc(label(hot))}</b>${hot.note ? `<div>${esc(hot.note)}</div>` : ''}${hot.photo ? `<img src="${hot.photo.url}" alt="">` : ''}<div class="k">${mode === 'orbit' || !locked ? 'Click' : 'Click / Enter'} to edit</div>`; }
+    hov.classList.toggle('hidden', !hot);
+    if (hot) { hov.style.left = Math.round(hot._sx + 14) + 'px'; hov.style.top = Math.round(hot._sy - 10) + 'px'; }
+  }
+  renderer.domElement.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
+  document.addEventListener('click', e => {
+    if (!hot || cur) return;
+    if (!plc.isLocked && (e.target !== renderer.domElement || (downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6))) return;
+    e.stopImmediatePropagation(); const p = hot; hot = null; hov.classList.add('hidden'); openCard(p);
+  }, true);
+  addEventListener('keydown', e => { if (e.key !== 'Enter' || !hot || cur || e.target.closest?.('input,textarea,select')) return; e.preventDefault(); e.stopImmediatePropagation(); const p = hot; hot = null; hov.classList.add('hidden'); openCard(p); }, true);
   function frame() {
-    if (!list.length || !T) return;
+    if (!list.length || !T) { if (hot) { hot = null; hov.classList.add('hidden'); } return; }
+    hover();
     if (cur && mode === 'walk' && document.activeElement !== $('pcNote') && Math.hypot(camera.position.x - (cur.E - T.cx), camera.position.z - (T.cy - cur.N)) > 10) closeCard();   // walked on: put the card away
     for (const p of list) {
       const inA = p.E > T.x0 && p.E < T.x1 && p.N > T.y0 && p.N < T.y1; p.obj.visible = inA; if (!inA) continue;
@@ -6956,7 +7065,7 @@ const PHOTOS = (() => {
   const P = $('p_photos');
   P.insertAdjacentHTML('beforeend', `
     <div class="row"><button class="primary" id="phOpen">Link photo folder…</button><button id="phShow" class="hidden">Hide bubbles</button></div>
-    <div class="stat" id="phStat">JPEG photos with GPS. Pick a top folder: year and site folders inside it are read too. Read in your browser, never uploaded.</div>
+    <div class="stat" id="phStat">Geotagged JPEGs. Year and site subfolders are read. Stays on your device.</div>
     <div class="group hidden" id="phYearsG"><label>Years</label><div class="seg" role="group" aria-label="Years shown" id="phYears"></div></div>
     <div class="group" title="Photo altitudes can use a different height datum from the LiDAR. Shift them here if aerial bubbles sit too high or low."><label>Altitude shift</label>
       <input type="range" id="phAlt" min="-40" max="40" step="1" value="0"><span id="phAltV">0 m</span></div>
@@ -7573,9 +7682,9 @@ const WALKS = (() => {
   try { for (const w of JSON.parse(localStorage.getItem(KEY) || '[]')) list.push(w); } catch (e) { }   // prepared (E / N) once the map projection is known, in render()
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(list.filter(w => w.keep).map(w => ({ name: w.name, date: w.date, keep: true, pts: w.pts.map(({ lat, lon, ele, t }) => ({ lat, lon, ele, t })) })))); } catch (e) { toast('Phone storage is full: export the walk as GPX', 3000); } };
   const sec = document.createElement('div'); sec.className = 'sec'; sec.id = 'walksSec';
-  sec.innerHTML = `<h3>Field walks <span class="k" id="wkN"></span></h3>
-    <div class="row"><button id="wkRec">● Record GPS walk</button><button id="wkImp">Import GPX / KML / CSV</button></div>
-    <div class="stat" id="wkStat">Record on your phone while you walk the site (keep the screen on), then play it back here over the LiDAR.</div><div id="wkList"></div>`;
+  sec.innerHTML = `<h3>Walks <span class="k" id="wkN"></span></h3>
+    <div class="row"><button id="wkRec">✎ Trace a walk</button><button id="wkImp">Import KML / GPX / CSV</button></div>
+    <div class="stat" id="wkStat">Trace a route and a crew member walks it.</div><div id="wkList"></div>`;
   ($('p_sites') || document.body).appendChild(sec);
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.gpx,.kml,.csv,.txt'; inp.multiple = true; inp.className = 'hidden'; document.body.appendChild(inp);
   // ---- geometry ----
@@ -7595,35 +7704,52 @@ const WALKS = (() => {
       <button type="button" data-a="play" title="Play this walk over the LiDAR">▶</button><button type="button" data-a="gpx" title="Export GPX">GPX</button><button type="button" data-a="del" title="Remove">✕</button></div>`).join('');
   }
   function addWalk(w, keep) { if (!w.pts || w.pts.length < 2) return toast(`${w.name}: needs at least 2 points`, 2000); w.keep = !!keep; list.unshift(prep(w)); persist(); render(); return w; }
-  // ---- record (phone GPS) ----
-  let rec = null, wake = null;
-  async function startRec() {
-    if (!navigator.geolocation) return toast('This browser has no GPS access', 2000);
-    rec = { name: 'Walk ' + new Date().toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), date: new Date().toISOString().slice(0, 10), pts: [], bad: 0 };
-    rec.id = navigator.geolocation.watchPosition(pos => {
-      const c = pos.coords; if (!rec) return;
-      if (c.accuracy > 30) { rec.bad++; return recStat(c.accuracy); }                  // poor fix: skip
-      const last = rec.pts.at(-1), p = { lat: c.latitude, lon: c.longitude, ele: c.altitude, acc: c.accuracy, t: pos.timestamp };
-      if (last) { const [e0, n0] = utm(last.lat, last.lon), [e1, n1] = utm(p.lat, p.lon); if (Math.hypot(e1 - e0, n1 - n0) < Math.max(1.5, c.accuracy * 0.3) && p.t - last.t < 20000) return recStat(c.accuracy); }
-      rec.pts.push(p); recStat(c.accuracy);
-      try { sessionStorage.setItem('sw.rec', JSON.stringify(rec)); } catch (e) { }
-    }, err => toast('GPS: ' + err.message, 3000), { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
-    try { wake = await navigator.wakeLock?.request('screen'); } catch (e) { }
-    $('wkRec').textContent = '■ Stop & save'; $('wkRec').classList.add('rec'); recStat();
+  // ---- trace: click points on the ground (like drawing a path in Global Mapper / Google Earth), then watch it walked ----
+  let trc = null, tDown = null;
+  const trMat = new THREE.LineBasicMaterial({ color: 0x9be15d, depthTest: false, transparent: true, opacity: .9 });
+  function drape(pts, step = 1) {                            // E/N points → world points following the ground
+    const out = [];
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[i + 1]; const n = b ? Math.max(1, Math.ceil(Math.hypot(b.E - a.E, b.N - a.N) / step)) : 1;
+      for (let k = 0; k < n; k++) { const f = k / n, E = b ? a.E + (b.E - a.E) * f : a.E, N = b ? a.N + (b.N - a.N) * f : a.N, z = heightAt(E, N);
+        out.push(new THREE.Vector3(E - T.cx, ((isFinite(z) ? z : T.z0) - T.z0) * vex + .15, T.cy - N)); }
+    }
+    return out;
   }
-  function recStat(acc) {
-    if (!rec) return; let d = 0; const P = rec.pts; for (let i = 1; i < P.length; i++) { const [a, b] = utm(P[i - 1].lat, P[i - 1].lon), [c, e] = utm(P[i].lat, P[i].lon); d += Math.hypot(c - a, e - b); }
-    $('wkStat').innerHTML = `<b style="color:#ff6b5e">● Recording</b> · ${P.length} pts · ${fmtD(d)} · ${P.length ? fmtT((P.at(-1).t - P[0].t) / 1000) : '0:00'}${acc ? ` · GPS ±${acc.toFixed(0)} m` : ' · waiting for GPS…'}${rec.bad ? ` · ${rec.bad} poor fixes skipped` : ''}`;
+  function drawTrace(extra) {
+    if (trc.line) { scene.remove(trc.line); trc.line.geometry.dispose(); trc.line = null; }
+    const P = extra ? [...trc.pts, extra] : trc.pts; if (P.length < 2) return kick();
+    trc.line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(drape(P)), trMat); trc.line.renderOrder = 6; scene.add(trc.line); kick();
   }
-  function stopRec() {
-    if (!rec) return; navigator.geolocation.clearWatch(rec.id); try { wake?.release(); } catch (e) { } wake = null;
-    const r = rec; rec = null; $('wkRec').textContent = '● Record GPS walk'; $('wkRec').classList.remove('rec'); sessionStorage.removeItem('sw.rec');
-    $('wkStat').textContent = 'Record on your phone while you walk the site (keep the screen on), then play it back here over the LiDAR.';
-    if (r.pts.length < 2) return toast('Walk too short to save', 1800);
-    addWalk({ name: r.name, date: r.date, pts: r.pts.map(({ lat, lon, ele, t }) => ({ lat, lon, ele, t })) }, true); toast(`Saved ${r.name} · export it as GPX to keep it`, 2600);
+  function startTrace() {
+    if (!T) return toast('Load an area first', 1400);
+    if (P) stop(); if (mode !== 'orbit') setMode('orbit'); LAYOUT.close?.();
+    trc = { pts: [] }; $('wkRec').textContent = '✓ Finish'; $('wkRec').classList.add('rec');
+    $('wkStat').textContent = 'Click the ground · Enter finish · Esc cancel';
+    toast('Click the ground to trace · Enter to finish', 2200);
   }
-  $('wkRec').onclick = e => { e.currentTarget.blur(); rec ? stopRec() : startRec(); };
-  document.addEventListener('visibilitychange', () => { if (rec && document.visibilityState === 'visible' && !wake) navigator.wakeLock?.request('screen').then(w => wake = w).catch(() => { }); });
+  function endTrace(save) {
+    if (!trc) return; const t = trc; trc = null; if (t.line) { scene.remove(t.line); t.line.geometry.dispose(); }
+    $('wkRec').textContent = '✎ Trace a walk'; $('wkRec').classList.remove('rec'); $('wkStat').textContent = 'Trace a route and a crew member walks it.'; kick();
+    if (!save) return;
+    if (t.pts.length < 2) return toast('Trace at least 2 points', 1500);
+    const w = addWalk({ name: 'Walk ' + (list.length + 1), date: '', pts: t.pts.map(p => { const [lat, lon] = ll(p.E, p.N); return { lat, lon, ele: null, t: NaN }; }) }, true);
+    if (w) play(w);
+  }
+  $('wkRec').onclick = e => { e.currentTarget.blur(); trc ? endTrace(true) : startTrace(); };
+  renderer.domElement.addEventListener('pointerdown', e => { tDown = [e.clientX, e.clientY]; });
+  document.addEventListener('click', e => {
+    if (!trc || e.target !== renderer.domElement || (tDown && Math.hypot(e.clientX - tDown[0], e.clientY - tDown[1]) > 6)) return;
+    const r = renderer.domElement.getBoundingClientRect(), v = pick(e.clientX - r.left, e.clientY - r.top); if (!v) return;
+    e.stopImmediatePropagation(); trc.pts.push({ E: v.x + T.cx, N: T.cy - v.z }); drawTrace();
+  }, true);
+  renderer.domElement.addEventListener('mousemove', () => { if (trc && trc.pts.length && mouse) { const v = pick(mouse[0], mouse[1]); drawTrace(v ? { E: v.x + T.cx, N: T.cy - v.z } : null); } });
+  addEventListener('keydown', e => {
+    if (!trc || e.target.closest?.('input,textarea,select')) return;
+    if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); endTrace(true); }
+    else if (e.key === 'Escape') endTrace(false);
+    else if (e.key === 'Backspace') { trc.pts.pop(); drawTrace(); }
+  }, true);
   // ---- import ----
   $('wkImp').onclick = e => { e.currentTarget.blur(); inp.click(); };
   inp.onchange = async e => { for (const f of e.target.files) { try { const w = parse(f.name, await f.text()); if (w) { addWalk(w, true); toast(`Imported ${w.name} · ${fmtD(w.len)}`, 2000); } } catch (err) { toast(`${f.name}: ${err.message}`, 3500); } } e.target.value = ''; };
@@ -7664,9 +7790,8 @@ const WALKS = (() => {
   });
   // ---- playback ----
   const bar = document.createElement('div'); bar.id = 'wkBar'; bar.className = 'hidden';
-  bar.innerHTML = `<button type="button" id="wbPlay" title="Play / pause (Space in orbit)">❚❚</button><span id="wbName"></span><input type="range" id="wbPos" min="0" max="1000" value="0"><span id="wbT"></span>
-    <select id="wbSpd" title="Playback speed"><option value="1">1×</option><option value="2">2×</option><option value="5" selected>5×</option><option value="10">10×</option><option value="30">30×</option></select>
-    <button type="button" id="wbCam" class="on" title="Camera follows the walker">Follow</button><button type="button" id="wbX" title="Stop playback">✕</button>`;
+  bar.innerHTML = `<button type="button" id="wbPlay" title="Play / pause">❚❚</button><span id="wbName"></span>
+    <select id="wbSpd" title="Speed"><option value="1" selected>1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option></select><button type="button" id="wbX" title="Stop">✕</button>`;
   document.body.appendChild(bar);
   let P = null;                                               // { w, s, playing, ch, line, mk, follow, last }
   const lineMat = new THREE.LineBasicMaterial({ color: 0x9be15d, transparent: true, opacity: .95 }), lineGhost = new THREE.LineBasicMaterial({ color: 0x9be15d, transparent: true, opacity: .3, depthTest: false });
@@ -7682,15 +7807,15 @@ const WALKS = (() => {
     }
     if (document.body.classList.contains('bigmap')) toggleBig(false);
     LAYOUT.close?.();
-    P = { w, s: 0, playing: true, follow: true, ch: CREW.makeCharacter({ hat: '#9be15d', seed: 31, body: ME.b, gear: 'pack', outfit: CREWENV.outfit }) };
+    P = { w, s: 0, playing: true, follow: true, ch: CREW.makeCharacter({ hat: '#9be15d', seed: 31, body: ME.b, gear: 'none', outfit: CREWENV.outfit }) };
     scene.add(P.ch.root);
-    const V = P0.map(p => new THREE.Vector3(p.E - T.cx, ((heightAt(p.E, p.N) || p.ele || 0) - T.z0) * vex + 0.15, T.cy - p.N));
+    const V = drape(P0, 1.5);
     P.line = new THREE.Group(); const g = new THREE.BufferGeometry().setFromPoints(V); P.line.add(new THREE.Line(g, lineMat), new THREE.Line(g, lineGhost)); scene.add(P.line);
     P.mk = L.polyline(P0.map(p => [p.lat, p.lon]), { color: '#9be15d', weight: 3, opacity: .9 }).addTo(map);
     $('wbName').textContent = w.name; bar.classList.remove('hidden'); $('wbPlay').textContent = '❚❚';
     setMode('orbit');
     const p = at(0); orbit.target.set(p.x, p.y, p.z); camera.position.set(p.x - 18, p.y + 16, p.z + 22); orbit.update();
-    toast(`${w.name}: ${fmtD(w.len)} in ${fmtT(w.dur)} · drag to look around, the camera keeps following`, 3000); kick();
+    kick();
   }
   function stop() {
     if (!P) return; scene.remove(P.ch.root); P.ch.dispose?.(); scene.remove(P.line); P.line.children[0].geometry.dispose(); map.removeLayer(P.mk); P = null; bar.classList.add('hidden'); kick();
@@ -7703,8 +7828,6 @@ const WALKS = (() => {
     tmp.set(E - T.cx, ((isFinite(z) ? z : T.z0) - T.z0) * vex, T.cy - N); tmp.yaw = Math.atan2(b.E - a.E, b.N - a.N); tmp.v = b.s > a.s ? Math.hypot(b.E - a.E, b.N - a.N) / (b.s - a.s) : 0; return tmp;
   }
   $('wbPlay').onclick = e => { e.currentTarget.blur(); if (!P) return; if (P.s >= P.w.dur) P.s = 0; P.playing = !P.playing; $('wbPlay').textContent = P.playing ? '❚❚' : '▶'; kick(); };
-  $('wbPos').oninput = e => { if (!P) return; P.s = +e.target.value / 1000 * P.w.dur; kick(); };
-  $('wbCam').onclick = e => { e.currentTarget.blur(); if (!P) return; P.follow = !P.follow; e.currentTarget.classList.toggle('on', P.follow); };
   $('wbX').onclick = e => { e.currentTarget.blur(); stop(); };
   function frame(dt) {
     if (!P || !T) return;
@@ -7715,14 +7838,10 @@ const WALKS = (() => {
     let dy = -p.yaw - r.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); if (p.v > 0.05) r.rotation.y += dy * Math.min(1, dt * 8);   // body forward is −Z; the route's yaw is from north
     P.ch.update(dt, { speed: P.playing ? Math.min(6, p.v * spd ** 0.5) : 0, action: 'idle' });
     if (P.follow && mode === 'orbit') { tmp.copy(p).sub(orbit.target); orbit.target.add(tmp); camera.position.add(tmp); }
-    if (document.activeElement !== $('wbPos')) $('wbPos').value = Math.round(P.s / Math.max(1e-6, P.w.dur) * 1000);
-    $('wbT').textContent = `${fmtT(P.s)} / ${fmtT(P.w.dur)}`;
     if (P.playing) kick();
   }
   list.forEach(prep); render();
-  // a recording interrupted by a reload: offer it back
-  try { const r = JSON.parse(sessionStorage.getItem('sw.rec') || 'null'); if (r && r.pts && r.pts.length > 1) { sessionStorage.removeItem('sw.rec'); addWalk({ name: r.name + ' (recovered)', date: r.date, pts: r.pts }, true); } } catch (e) { }
-  return { frame, play, stop, parse, addWalk, gpx, get list() { return list; }, get playing() { return P; }, get recording() { return rec; } };
+  return { frame, play, stop, parse, addWalk, gpx, get list() { return list; }, get playing() { return P; }, get tracing() { return trc; }, endTrace };
 })();
 
 
