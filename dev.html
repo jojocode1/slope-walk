@@ -809,7 +809,7 @@
       <option value="30">30 m</option><option value="60" selected>60 m</option><option value="100">100 m</option><option value="150">150 m</option>
     </select>
     <select id="apSpd" title="Ground speed">
-      <option value="40">40 km/h</option><option value="60" selected>60 km/h</option><option value="80">80 km/h</option><option value="100">100 km/h</option>
+      <option value="40">40 km/h</option><option value="60" selected>60 km/h</option><option value="80">80 km/h</option><option value="100">100 km/h</option><option value="150">150 km/h</option><option value="200">200 km/h</option>
     </select>
     <button id="apGo" title="Start / stop patrol (P)">▶</button>
   </div>
@@ -2182,7 +2182,7 @@ const CHG = (() => {
   }
   // the crosshair / cursor readout: change at that spot
   function at(E, N) { if (!T || !T.CH || $('colour').value !== 'chg') return NaN; const c = Math.floor((E - T.x0) / T.cell), r = Math.floor((T.y1 - N) / T.cell); if (c < 0 || r < 0 || c >= T.nx || r >= T.ny) return NaN; return T.CH.D[r * T.nx + c] * C.sign; }
-  return Object.assign(C, { compute, legend, wire, at, stats });
+  return Object.assign(C, { compute, legend, wire, at, stats, pick: k => (k === 'dir' ? inD : inF).click() });
 })();
 // snow cover on the terrain: settles where the ground is gentle (from the true, unexaggerated normal), thins out on
 // steep faces, with a broken edge; it covers the colour map but the lighting still shows the relief
@@ -3628,12 +3628,12 @@ function boardPose(veh, i, u) {
 
 // =====================================================================================================
 //  INSTRUMENTS — what sits at a monitoring site. Ground origin at the borehole, +Y up, metres.
-//    makeInstrument(type, { vwp }) → { root, type, update(dt), toggle(), setOpen(b), get open }   (only the SAA station opens)
-//    types: 'SI' red casing, silver cap (vwp: a VWP lead hangs from under the cap) · 'VWP' = SI casing with the lead ·
-//    'SAA' station: SAA casing with a green cap + pole, antenna, solar panel, white enclosure (door opens), battery box ·
-//    'Water level' red casing with a white PVC standpipe · 'Survey Pin'. No concrete pads.
+//    makeInstrument(type) → { root, type, update(dt), toggle(), setOpen(b), get open }   (only the SAA station opens)
+//    types: 'SI' red casing, silver cap · 'SAA' station: SAA casing with a green cap + pole, whip antenna, solar panel,
+//    white enclosure (door opens: logger, charge controller, modem, interface, battery) · 'Water level' white PVC casing
+//    and cap · 'Survey Pin'. No concrete pads. (VWPs aren't drawn: they sit in SI casings.)
 // =====================================================================================================
-const INSTR_TYPES = ['SAA', 'SI', 'VWP', 'Water level', 'Survey Pin'];
+const INSTR_TYPES = ['SAA', 'SI', 'Water level', 'Survey Pin'];
 function cyl(r, h, x, y, z, hex, seg = 14, r2 = r) { return paintGeo(new THREE.CylinderGeometry(r, r2, h, seg).translate(x, y, z), hex); }
 const tube = (A, B, r, hex) => { const L = A.distanceTo(B), g = new THREE.CylinderGeometry(r, r, L, 6).rotateX(Math.PI / 2); g.applyMatrix4(new THREE.Matrix4().lookAt(A, B, new THREE.Vector3(0, 1, 0))).translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2); return paintGeo(g, hex); };
 const CONC = '#9d9b94', RED = '#c62828', ALU = '#c9ced2', GALV = '#a7adb1', DARK = '#2a2f33';
@@ -3647,7 +3647,7 @@ function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.w
 const decal = (key, w, h, tw, th, draw) => new THREE.Mesh(cached(key + 'G', () => new THREE.PlaneGeometry(w, h)), cached(key + 'M', () => new THREE.MeshLambertMaterial({ map: canvasTex(tw, th, draw) })));
 // a VWP lead: comes out from under the cap, loops over the rim and hangs down the casing to the ground
 const vwpLead = (top, r) => [new THREE.Vector3(0, top - .02, 0), new THREE.Vector3(r + .02, top + .03, 0), new THREE.Vector3(r + .035, top - .12, -.01), new THREE.Vector3(r + .03, top * .55, -.03), new THREE.Vector3(r + .06, .1, -.05), new THREE.Vector3(r + .2, .02, -.12), new THREE.Vector3(r + .34, .02, .02)];
-const leadGeo = P => P.slice(1).map((B, i) => tube(P[i], B, .009, DARK));
+const leadGeo = (P, r = .009, hex = DARK) => P.slice(1).map((B, i) => tube(P[i], B, r, hex));
 // SI: red casing, silver locking cap. opts.vwp: a VWP lead hangs from under the cap (VWPs sit in the SI casing)
 function makeSI(opts = {}) {
   const root = new THREE.Group();
@@ -3658,10 +3658,10 @@ function makeSI(opts = {}) {
   ]))));
   return stat(root, opts.vwp ? 'VWP' : 'SI');
 }
-// water level standpipe: red casing with the white PVC standpipe standing out of it
+// water level standpipe: white PVC casing with a white PVC cap
 function makeWell() {
   const root = new THREE.Group();
-  root.add(mesh(cached('inWL2', () => mergeGeometries([cyl(.085, .8, 0, .38, 0, RED, 16), cyl(.09, .03, 0, .78, 0, '#a51f1f', 16), cyl(.03, .32, 0, .92, 0, '#f2f2ec', 12), cyl(.034, .04, 0, 1.08, 0, '#e4e4dc', 12)]))));
+  root.add(mesh(cached('inWL3', () => mergeGeometries([cyl(.055, .86, 0, .41, 0, '#f1f1ea', 14), cyl(.064, .07, 0, .87, 0, '#fbfbf6', 14), cyl(.05, .012, 0, .91, 0, '#e8e8e0', 14)]))));
   return stat(root, 'Water level');
 }
 function makeSurveyPin() {
@@ -3680,7 +3680,7 @@ function makeSurveyPin() {
 function makeSAA() {
   const root = new THREE.Group(), PX = .8, EW = .4, EH = .5, ED = .2, EY = 1.35, EX = PX - .27, EZ = -.06 - ED / 2, front = EZ - ED / 2;
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
-  root.add(mesh(cached('inSAA3', () => mergeGeometries([
+  root.add(mesh(cached('inSAA4', () => mergeGeometries([
     cyl(.08, .55, 0, .26, 0, '#8e9498', 16), cyl(.095, .1, 0, .58, 0, '#2f8f3a', 16), cyl(.06, .015, 0, .635, 0, '#3aa846', 16),          // casing + green cap
     cyl(.03, 3.0, PX, 1.5, 0, GALV, 12), cyl(.034, .04, PX, 3.0, 0, '#8d969b', 12),                                                        // pole
     cyl(.012, .75, PX, 3.42, 0, '#7d8489', 8), cyl(.022, .14, PX, 3.08, 0, '#b9bec2', 8),                                                   // whip antenna + clamp
@@ -3696,18 +3696,23 @@ function makeSAA() {
     paintGeo(new THREE.BoxGeometry(.03, .025, .015).translate(EX + .15, EY + .12, EZ + .035), '#2e9e4f'), cyl(.007, .02, EX - .02, EY + .12, EZ + .03, '#c9a227', 8),
     paintGeo(new THREE.BoxGeometry(.12, .06, .03).translate(EX - .12, EY + .14, EZ + .058), '#1c1f22'), paintGeo(new THREE.BoxGeometry(.1, .018, .012).translate(EX - .13, EY + .108, EZ + .045), '#2a2d30'),
     paintGeo(new THREE.BoxGeometry(.04, .1, .03).translate(EX + .14, EY - .07, EZ + .058), '#202427'), paintGeo(new THREE.BoxGeometry(.016, .03, .015).translate(EX + .155, EY - .05, EZ + .04), '#2e9e4f'), paintGeo(new THREE.BoxGeometry(.016, .03, .015).translate(EX + .155, EY - .095, EZ + .04), '#2e9e4f'),
-    ...leadGeo([V(EX - .09, EY + .11, EZ + .05), V(EX - .1, EY - .02, EZ + .05), V(EX + .1, EY + .02, EZ + .05), V(EX + .13, EY - .03, EZ + .05)]).map(g => paintGeo(g, '#d8263a')),
-    ...leadGeo([V(EX - .14, EY + .11, EZ + .05), V(EX - .16, EY - .06, EZ + .05), V(EX - .1, EY - .2, EZ + .05), V(EX - .05, EY - .24, EZ + .04)]).map(g => paintGeo(g, '#d8263a')),
-    ...leadGeo([V(EX - .12, EY + .11, EZ + .05), V(EX - .12, EY + .0, EZ + .05), V(EX + .08, EY + .02, EZ + .05)]),
-    ...leadGeo([V(EX + .17, EY + .2, EZ + .05), V(EX + .18, EY - .05, EZ + .05), V(EX + .12, EY - .14, EZ + .05), V(EX + .02, EY - .23, EZ + .04)]),
-    paintGeo(new THREE.TorusGeometry(.055, .012, 6, 16).rotateY(Math.PI / 2).rotateZ(Math.PI / 2).translate(EX - .12, EY - .17, EZ + .02), DARK),
-    paintGeo(new THREE.BoxGeometry(.1, .012, .07).translate(EX + .04, EY - EH / 2 + .02, EZ - .03), '#f2f2ee'), paintGeo(new THREE.BoxGeometry(.09, .012, .07).translate(EX - .04, EY - EH / 2 + .03, EZ - .05), '#f2f2ee'),
+    ...leadGeo([V(EX - .09, EY + .11, EZ + .05), V(EX - .1, EY - .02, EZ + .05), V(EX + .1, EY + .02, EZ + .05), V(EX + .13, EY - .03, EZ + .05)], .0035, '#d8263a'),
+    ...leadGeo([V(EX - .14, EY + .11, EZ + .05), V(EX - .16, EY - .06, EZ + .05), V(EX - .1, EY - .2, EZ + .05), V(EX - .05, EY - .24, EZ + .04)], .0035, '#d8263a'),
+    ...leadGeo([V(EX - .12, EY + .11, EZ + .05), V(EX - .12, EY + .0, EZ + .05), V(EX + .08, EY + .02, EZ + .05)], .0035),
+    ...leadGeo([V(EX + .17, EY + .2, EZ + .05), V(EX + .18, EY - .05, EZ + .05), V(EX + .12, EY - .14, EZ + .05), V(EX + .02, EY - .23, EZ + .04)], .0035),
+    paintGeo(new THREE.TorusGeometry(.04, .006, 6, 16).rotateY(Math.PI / 2).rotateZ(Math.PI / 2).translate(EX - .12, EY - .17, EZ + .02), DARK),
+    paintGeo(new THREE.BoxGeometry(.09, .012, .07).translate(EX - .06, EY - EH / 2 + .02, EZ - .03), '#f2f2ee'), paintGeo(new THREE.BoxGeometry(.08, .012, .06).translate(EX - .1, EY - EH / 2 + .03, EZ - .05), '#f2f2ee'),
     cyl(.018, .03, EX, EY - EH / 2 - .015, EZ, '#5b6166', 8),                                                                                // cable gland
     // battery box under the enclosure, conduit down the pole and across to the casing, solar lead
-    paintGeo(new THREE.BoxGeometry(.34, .24, .24).translate(PX - .26, .78, -.12), '#1a1c1e'), paintGeo(new THREE.BoxGeometry(.36, .025, .26).translate(PX - .26, .91, -.12), '#24272a'),
     ...leadGeo([V(EX + .05, EY - EH / 2 - .03, EZ), V(PX - .03, EY - .4, -.06), V(PX - .03, .4, -.05), V(PX - .1, .05, -.08), V(.5, .03, -.2), V(.2, .03, -.12), V(.06, .3, -.02)]).map(g => g.scale(1, 1, 1)),
     ...[[PX - .03, EY - .4, -.06], [PX - .03, .4, -.05], [PX - .1, .05, -.08], [.5, .03, -.2], [.2, .03, -.12]].map(([x, y, z], i, A) => i < A.length - 1 ? tube(V(x, y, z), V(...A[i + 1]), .03, '#1d2023') : tube(V(x, y, z), V(.07, .25, -.03), .03, '#1d2023')),
-    tube(V(PX + .05, 2.05, -.04), V(PX + .03, EY + .2, -.04), .008, '#d8263a'),
+    // battery on the enclosure floor (left as you face it) wired to the charge controller; cellular modem with its coax up to the whip
+    paintGeo(new THREE.BoxGeometry(.13, .095, .07).translate(EX + .1, EY - EH / 2 + .06, EZ + .02), '#1f2326'), cyl(.008, .015, EX + .06, EY - EH / 2 + .114, EZ + .02, '#d8263a', 8), cyl(.008, .015, EX + .14, EY - EH / 2 + .114, EZ + .02, '#17191b', 8),
+    ...leadGeo([V(EX - .13, EY + .11, EZ + .045), V(EX - .15, EY - .02, EZ + .045), V(EX - .02, EY - .16, EZ + .04), V(EX + .06, EY - EH / 2 + .12, EZ + .02)], .0035, '#d8263a'),
+    ...leadGeo([V(EX - .11, EY + .11, EZ + .045), V(EX - .12, EY - .03, EZ + .045), V(EX + .04, EY - .15, EZ + .04), V(EX + .14, EY - EH / 2 + .12, EZ + .02)], .0035),
+    paintGeo(new THREE.BoxGeometry(.06, .085, .03).translate(EX - .13, EY - .04, EZ + .058), '#3a4654'), cyl(.004, .012, EX - .115, EY + .005, EZ + .04, '#3cd070', 6),
+    ...leadGeo([V(EX - .13, EY + .003, EZ + .05), V(EX - .16, EY + .12, EZ + .04), V(EX - .1, EY + EH / 2 - .01, EZ + .02), V(EX - .1, EY + EH / 2 + .02, EZ + .02), V(PX - .03, EY + EH / 2 + .1, -.04), V(PX - .03, 2.95, -.035), V(PX, 3.05, -.03)], .004),
+    cyl(.016, .025, EX - .1, EY + EH / 2 + .005, EZ + .02, '#5b6166', 8),                                                                     // top gland for the coax
     // solar side arm + bracket
     paintGeo(new THREE.BoxGeometry(.3, .04, .04).translate(PX + .15, 2.32, -.02), '#c4c9cd'), paintGeo(new THREE.BoxGeometry(.04, .3, .04).translate(PX + .3, 2.2, -.04), '#c4c9cd'),
   ]))));
@@ -3746,9 +3751,8 @@ function makeInstrument(type, opts = {}) {
   const t = String(type || '').toLowerCase();
   if (t.startsWith('saa')) return makeSAA();
   if (t.includes('water') || t.includes('standpipe') || t.includes('well')) return makeWell();
-  if (t.includes('vwp') || t.includes('piezo') || t.includes('pneum')) return makeSI({ vwp: true });     // piezometers live in an SI casing
   if (t.includes('survey') || t.includes('pin')) return makeSurveyPin();
-  return makeSI({ vwp: !!opts.vwp });
+  return makeSI();
 }
   return { makeInstrument, INSTR_TYPES, makeTrailer, towStep, poseTrailer, TRAILER_D, makeCharacter, makeTruck, makeHeli, makeArgo, boardPose, HATS, GESTURES, TRK_D, HELI_D, ARGO_D, vox, plain, bodyMat };
 })();
@@ -3972,12 +3976,20 @@ function driveCamera(s, h, snap) {
   }
   // drift back behind the truck after ~1.5 s without camera input while moving
   if (performance.now() - DCAM.lastInput > 1500 && Math.abs(s.v) > 1.5) DCAM.yawOff *= Math.exp(-h * 1.5);
-  const a = s.yaw + DCAM.yawOff, back = Math.cos(DCAM.pitch) * DCAM.dist;
-  tv.set(s.pos.x - Math.sin(a) * back, s.pos.y + 1.0 + Math.sin(DCAM.pitch) * DCAM.dist, s.pos.z + Math.cos(a) * back);
+  // panning: the view angles ease toward where the mouse put them, and the camera swings round on that arc
+  // (instead of cutting a straight line toward it), so dragging round the truck glides
+  const ke = snap ? 1 : 1 - Math.exp(-h * 12);
+  if (snap || DCAM.sYaw == null) { DCAM.sYaw = DCAM.yawOff; DCAM.sPitch = DCAM.pitch; DCAM.sDist = DCAM.dist; }
+  DCAM.sYaw += wrapPI(DCAM.yawOff - DCAM.sYaw) * ke; DCAM.sPitch += (DCAM.pitch - DCAM.sPitch) * ke; DCAM.sDist += (DCAM.dist - DCAM.sDist) * ke;
+  if (snap || DCAM.tYaw == null) DCAM.tYaw = s.yaw; DCAM.tYaw += wrapPI(s.yaw - DCAM.tYaw) * (snap ? 1 : 1 - Math.exp(-h * 7));   // the truck's heading, minus the bumps
+  const a = DCAM.tYaw + DCAM.sYaw, back = Math.cos(DCAM.sPitch) * DCAM.sDist;
+  tv.set(s.pos.x - Math.sin(a) * back, s.pos.y + 1.0 + Math.sin(DCAM.sPitch) * DCAM.sDist, s.pos.z + Math.cos(a) * back);
   const g = groundY(tv.x, tv.z);
   if (isFinite(g)) tv.y = Math.max(tv.y, g + 1.6);                         // never below the ground
-  const k = snap ? 1 : 1 - Math.exp(-h * 6);
-  camera.position.lerp(tv, k);
+  // follow the truck's position closely; the angles above already carry the smoothing
+  DCAM.fp = DCAM.fp || new THREE.Vector3(); if (snap || !DCAM.fpOn) { DCAM.fp.copy(s.pos); DCAM.fpOn = true; } DCAM.fp.lerp(s.pos, snap ? 1 : 1 - Math.exp(-h * 9));
+  tv.x += DCAM.fp.x - s.pos.x; tv.z += DCAM.fp.z - s.pos.z;
+  camera.position.copy(tv);
   tr.set(s.pos.x, s.pos.y + 1.1, s.pos.z);
   DCAM.look.lerp(tr, snap ? 1 : 1 - Math.exp(-h * 10));
   camera.lookAt(DCAM.look);
@@ -4308,7 +4320,7 @@ function apControl(s, ap) {
   const err = wrapPI(Math.atan2(tgt.x - s.pos.x, -(tgt.z - s.pos.z)) - s.yaw);
   // speed: set speed, eased for heading error, the end of the line, and climbs over 4 m/s
   let vset = ap.vset * Math.max(0.25, Math.cos(Math.min(Math.abs(err), 1.4)));
-  vset = Math.min(vset, Math.sqrt(2 * 1.2 * Math.max(0, remain - 2)));
+  vset = Math.min(vset, Math.sqrt(2 * 1.2 * Math.max(0, remain - 2)) * (ap.vset > 34 ? 1.6 : 1));
   // slow for bends ahead: turn rate at yawMax needs v ≤ yawMax·R; approximate the bend over the next stretch
   const d0 = apPoint(p, ap.s), span = Math.max(40, v * 4);
   for (let d = 20; d <= span; d += 20) {
@@ -4326,10 +4338,12 @@ function apControl(s, ap) {
   }
   // height: hold AGL over the highest ground just ahead
   const col = isFinite(gMax) ? clamp1(((gMax + HELI.skidH + ap.agl) - s.pos.y) * 0.35) : 0;
-  const ff = Math.atan((HELI.linDrag + HELI.quadDrag * vset) * vset / G) / HELI.tiltMax;
+  // past ~120 km/h the autopilot uses boost (more thrust, less drag, more tilt), up to 200 km/h
+  const bst = Math.min(1, Math.max(0, (vset - 31) / 22)), tmax = HELI.tiltMax + (HELI.tiltBoost - HELI.tiltMax) * bst;
+  const ff = Math.atan((HELI.linDrag + HELI.quadDrag * vset) * (1 - 0.5 * bst) * vset / (G * (1 + 0.6 * bst))) / tmax;
   const fwd = clamp1(ff + (vset - vf) * 0.12);
   if (remain < 3 && Math.hypot(s.vel.x, s.vel.z) < 1) ap.done = true;
-  return { fwd: ap.done ? 0 : fwd, right: clamp1(-vr * 0.12), col, yaw: clamp1(err * 2 - s.yawRate * 0.3), boost: false };
+  return { fwd: ap.done ? 0 : fwd, right: clamp1(-vr * 0.12), col, yaw: clamp1(err * 2 - s.yawRate * 0.3), boost: false, boostAmt: ap.done ? 0 : bst };
 }
 
 // ---------- pose, camera ----------
@@ -6613,6 +6627,11 @@ const LAYOUT = (() => {
   const pnl = (key, b, title) => { const p = h('div', { class: 'pnl', id: 'p_' + key, role: 'dialog', 'aria-label': title }, `<h4>${title}</h4>`); document.body.appendChild(p); panels[key] = { p, b }; return p; };
   const pL = pnl('lidar', bL, 'LiDAR tiles'); pL.appendChild($('lidarSec'));
   pL.appendChild(h('div', { class: 'stat' }, 'Tiles are read in your browser and never leave your computer.'));
+  // change detection lives here too: pick the other year's tiles for the loaded area
+  const cmp = h('div', { class: 'sec', id: 'cmpSec' }, `<h3>Compare</h3><div class="row"><button type="button" id="cmpFolder">Second LiDAR folder…</button><button type="button" id="cmpFiles">Files…</button></div><div class="stat">Load an area first. Red = ground lost, blue = gained.</div>`);
+  pL.appendChild(cmp);
+  const cmpGo = kind => { if (!T) return toast('Load an area first, then compare', 1800); LAYOUT.close?.(); $('colour').value = 'chg'; CHG.pick(kind); };
+  $('cmpFolder').onclick = e => { e.currentTarget.blur(); cmpGo('dir'); }; $('cmpFiles').onclick = e => { e.currentTarget.blur(); cmpGo('files'); };
   const pV = pnl('view', bV, 'View');
   pV.appendChild($('colour').parentElement); pV.appendChild($('sunGrp'));
   for (const id of ['contours', 'vex', 'detail']) pV.appendChild($(id).closest('.group'));
@@ -8026,12 +8045,12 @@ const WALKS = (() => {
 })();
 // ======================================================================
 //  INSTR: monitoring instruments from a CSV (name, longitude, latitude, description = type). Rows at the same spot
-//  are one station (an SI with VWPs, an SAA with its SI): it shows the main instrument (SAA › SI › standpipe › VWP ›
-//  pneumatic › survey pin) with every name on its label. Click an SAA station to open its enclosure. Kept in this browser.
+//  are one station (an SAA with its SI): it shows the main instrument (SAA › SI › standpipe › survey pin) with every
+//  name on its label. VWP / pneumatic rows are skipped (they sit in SI casings). Click an SAA station to open its enclosure. Kept in this browser.
 // ======================================================================
 const INSTR = (() => {
-  const COL = { 'SAA': '#3aa846', 'SI': '#e53935', 'Water level': '#1e88e5', 'VWP': '#f2c300', 'Survey Pin': '#ff7a1a' };
-  const RANK = ['SAA', 'SI', 'Water level', 'VWP', 'Survey Pin'];
+  const COL = { 'SAA': '#3aa846', 'SI': '#e53935', 'Water level': '#1e88e5', 'Survey Pin': '#ff7a1a' };
+  const RANK = ['SAA', 'SI', 'Water level', 'Survey Pin'];
   const norm = t => { const x = String(t || '').toLowerCase(); return x.startsWith('saa') ? 'SAA' : x === 'si' || x.includes('inclin') ? 'SI' : x.includes('water') || x.includes('standpipe') ? 'Water level' : x.includes('vwp') || x.includes('piezo') || x.includes('pneum') ? 'VWP' : x.includes('survey') ? 'Survey Pin' : 'SI'; };
   const KEY = 'sw.instr', group = new THREE.Group(); scene.add(group);
   let st = [], name = '', filt = 'all', q = '';
@@ -8056,6 +8075,7 @@ const INSTR = (() => {
     for (const r of rows) {
       let lat = +r[cLa], lon = +r[cLo]; if (!(cLo >= 0 && cLa >= 0)) [lat, lon] = ll(+r[cE], +r[cNo]);
       if (!isFinite(lat) || !isFinite(lon)) continue;
+      if (cT >= 0 && /vwp|piezo|pneum/i.test(r[cT])) continue;            // VWPs sit in SI casings: left out so they don't double up
       const k = lat.toFixed(5) + ',' + lon.toFixed(5), t = norm(cT >= 0 ? r[cT] : ''), n = (cN >= 0 ? r[cN] : '').trim() || '?', raw = (cT >= 0 ? r[cT] : t).trim();
       let o = by.get(k); if (!o) by.set(k, o = { lat, lon, items: [] });
       if (!o.items.some(x => x.n === n && x.t === t)) o.items.push({ n, t, raw });
@@ -8110,7 +8130,7 @@ const INSTR = (() => {
       const inT = !!T && o.E > T.x0 && o.E < T.x1 && o.N > T.y0 && o.N < T.y1; o.in = inT;
       if (!inT) { if (o.m) o.m.root.visible = false; if (o.lbl) o.lbl.visible = false; continue; }
       if (!o.m) {
-        o.m = CREW.makeInstrument(o.main, { vwp: o.items.some(x => x.t === 'VWP') }); o.m.root.userData.st = o; group.add(o.m.root);   // VWPs hang their lead from the SI cap
+        o.m = CREW.makeInstrument(o.main); o.m.root.userData.st = o; group.add(o.m.root);
         o.m.root.rotation.y = o.main === 'SAA' ? Math.PI : ((o.E * 7.13 + o.N * 3.71) % 6.283);         // SAA panel faces south
         const el = document.createElement('div'); el.className = 'iLbl'; el.innerHTML = `<i style="background:${COL[o.main]}"></i>${esc(label(o).join(' · '))}`;
         o.lbl = new CSS2DObject(el); o.m.root.add(o.lbl); o.lbl.position.y = o.main === 'SAA' ? 3.95 : 1.4;
