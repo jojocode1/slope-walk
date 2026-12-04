@@ -3651,9 +3651,9 @@ const leadGeo = (P, r = .009, hex = DARK) => P.slice(1).map((B, i) => tube(P[i],
 // SI: red casing, silver locking cap. opts.vwp: a VWP lead hangs from under the cap (VWPs sit in the SI casing)
 function makeSI(opts = {}) {
   const root = new THREE.Group();
-  root.add(mesh(cached(opts.vwp ? 'inSIv' : 'inSI', () => mergeGeometries([
+  root.add(mesh(cached(opts.vwp ? 'inSIv2' : 'inSI2', () => mergeGeometries([
     cyl(.085, .92, 0, .44, 0, RED, 16), cyl(.102, .12, 0, .94, 0, ALU, 16), cyl(.07, .02, 0, 1.01, 0, '#e2e6e9', 16),
-    paintGeo(new THREE.BoxGeometry(.05, .07, .05).translate(.1, .93, 0), '#8d969b'), paintGeo(new THREE.BoxGeometry(.11, .06, .012).translate(0, .66, -.088), '#f1f1ea'),
+    paintGeo(new THREE.BoxGeometry(.05, .07, .05).translate(.1, .93, 0), '#8d969b'),
     ...(opts.vwp ? leadGeo(vwpLead(.9, .1)) : []),
   ]))));
   return stat(root, opts.vwp ? 'VWP' : 'SI');
@@ -3680,7 +3680,7 @@ function makeSurveyPin() {
 function makeSAA() {
   const root = new THREE.Group(), PX = .8, EW = .4, EH = .5, ED = .2, EY = 1.35, EX = PX - .27, EZ = -.06 - ED / 2, front = EZ - ED / 2;
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
-  root.add(mesh(cached('inSAA5', () => mergeGeometries([
+  root.add(mesh(cached('inSAA6', () => mergeGeometries([
     cyl(.08, .55, 0, .26, 0, '#8e9498', 16), cyl(.095, .1, 0, .58, 0, '#2f8f3a', 16), cyl(.06, .015, 0, .635, 0, '#3aa846', 16),          // casing + green cap
     cyl(.03, 3.0, PX, 1.5, 0, GALV, 12), cyl(.034, .04, PX, 3.0, 0, '#8d969b', 12),                                                        // pole
     cyl(.012, .75, PX, 3.42, 0, '#7d8489', 8), cyl(.022, .14, PX, 3.08, 0, '#b9bec2', 8),                                                   // whip antenna + clamp
@@ -3706,7 +3706,7 @@ function makeSAA() {
       pair([[-.14, .108], [-.14, .003]]);                                               // controller load → modem
       run([[.135, -.02], [.135, .105]], '#7a8187', .003); run([[.145, -.02], [.145, .105]], '#2e9e4f', .003);   // interface ↔ logger COM (grey / green)
       run([[.14, -.12], [.185, -.12], [.185, -.215], [0, -.215], [0, -EH / 2 + .01]], DARK, .006);              // SAA cable from the interface down to the gland
-      run([[-.165, -.04], [-.185, -.04], [-.185, EH / 2 - .01]], DARK, .004);           // modem coax up to the top gland
+      run([[-.165, -.04], [-.185, -.04], [-.185, -EH / 2 + .01]], DARK, .004);          // modem coax down to a bottom gland
       for (const x of [-.05, .02, .1]) out.push(paintGeo(new THREE.BoxGeometry(.006, .03, .012).translate(EX + x, EY + .03, z + .004), '#f2f2ee'));    // cable ties on the loom
       out.push(paintGeo(new THREE.TorusGeometry(.035, .005, 6, 16).translate(EX - .12, EY - .19, z - .002), DARK));                                 // spare cable coil
       return out; })(),
@@ -3718,8 +3718,10 @@ function makeSAA() {
     // battery on the enclosure floor (left as you face it) wired to the charge controller; cellular modem with its coax up to the whip
     paintGeo(new THREE.BoxGeometry(.13, .095, .07).translate(EX + .1, EY - EH / 2 + .06, EZ + .02), '#1f2326'), cyl(.008, .015, EX + .06, EY - EH / 2 + .114, EZ + .02, '#d8263a', 8), cyl(.008, .015, EX + .14, EY - EH / 2 + .114, EZ + .02, '#17191b', 8),
     paintGeo(new THREE.BoxGeometry(.06, .085, .03).translate(EX - .13, EY - .04, EZ + .058), '#3a4654'), cyl(.004, .012, EX - .115, EY + .005, EZ + .04, '#3cd070', 6),
-    ...leadGeo([V(EX - .185, EY + EH / 2 + .02, EZ + .02), V(PX - .03, EY + EH / 2 + .1, -.04), V(PX - .03, 2.95, -.035), V(PX, 3.05, -.03)], .004),   // coax out to the whip
-    cyl(.016, .025, EX - .185, EY + EH / 2 + .005, EZ + .02, '#5b6166', 8),                                                                    // top gland for the coax
+    // coax out the bottom, a drip loop under the box, across to the pole and up its side to the whip
+    ...leadGeo([V(EX - .185, EY - EH / 2 - .02, EZ + .02), V(EX - .19, EY - EH / 2 - .07, EZ + .02), V(EX - .22, EY - EH / 2 - .08, EZ + .03), V(PX - .035, EY - EH / 2 - .04, -.035),
+      V(PX - .035, EY + .3, -.035), V(PX - .035, 2.95, -.035), V(PX, 3.05, -.03)], .004),
+    cyl(.016, .025, EX - .185, EY - EH / 2 - .005, EZ + .02, '#5b6166', 8),                                                                    // bottom gland for the coax
     // solar side arm + bracket
     paintGeo(new THREE.BoxGeometry(.3, .04, .04).translate(PX + .15, 2.32, -.02), '#c4c9cd'), paintGeo(new THREE.BoxGeometry(.04, .3, .04).translate(PX + .3, 2.2, -.04), '#c4c9cd'),
   ]))));
