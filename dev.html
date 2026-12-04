@@ -3628,12 +3628,12 @@ function boardPose(veh, i, u) {
 
 // =====================================================================================================
 //  INSTRUMENTS — what sits at a monitoring site. Ground origin at the borehole, +Y up, metres.
-//    makeInstrument(type) → { root, type, update(dt), toggle(), setOpen(b), get open }   (only the SAA station opens)
-//    types: 'SI' red slope inclinometer casing, silver cap · 'SAA' station: SAA casing + galvanised pole, solar panel,
-//    white enclosure (door opens: logger, battery, charge controller, wiring) · 'Water level' standpipe in a steel
-//    protector · 'VWP' cable up to a junction box on a post · 'Pneumatic' terminal box with quick-connects · 'Survey Pin'
+//    makeInstrument(type, { vwp }) → { root, type, update(dt), toggle(), setOpen(b), get open }   (only the SAA station opens)
+//    types: 'SI' red casing, silver cap (vwp: a VWP lead hangs from under the cap) · 'VWP' = SI casing with the lead ·
+//    'SAA' station: SAA casing with a green cap + pole, antenna, solar panel, white enclosure (door opens), battery box ·
+//    'Water level' red casing with a white PVC standpipe · 'Survey Pin'. No concrete pads.
 // =====================================================================================================
-const INSTR_TYPES = ['SAA', 'SI', 'VWP', 'Water level', 'Pneumatic', 'Survey Pin'];
+const INSTR_TYPES = ['SAA', 'SI', 'VWP', 'Water level', 'Survey Pin'];
 function cyl(r, h, x, y, z, hex, seg = 14, r2 = r) { return paintGeo(new THREE.CylinderGeometry(r, r2, h, seg).translate(x, y, z), hex); }
 const tube = (A, B, r, hex) => { const L = A.distanceTo(B), g = new THREE.CylinderGeometry(r, r, L, 6).rotateX(Math.PI / 2); g.applyMatrix4(new THREE.Matrix4().lookAt(A, B, new THREE.Vector3(0, 1, 0))).translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2); return paintGeo(g, hex); };
 const CONC = '#9d9b94', RED = '#c62828', ALU = '#c9ced2', GALV = '#a7adb1', DARK = '#2a2f33';
@@ -3642,101 +3642,113 @@ function instrTag(text, bg = '#f4f4ef', fg = '#1f2326', w = 256, h = 96) {   // 
   g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = fg; g.font = `700 ${Math.round(h * .42)}px system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h / 2 + 2);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-function makeSI() {
+const stat = (root, type) => ({ root, type, update() { return false; }, toggle() {}, setOpen() {}, get open() { return false; } });
+function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+const decal = (key, w, h, tw, th, draw) => new THREE.Mesh(cached(key + 'G', () => new THREE.PlaneGeometry(w, h)), cached(key + 'M', () => new THREE.MeshLambertMaterial({ map: canvasTex(tw, th, draw) })));
+// a VWP lead: comes out from under the cap, loops over the rim and hangs down the casing to the ground
+const vwpLead = (top, r) => [new THREE.Vector3(0, top - .02, 0), new THREE.Vector3(r + .02, top + .03, 0), new THREE.Vector3(r + .035, top - .12, -.01), new THREE.Vector3(r + .03, top * .55, -.03), new THREE.Vector3(r + .06, .1, -.05), new THREE.Vector3(r + .2, .02, -.12), new THREE.Vector3(r + .34, .02, .02)];
+const leadGeo = P => P.slice(1).map((B, i) => tube(P[i], B, .009, DARK));
+// SI: red casing, silver locking cap. opts.vwp: a VWP lead hangs from under the cap (VWPs sit in the SI casing)
+function makeSI(opts = {}) {
   const root = new THREE.Group();
-  root.add(mesh(cached('inSI', () => mergeGeometries([
-    paintGeo(new THREE.BoxGeometry(.7, .1, .7).translate(0, .03, 0), CONC),                          // concrete pad
-    cyl(.085, .86, 0, .48, 0, RED, 16),                                                              // red casing, ~0.9 m stick-up
-    cyl(.102, .12, 0, .94, 0, ALU, 16), cyl(.07, .02, 0, 1.01, 0, '#e2e6e9', 16),                    // silver cap
-    paintGeo(new THREE.BoxGeometry(.05, .07, .05).translate(.1, .93, 0), '#8d969b'),                  // padlock hasp
-    paintGeo(new THREE.BoxGeometry(.11, .06, .012).translate(0, .66, -.088), '#f1f1ea'),              // ID tag
+  root.add(mesh(cached(opts.vwp ? 'inSIv' : 'inSI', () => mergeGeometries([
+    cyl(.085, .92, 0, .44, 0, RED, 16), cyl(.102, .12, 0, .94, 0, ALU, 16), cyl(.07, .02, 0, 1.01, 0, '#e2e6e9', 16),
+    paintGeo(new THREE.BoxGeometry(.05, .07, .05).translate(.1, .93, 0), '#8d969b'), paintGeo(new THREE.BoxGeometry(.11, .06, .012).translate(0, .66, -.088), '#f1f1ea'),
+    ...(opts.vwp ? leadGeo(vwpLead(.9, .1)) : []),
   ]))));
-  return { root, type: 'SI', update() {}, toggle() {}, setOpen() {}, get open() { return false; } };
+  return stat(root, opts.vwp ? 'VWP' : 'SI');
 }
+// water level standpipe: red casing with the white PVC standpipe standing out of it
 function makeWell() {
   const root = new THREE.Group();
-  root.add(mesh(cached('inWL', () => mergeGeometries([
-    paintGeo(new THREE.BoxGeometry(.6, .1, .6).translate(0, .03, 0), CONC),
-    cyl(.1, .8, 0, .45, 0, '#5b6166', 16), cyl(.112, .06, 0, .87, 0, '#4a5055', 16),               // steel protector + lid
-    paintGeo(new THREE.BoxGeometry(.04, .06, .06).translate(.11, .84, 0), '#8d969b'),
-    cyl(.026, .1, 0, .91, 0, '#eef0ea', 10),                                                         // white PVC standpipe just showing
-  ]))));
-  return { root, type: 'Water level', update() {}, toggle() {}, setOpen() {}, get open() { return false; } };
-}
-function makeVWP(pneu) {
-  const root = new THREE.Group(), box = pneu ? '#d8d4c8' : '#c9ced2';
-  root.add(mesh(cached(pneu ? 'inPN' : 'inVW', () => mergeGeometries([
-    paintGeo(new THREE.BoxGeometry(.05, 1.1, .05).translate(.3, .55, 0), '#8a6a45'),                // wooden post
-    paintGeo(new THREE.BoxGeometry(.22, .26, .12).translate(.3, .95, -.07), box),                     // terminal / junction box
-    paintGeo(new THREE.BoxGeometry(.2, .02, .1).translate(.3, 1.09, -.07), '#9aa0a4'),
-    ...(pneu ? [cyl(.018, .05, .25, .86, -.13, '#2e9e4f', 8), cyl(.018, .05, .35, .86, -.13, '#d8261d', 8)] : [paintGeo(new THREE.BoxGeometry(.12, .03, .005).translate(.3, 1.0, -.132), '#f2c300')]),
-    tube(new THREE.Vector3(0, 0, 0), new THREE.Vector3(.28, .82, -.07), .012, DARK),                // cable from the borehole up to the box
-    cyl(.06, .05, 0, .02, 0, '#8d8a80', 12),                                                         // grouted borehole top
-  ]))));
-  return { root, type: pneu ? 'Pneumatic' : 'VWP', update() {}, toggle() {}, setOpen() {}, get open() { return false; } };
+  root.add(mesh(cached('inWL2', () => mergeGeometries([cyl(.085, .8, 0, .38, 0, RED, 16), cyl(.09, .03, 0, .78, 0, '#a51f1f', 16), cyl(.03, .32, 0, .92, 0, '#f2f2ec', 12), cyl(.034, .04, 0, 1.08, 0, '#e4e4dc', 12)]))));
+  return stat(root, 'Water level');
 }
 function makeSurveyPin() {
   const root = new THREE.Group();
   root.add(mesh(cached('inSP', () => mergeGeometries([
-    cyl(.012, .14, 0, .05, 0, '#7a4a2a', 8), cyl(.03, .035, 0, .125, 0, '#ff7a1a', 10),              // rebar + orange cap
-    paintGeo(new THREE.BoxGeometry(.04, .9, .012).translate(.18, .45, 0), '#e2cc9a'),                 // lath
-    paintGeo(new THREE.BoxGeometry(.012, .2, .05).translate(.18, .82, .03), '#ff4fa3'),               // flagging
+    cyl(.012, .14, 0, .05, 0, '#7a4a2a', 8), cyl(.03, .035, 0, .125, 0, '#ff7a1a', 10),
+    paintGeo(new THREE.BoxGeometry(.04, .9, .012).translate(.18, .45, 0), '#e2cc9a'), paintGeo(new THREE.BoxGeometry(.012, .2, .05).translate(.18, .82, .03), '#ff4fa3'),
   ]))));
-  return { root, type: 'Survey Pin', update() {}, toggle() {}, setOpen() {}, get open() { return false; } };
+  return stat(root, 'Survey Pin');
 }
-// SAA station: the SAA casing at the origin, the pole 0.7 m to one side with the panel and the enclosure facing out
+// SAA station (after the AR-ARS-01 photos): SAA casing with a green cap at the origin; galvanised pole beside it with a whip
+// antenna on top, solar panel on a side arm, a white enclosure on the pole and a black battery box under it, corrugated
+// conduit down to the casing. Inside: white perforated backplate, datalogger with green terminal strips, solar charge
+// controller, SAA-to-RS232 interface, humidity card, red / black looms, a coil of cable, desiccant packs; on the door a
+// wiring sheet in a clear pocket and a mesh pouch. The front faces −Z.
 function makeSAA() {
-  const root = new THREE.Group(), PX = .7;
-  root.add(mesh(cached('inSAA', () => {
-    const W = .46, H = .56, D = .2, Y = 1.3, Z = -.07 - D / 2, cab = new THREE.Vector3(PX, Y - H / 2 + .02, Z), base = new THREE.Vector3(PX, .05, Z + .02);
-    return mergeGeometries([
-      paintGeo(new THREE.BoxGeometry(.6, .1, .6).translate(0, .03, 0), CONC), cyl(.08, .5, 0, .3, 0, '#9aa0a4', 16), cyl(.095, .1, 0, .58, 0, ALU, 16),   // SAA casing + cap
-      cyl(.2, .14, PX, .05, 0, CONC, 16), cyl(.045, 2.7, PX, 1.4, 0, GALV, 12), cyl(.05, .04, PX, 2.76, 0, '#8d969b', 12),                                  // pole on a footing
-      paintGeo(new THREE.BoxGeometry(.06, .5, .04).translate(PX, 1.3, -.06), '#8d969b'),                                                                    // enclosure rail
-      // white enclosure: back, sides, top and bottom (the front is the door)
-      paintGeo(new THREE.BoxGeometry(W, H, .012).translate(PX, Y, Z + D / 2 - .006), '#f2f2ee'), paintGeo(new THREE.BoxGeometry(.012, H, D).translate(PX - W / 2 + .006, Y, Z), '#f2f2ee'),
-      paintGeo(new THREE.BoxGeometry(.012, H, D).translate(PX + W / 2 - .006, Y, Z), '#f2f2ee'), paintGeo(new THREE.BoxGeometry(W, .012, D).translate(PX, Y + H / 2 - .006, Z), '#f2f2ee'),
-      paintGeo(new THREE.BoxGeometry(W, .012, D).translate(PX, Y - H / 2 + .006, Z), '#f2f2ee'), paintGeo(new THREE.BoxGeometry(W + .03, .03, D + .02).translate(PX, Y + H / 2 + .01, Z), '#e6e6e0'),   // rain lip
-      paintGeo(new THREE.BoxGeometry(W - .04, H - .04, .01).translate(PX, Y, Z + D / 2 - .018), '#d9cfb8'),                                                 // back plate inside
-      // inside: CR6-style logger, 12 V battery, charge controller, terminal strip, wiring
-      paintGeo(new THREE.BoxGeometry(.2, .13, .05).translate(PX - .08, Y + .1, Z + 0.03), '#3a3f43'), paintGeo(new THREE.BoxGeometry(.18, .02, .02).translate(PX - .08, Y + .045, Z + 0.0), '#2e9e4f'),
-      paintGeo(new THREE.BoxGeometry(.18, .02, .02).translate(PX - .08, Y + .16, Z + 0.0), '#2e9e4f'), paintGeo(new THREE.BoxGeometry(.06, .025, .003).translate(PX - .12, Y + .1, Z + 0.004), '#cfd5d9'),
-      paintGeo(new THREE.BoxGeometry(.18, .12, .08).translate(PX - .06, Y - .17, Z + 0.02), '#1f2326'), cyl(.012, .02, PX - .12, Y - .1, Z - .06, '#d8261d', 8), cyl(.012, .02, PX, Y - .1, Z - .06, '#17191b', 8),
-      paintGeo(new THREE.BoxGeometry(.09, .12, .04).translate(PX + .14, Y + .08, Z + 0.04), '#5b6166'), paintGeo(new THREE.BoxGeometry(.05, .02, .004).translate(PX + .14, Y + .11, Z + 0.019), '#4fd1c5'),
-      paintGeo(new THREE.BoxGeometry(.08, .2, .02).translate(PX + .15, Y - .12, Z + 0.02), '#7a8187'),
-      tube(new THREE.Vector3(PX - .12, Y - .1, Z + 0.01), new THREE.Vector3(PX + .12, Y - .04, Z + 0.02), .006, '#d8261d'), tube(new THREE.Vector3(PX, Y - .1, Z + 0.01), new THREE.Vector3(PX + .14, Y - .05, Z + 0.02), .006, '#17191b'),
-      tube(new THREE.Vector3(PX + .14, Y + .02, Z + 0.02), new THREE.Vector3(PX - .02, Y + .05, Z + 0.0), .006, '#e6e6e6'), tube(new THREE.Vector3(PX + .15, Y - .02, Z + 0.01), new THREE.Vector3(PX - .14, Y + .04, Z + 0.0), .006, '#2f6fb3'),
-      cyl(.02, .04, PX, Y - H / 2 - .02, Z, '#5b6166', 8),                                                                                                  // cable gland
-      tube(cab, base, .012, DARK), tube(base, new THREE.Vector3(.08, .05, 0), .012, DARK), tube(new THREE.Vector3(.08, .05, 0), new THREE.Vector3(.04, .58, 0), .01, DARK),   // SAA cable into the casing
-      tube(new THREE.Vector3(PX + .03, 2.6, -.05), new THREE.Vector3(PX + .2, Y + H / 2, Z + .05), .008, DARK),                                              // solar lead
-      // solar panel on a tilt bracket facing out (−Z, which the site turns to face south)
-      paintGeo(new THREE.BoxGeometry(.06, .06, .3).translate(PX, 2.62, -.1), '#8d969b'),
-    ]);
-  })));
-  const panel = new THREE.Group(); panel.position.set(PX, 2.72, -.22); panel.rotation.x = .85; root.add(panel);
-  panel.add(mesh(cached('inPanel', () => mergeGeometries([paintGeo(new THREE.BoxGeometry(.66, .54, .035), '#c9ced2'), paintGeo(new THREE.BoxGeometry(.62, .5, .01).translate(0, 0, -.019), '#1f3a6b'),
-    ...[-.1, .1].map(x => paintGeo(new THREE.BoxGeometry(.006, .5, .004).translate(x * 1.55, 0, -.025), '#9fb0c8')), ...[-.125, 0, .125].map(y => paintGeo(new THREE.BoxGeometry(.62, .005, .004).translate(0, y, -.025), '#9fb0c8'))]))));
-  // the door, hinged on its left edge, with a label plate
-  const W = .46, H = .56, D = .2, Y = 1.3, Z = -.07 - D;
-  const door = new THREE.Group(); door.position.set(PX - W / 2, Y, Z); root.add(door);
-  door.add(mesh(cached('inDoor', () => mergeGeometries([paintGeo(new THREE.BoxGeometry(W, H, .025).translate(W / 2, 0, -.012), '#f4f4f0'),
-    paintGeo(new THREE.BoxGeometry(.03, .08, .02).translate(W - .04, 0, -.03), '#8d969b'), ...[-.18, .18].map(y => paintGeo(new THREE.BoxGeometry(.02, .06, .03).translate(0, y, -.01), '#b9bec2'))]))));
-  const plate = new THREE.Mesh(cached('inPlateG', () => new THREE.PlaneGeometry(.26, .1)), cached('inPlateM', () => new THREE.MeshBasicMaterial({ map: instrTag('SAA') })));
-  plate.position.set(W / 2, .12, -.026); plate.rotation.y = Math.PI; door.add(plate);
+  const root = new THREE.Group(), PX = .8, EW = .4, EH = .5, ED = .2, EY = 1.35, EX = PX - .27, EZ = -.06 - ED / 2, front = EZ - ED / 2;
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  root.add(mesh(cached('inSAA3', () => mergeGeometries([
+    cyl(.08, .55, 0, .26, 0, '#8e9498', 16), cyl(.095, .1, 0, .58, 0, '#2f8f3a', 16), cyl(.06, .015, 0, .635, 0, '#3aa846', 16),          // casing + green cap
+    cyl(.03, 3.0, PX, 1.5, 0, GALV, 12), cyl(.034, .04, PX, 3.0, 0, '#8d969b', 12),                                                        // pole
+    cyl(.012, .75, PX, 3.42, 0, '#7d8489', 8), cyl(.022, .14, PX, 3.08, 0, '#b9bec2', 8),                                                   // whip antenna + clamp
+    paintGeo(new THREE.BoxGeometry(.06, .05, .05).translate(PX, EY + .2, -.04), '#b9bec2'), paintGeo(new THREE.BoxGeometry(.06, .05, .05).translate(PX, EY - .2, -.04), '#b9bec2'),   // pole clamps
+    paintGeo(new THREE.BoxGeometry(.32, .03, .03).translate(PX - .16, EY + .2, -.05), '#b9bec2'), paintGeo(new THREE.BoxGeometry(.32, .03, .03).translate(PX - .16, EY - .2, -.05), '#b9bec2'),  // mounting rails
+    // enclosure shell: back, sides, top, bottom (the door is the front), latches on the right
+    paintGeo(new THREE.BoxGeometry(EW, EH, .012).translate(EX, EY, EZ + ED / 2 - .006), '#efefe9'), paintGeo(new THREE.BoxGeometry(.012, EH, ED).translate(EX + EW / 2 + .006, EY, EZ), '#efefe9'),
+    paintGeo(new THREE.BoxGeometry(.012, EH, ED).translate(EX - EW / 2 - .006, EY, EZ), '#efefe9'), paintGeo(new THREE.BoxGeometry(EW, .012, ED).translate(EX, EY + EH / 2 - .006, EZ), '#efefe9'),
+    paintGeo(new THREE.BoxGeometry(EW, .012, ED).translate(EX, EY - EH / 2 + .006, EZ), '#efefe9'),
+    ...[.16, -.16].map(y => paintGeo(new THREE.BoxGeometry(.03, .05, .02).translate(EX - EW / 2 + .008, EY + y, front + .02), '#c4c9cd')),
+    // inside: logger (top left) with terminal strips, charge controller (top right) with its terminal block, interface (low left), looms, coil, desiccant
+    paintGeo(new THREE.BoxGeometry(.21, .09, .035).translate(EX + .06, EY + .15, EZ + .055), '#202427'), paintGeo(new THREE.BoxGeometry(.19, .018, .02).translate(EX + .065, EY + .19, EZ + .035), '#2e9e4f'),
+    paintGeo(new THREE.BoxGeometry(.03, .025, .015).translate(EX + .15, EY + .12, EZ + .035), '#2e9e4f'), cyl(.007, .02, EX - .02, EY + .12, EZ + .03, '#c9a227', 8),
+    paintGeo(new THREE.BoxGeometry(.12, .06, .03).translate(EX - .12, EY + .14, EZ + .058), '#1c1f22'), paintGeo(new THREE.BoxGeometry(.1, .018, .012).translate(EX - .13, EY + .108, EZ + .045), '#2a2d30'),
+    paintGeo(new THREE.BoxGeometry(.04, .1, .03).translate(EX + .14, EY - .07, EZ + .058), '#202427'), paintGeo(new THREE.BoxGeometry(.016, .03, .015).translate(EX + .155, EY - .05, EZ + .04), '#2e9e4f'), paintGeo(new THREE.BoxGeometry(.016, .03, .015).translate(EX + .155, EY - .095, EZ + .04), '#2e9e4f'),
+    ...leadGeo([V(EX - .09, EY + .11, EZ + .05), V(EX - .1, EY - .02, EZ + .05), V(EX + .1, EY + .02, EZ + .05), V(EX + .13, EY - .03, EZ + .05)]).map(g => paintGeo(g, '#d8263a')),
+    ...leadGeo([V(EX - .14, EY + .11, EZ + .05), V(EX - .16, EY - .06, EZ + .05), V(EX - .1, EY - .2, EZ + .05), V(EX - .05, EY - .24, EZ + .04)]).map(g => paintGeo(g, '#d8263a')),
+    ...leadGeo([V(EX - .12, EY + .11, EZ + .05), V(EX - .12, EY + .0, EZ + .05), V(EX + .08, EY + .02, EZ + .05)]),
+    ...leadGeo([V(EX + .17, EY + .2, EZ + .05), V(EX + .18, EY - .05, EZ + .05), V(EX + .12, EY - .14, EZ + .05), V(EX + .02, EY - .23, EZ + .04)]),
+    paintGeo(new THREE.TorusGeometry(.055, .012, 6, 16).rotateY(Math.PI / 2).rotateZ(Math.PI / 2).translate(EX - .12, EY - .17, EZ + .02), DARK),
+    paintGeo(new THREE.BoxGeometry(.1, .012, .07).translate(EX + .04, EY - EH / 2 + .02, EZ - .03), '#f2f2ee'), paintGeo(new THREE.BoxGeometry(.09, .012, .07).translate(EX - .04, EY - EH / 2 + .03, EZ - .05), '#f2f2ee'),
+    cyl(.018, .03, EX, EY - EH / 2 - .015, EZ, '#5b6166', 8),                                                                                // cable gland
+    // battery box under the enclosure, conduit down the pole and across to the casing, solar lead
+    paintGeo(new THREE.BoxGeometry(.34, .24, .24).translate(PX - .26, .78, -.12), '#1a1c1e'), paintGeo(new THREE.BoxGeometry(.36, .025, .26).translate(PX - .26, .91, -.12), '#24272a'),
+    ...leadGeo([V(EX + .05, EY - EH / 2 - .03, EZ), V(PX - .03, EY - .4, -.06), V(PX - .03, .4, -.05), V(PX - .1, .05, -.08), V(.5, .03, -.2), V(.2, .03, -.12), V(.06, .3, -.02)]).map(g => g.scale(1, 1, 1)),
+    ...[[PX - .03, EY - .4, -.06], [PX - .03, .4, -.05], [PX - .1, .05, -.08], [.5, .03, -.2], [.2, .03, -.12]].map(([x, y, z], i, A) => i < A.length - 1 ? tube(V(x, y, z), V(...A[i + 1]), .03, '#1d2023') : tube(V(x, y, z), V(.07, .25, -.03), .03, '#1d2023')),
+    tube(V(PX + .05, 2.05, -.04), V(PX + .03, EY + .2, -.04), .008, '#d8263a'),
+    // solar side arm + bracket
+    paintGeo(new THREE.BoxGeometry(.3, .04, .04).translate(PX + .15, 2.32, -.02), '#c4c9cd'), paintGeo(new THREE.BoxGeometry(.04, .3, .04).translate(PX + .3, 2.2, -.04), '#c4c9cd'),
+  ]))));
+  // the backplate: white with a diamond perforation, plus the humidity card
+  const plate = decal('saaPlate', EW - .04, EH - .04, 256, 320, (g, w, h) => { g.fillStyle = '#f4f4ef'; g.fillRect(0, 0, w, h); g.fillStyle = '#c9c9c0';
+    for (let y = 10; y < h; y += 22) for (let x = (y / 22 % 2) * 11 + 8; x < w; x += 22) { g.beginPath(); g.moveTo(x, y - 5); g.lineTo(x + 5, y); g.lineTo(x, y + 5); g.lineTo(x - 5, y); g.fill(); } });
+  plate.position.set(EX, EY, EZ + ED / 2 - .02); plate.rotation.y = Math.PI; root.add(plate);
+  const card = decal('saaHum', .045, .08, 64, 112, (g, w, h) => { g.fillStyle = '#f7f7f2'; g.fillRect(0, 0, w, h); for (const y of [28, 58, 88]) { g.fillStyle = '#1b1f22'; g.beginPath(); g.arc(40, y, 12, 0, 7); g.fill(); g.fillStyle = '#5aa9e6'; g.beginPath(); g.arc(40, y, 9, 0, 7); g.fill(); }
+    g.fillStyle = '#555'; for (const y of [24, 54, 84]) g.fillRect(6, y, 18, 3); });
+  card.position.set(EX - .0, EY - .12, EZ + ED / 2 - .022); card.rotation.y = Math.PI; root.add(card);
+  const face = decal('saaLogger', .2, .08, 200, 80, (g, w, h) => { g.fillStyle = '#202427'; g.fillRect(0, 0, w, h); g.fillStyle = '#9aa3a8'; g.font = '600 15px system-ui,sans-serif'; g.fillText('DATALOGGER', 74, 34);
+    g.fillStyle = '#c9ced2'; g.fillRect(84, 48, 34, 14); g.fillRect(132, 52, 16, 7); g.fillStyle = '#2e9e4f'; g.fillRect(8, 50, 28, 18); g.fillStyle = '#c9a227'; g.beginPath(); g.arc(176, 56, 6, 0, 7); g.fill(); });
+  face.position.set(EX + .06, EY + .145, EZ + .036); face.rotation.y = Math.PI; root.add(face);
+  const ctrl = decal('saaCtrl', .11, .05, 132, 60, (g, w, h) => { g.fillStyle = '#1c1f22'; g.fillRect(0, 0, w, h); g.fillStyle = '#f2c300'; g.font = '700 13px system-ui,sans-serif'; g.fillText('SOLAR 10A', 8, 18);
+    for (const [x, c] of [[70, '#3cd070'], [88, '#f2c300'], [106, '#e53935']]) { g.fillStyle = c; g.beginPath(); g.arc(x, 34, 4, 0, 7); g.fill(); } });
+  ctrl.position.set(EX - .12, EY + .145, EZ + .042); ctrl.rotation.y = Math.PI; root.add(ctrl);
+  // solar panel, portrait, steep tilt, on the side arm
+  const panel = new THREE.Group(); panel.position.set(PX + .32, 2.2, -.1); panel.rotation.set(.32, 0, 0); root.add(panel);
+  panel.add(mesh(cached('inPanel2', () => mergeGeometries([paintGeo(new THREE.BoxGeometry(.46, .6, .03), '#d0d4d7'), paintGeo(new THREE.BoxGeometry(.42, .56, .01).translate(0, 0, -.017), '#1d2a3f'),
+    ...[-.07, .07].map(x => paintGeo(new THREE.BoxGeometry(.004, .56, .004).translate(x * 1.5, 0, -.023), '#8a9ab0')), ...[-.21, -.14, -.07, 0, .07, .14, .21].map(y => paintGeo(new THREE.BoxGeometry(.42, .003, .004).translate(0, y, -.023), '#8a9ab0'))]))));
+  // the door: hinged on its left edge (as you face it), swings out to the left; wiring sheet in a clear pocket, mesh pouch
+  const door = new THREE.Group(); door.position.set(EX + EW / 2, EY, front); root.add(door);
+  door.add(mesh(cached('inDoor3', () => mergeGeometries([paintGeo(new THREE.BoxGeometry(EW, EH, .03).translate(-EW / 2, 0, -.015), '#f2f2ec'), paintGeo(new THREE.BoxGeometry(EW - .03, EH - .03, .01).translate(-EW / 2, 0, .004), '#e6e6df'),
+    ...[.16, -.16].map(y => paintGeo(new THREE.BoxGeometry(.03, .045, .02).translate(-EW + .005, y, -.02), '#c4c9cd')), ...[.18, -.18].map(y => paintGeo(new THREE.BoxGeometry(.02, .06, .03).translate(.005, y, -.01), '#b9bec2')),
+    paintGeo(new THREE.BoxGeometry(EW - .1, .15, .015).translate(-EW / 2, -.15, .012), '#17191b')]))));
+  const sheet = decal('saaSheet', EW - .1, .24, 220, 150, (g, w, h) => { g.fillStyle = '#f6f6f1'; g.fillRect(0, 0, w, h); g.strokeStyle = '#333'; g.lineWidth = 1.5; g.strokeRect(6, 6, w - 12, h - 12);
+    g.strokeRect(18, 52, 34, 34); g.strokeRect(84, 46, 56, 40); g.strokeRect(166, 24, 40, 80); g.beginPath(); for (const y of [58, 64, 70, 76]) { g.moveTo(52, y); g.lineTo(84, y); } g.moveTo(140, 60); g.lineTo(166, 60); g.moveTo(140, 70); g.lineTo(166, 70); g.stroke();
+    g.strokeRect(140, 116, 66, 22); g.fillStyle = '#222'; g.font = '700 16px system-ui,sans-serif'; g.fillText('SAA', 22, 44); });
+  sheet.position.set(-EW / 2, .08, .011); door.add(sheet);
   let open = false, k = 0;
   return { root, type: 'SAA', door,
-    update(dt) { const t = open ? 1 : 0; if (Math.abs(t - k) < 1e-3) return false; k += (t - k) * Math.min(1, dt * 5); door.rotation.y = -1.9 * k; return true; },
+    update(dt) { const t = open ? 1 : 0; if (Math.abs(t - k) < 1e-3) return false; k += (t - k) * Math.min(1, dt * 5); if (Math.abs(t - k) < 1e-3) k = t; door.rotation.y = -1.95 * k; return true; },
     toggle() { open = !open; }, setOpen(b) { open = !!b; }, get open() { return open; } };
 }
-function makeInstrument(type) {
+function makeInstrument(type, opts = {}) {
   const t = String(type || '').toLowerCase();
   if (t.startsWith('saa')) return makeSAA();
-  if (t === 'si' || t.includes('inclin')) return makeSI();
   if (t.includes('water') || t.includes('standpipe') || t.includes('well')) return makeWell();
-  if (t.includes('pneum')) return makeVWP(true);
-  if (t.includes('vwp') || t.includes('piezo')) return makeVWP(false);
+  if (t.includes('vwp') || t.includes('piezo') || t.includes('pneum')) return makeSI({ vwp: true });     // piezometers live in an SI casing
   if (t.includes('survey') || t.includes('pin')) return makeSurveyPin();
-  return makeSI();
+  return makeSI({ vwp: !!opts.vwp });
 }
   return { makeInstrument, INSTR_TYPES, makeTrailer, towStep, poseTrailer, TRAILER_D, makeCharacter, makeTruck, makeHeli, makeArgo, boardPose, HATS, GESTURES, TRK_D, HELI_D, ARGO_D, vox, plain, bodyMat };
 })();
@@ -8018,9 +8030,9 @@ const WALKS = (() => {
 //  pneumatic › survey pin) with every name on its label. Click an SAA station to open its enclosure. Kept in this browser.
 // ======================================================================
 const INSTR = (() => {
-  const COL = { 'SAA': '#4fd1c5', 'SI': '#e53935', 'Water level': '#1e88e5', 'VWP': '#f2c300', 'Pneumatic': '#8e44ad', 'Survey Pin': '#ff7a1a' };
-  const RANK = ['SAA', 'SI', 'Water level', 'VWP', 'Pneumatic', 'Survey Pin'];
-  const norm = t => { const x = String(t || '').toLowerCase(); return x.startsWith('saa') ? 'SAA' : x === 'si' || x.includes('inclin') ? 'SI' : x.includes('water') || x.includes('standpipe') ? 'Water level' : x.includes('pneum') ? 'Pneumatic' : x.includes('vwp') || x.includes('piezo') ? 'VWP' : x.includes('survey') ? 'Survey Pin' : 'SI'; };
+  const COL = { 'SAA': '#3aa846', 'SI': '#e53935', 'Water level': '#1e88e5', 'VWP': '#f2c300', 'Survey Pin': '#ff7a1a' };
+  const RANK = ['SAA', 'SI', 'Water level', 'VWP', 'Survey Pin'];
+  const norm = t => { const x = String(t || '').toLowerCase(); return x.startsWith('saa') ? 'SAA' : x === 'si' || x.includes('inclin') ? 'SI' : x.includes('water') || x.includes('standpipe') ? 'Water level' : x.includes('vwp') || x.includes('piezo') || x.includes('pneum') ? 'VWP' : x.includes('survey') ? 'Survey Pin' : 'SI'; };
   const KEY = 'sw.instr', group = new THREE.Group(); scene.add(group);
   let st = [], name = '', filt = 'all', q = '';
   const sec = document.createElement('div'); sec.className = 'sec'; sec.id = 'instrSec';
@@ -8098,10 +8110,10 @@ const INSTR = (() => {
       const inT = !!T && o.E > T.x0 && o.E < T.x1 && o.N > T.y0 && o.N < T.y1; o.in = inT;
       if (!inT) { if (o.m) o.m.root.visible = false; if (o.lbl) o.lbl.visible = false; continue; }
       if (!o.m) {
-        o.m = CREW.makeInstrument(o.main); o.m.root.userData.st = o; group.add(o.m.root);
+        o.m = CREW.makeInstrument(o.main, { vwp: o.items.some(x => x.t === 'VWP') }); o.m.root.userData.st = o; group.add(o.m.root);   // VWPs hang their lead from the SI cap
         o.m.root.rotation.y = o.main === 'SAA' ? Math.PI : ((o.E * 7.13 + o.N * 3.71) % 6.283);         // SAA panel faces south
         const el = document.createElement('div'); el.className = 'iLbl'; el.innerHTML = `<i style="background:${COL[o.main]}"></i>${esc(label(o).join(' · '))}`;
-        o.lbl = new CSS2DObject(el); o.m.root.add(o.lbl); o.lbl.position.y = o.main === 'SAA' ? 3.3 : 1.5;
+        o.lbl = new CSS2DObject(el); o.m.root.add(o.lbl); o.lbl.position.y = o.main === 'SAA' ? 3.95 : 1.4;
       }
       const z = heightAt(o.E, o.N); o.m.root.visible = isFinite(z);
       o.m.root.position.set(o.E - T.cx, ((isFinite(z) ? z : T.z0) - T.z0) * vex, T.cy - o.N);
