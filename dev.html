@@ -2119,7 +2119,7 @@ const CHG = (() => {
   const inF = document.createElement('input'); inF.type = 'file'; inF.multiple = true; inF.accept = '.tif,.tiff'; inF.className = 'hidden';
   const inD = document.createElement('input'); inD.id = 'chgDir'; inD.type = 'file'; inD.multiple = true; inD.setAttribute('webkitdirectory', ''); inD.className = 'hidden';
   document.body.append(inF, inD);
-  const C = { files: [], name: '', thr: 0.15, sign: 1, id: 0, lim: 1, align: true, smooth: false };
+  const C = { files: [], name: '', thr: 0.15, sign: 1, id: 0, lim: 2, align: true, smooth: false };
   function take(list) {
     const fs = [...list].filter(f => /\.tiff?$/i.test(f.name)); if (!fs.length) return toast('No GeoTIFFs in that selection', 2000);
     C.files = fs; const dir = (fs[0].webkitRelativePath || '').split('/')[0]; C.name = dir || (fs.length === 1 ? fs[0].name : fs.length + ' tiles');
@@ -2176,7 +2176,8 @@ const CHG = (() => {
     T.CH = { D, med, id: ++C.id, cover: n / N, ep, mism, S: null };
     C.align = Math.abs(med) > 0.08;
     const ab = smp.map(d => Math.abs(d - (C.align ? med : 0))).sort((x, y) => x - y), p98 = ab[Math.floor(ab.length * 0.98)] || 1;
-    C.lim = [0.5, 1, 1.5, 2, 3, 5, 10].find(v => v >= p98) || 10;
+    C.lim = 2;                                                    // default range ±2 m (p98 of the change was shown in the console)
+    console.info('change: 98th percentile |Δ|', p98.toFixed(2), 'm');
     if (mism) toast(`Comparison CRS (EPSG ${ep}) differs from the loaded LiDAR (${T.epsg}) — differences will be wrong`, 6000);
     else if (Math.abs(med) > 0.08) toast(`The two sets are offset by ${med >= 0 ? '+' : '−'}${Math.abs(med).toFixed(2)} m overall (datum or survey offset) — removed`, 4500);
   }
@@ -3726,7 +3727,7 @@ function makeSurveyPin() {
 function makeSAA() {
   const root = new THREE.Group(), PX = .8, EW = .4, EH = .5, ED = .2, EY = 1.35, EX = PX - .27, EZ = -.06 - ED / 2, front = EZ - ED / 2;
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
-  root.add(mesh(cached('inSAA7', () => mergeGeometries([
+  root.add(mesh(cached('inSAA8', () => mergeGeometries([
     cyl(.08, .55, 0, .26, 0, '#8e9498', 16), cyl(.095, .1, 0, .58, 0, '#2f8f3a', 16), cyl(.06, .015, 0, .635, 0, '#3aa846', 16),          // casing + green cap
     cyl(.03, 3.0, PX, 1.5, 0, GALV, 12), cyl(.034, .04, PX, 3.0, 0, '#8d969b', 12),                                                        // pole
     cyl(.012, .75, PX, 3.42, 0, '#7d8489', 8), cyl(.022, .14, PX, 3.08, 0, '#b9bec2', 8),                                                   // whip antenna + clamp
@@ -3764,8 +3765,8 @@ function makeSAA() {
     paintGeo(new THREE.BoxGeometry(.13, .095, .07).translate(EX + .1, EY - EH / 2 + .06, EZ + .02), '#1f2326'), cyl(.008, .015, EX + .06, EY - EH / 2 + .114, EZ + .04, '#d8263a', 8), cyl(.008, .015, EX + .1, EY - EH / 2 + .114, EZ + .04, '#17191b', 8),
     paintGeo(new THREE.BoxGeometry(.06, .085, .03).translate(EX - .13, EY - .04, EZ + .058), '#3a4654'), cyl(.004, .012, EX - .115, EY + .005, EZ + .04, '#3cd070', 6),
     // coax out the bottom, a drip loop under the box, across to the pole and up its side to the whip
-    ...leadGeo([V(EX - .185, EY - EH / 2 - .02, EZ + .02), V(EX - .19, EY - EH / 2 - .07, EZ + .02), V(EX - .22, EY - EH / 2 - .08, EZ + .03), V(PX - .035, EY - EH / 2 - .04, -.035),
-      V(PX - .035, EY + .3, -.035), V(PX - .035, 2.95, -.035), V(PX, 3.05, -.03)], .004),
+    ...leadGeo([V(EX - .185, EY - EH / 2 - .02, EZ + .02), V(EX - .185, EY - EH / 2 - .045, EZ + .02), V(PX - .045, EY - EH / 2 - .045, EZ + .02), V(PX - .045, EY - EH / 2 - .045, -.035),
+      V(PX - .035, EY - EH / 2, -.035), V(PX - .035, 2.95, -.035), V(PX, 3.05, -.03)], .004),   // coax: down from the gland, square along under the box, up the pole
     cyl(.016, .025, EX - .185, EY - EH / 2 - .005, EZ + .02, '#5b6166', 8),                                                                    // bottom gland for the coax
     // solar side arm + bracket
     paintGeo(new THREE.BoxGeometry(.3, .04, .04).translate(PX + .15, 2.32, -.02), '#c4c9cd'), paintGeo(new THREE.BoxGeometry(.04, .3, .04).translate(PX + .3, 2.2, -.04), '#c4c9cd'),
