@@ -517,6 +517,13 @@
   #pinList .pn .t{flex:1;min-width:0}
   #pinList .pn .s{color:var(--mute);font-size:11px}
   #pinList .pn{cursor:pointer}
+  #map2dBtn.on{background:#2a363d;color:#fff}
+  #m2d{position:fixed;left:14px;top:76px;z-index:30;display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:14px;background:rgba(14,20,25,.78);border:1px solid rgba(255,255,255,.14);color:#e6ecef;font-size:12px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+  #m2d .sb{display:flex;align-items:center;gap:6px} #m2dBar{height:6px;border:2px solid #e6ecef;border-top:0;min-width:20px}
+  #m2d .n{font:700 12px system-ui;display:flex;flex-direction:column;align-items:center;line-height:1} #m2d .n i{width:0;height:0;border:5px solid transparent;border-bottom:9px solid #e6ecef;border-top:0;margin-top:2px}
+  #m2d button{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:#eef2f4;border-radius:999px;padding:4px 11px;font:inherit}
+  #m2d #m2dBack{background:#4fd1c5;color:#0d1418;border-color:#4fd1c5;font-weight:600}
+  body.map2d #tileInfo,body.map2d #cross{display:none!important}
   .stabs{display:flex;gap:3px;padding:3px;margin:0 0 10px;border-radius:999px;background:rgba(0,0,0,.28)}
   .stabs button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:5px;height:30px;padding:0 6px;border:0;border-radius:999px;background:transparent;color:#c9d4da;font:500 12.5px system-ui,sans-serif;cursor:pointer;white-space:nowrap}
   .stabs button.on{background:#2a363d;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
@@ -2150,6 +2157,25 @@ const CHG = (() => {
       }
     }
     const want = (span / 0.25) ** 2 > 4e7 ? cell : 1e-6;          // native unless the window would be huge
+    // a comparison set in another CRS (10TM vs UTM, NAD83 vs CSRS…): read the window that covers the area in its CRS and
+    // sample it bilinearly at every cell centre, reprojected. Per row, the transform is interpolated from its two ends.
+    function accProj(t, fwd, S, Cn) {
+      const ndv = t.nd == null ? null : Number(t.nd), val = (c, r) => { if (c < 0 || r < 0 || c >= t.w || r >= t.h) return NaN; const v = t.data[r * t.w + c]; return v === ndv || !(v > -1000) ? NaN : v; };
+      for (let r = 0; r < ny; r++) {
+        const N0 = win[3] - (r + 0.5) * cell, a = fwd.forward([win[0] + 0.5 * cell, N0]), b2 = fwd.forward([win[0] + (nx - 0.5) * cell, N0]);
+        for (let c = 0; c < nx; c++) {
+          const f = nx > 1 ? c / (nx - 1) : 0, X = a[0] + (b2[0] - a[0]) * f, Y = a[1] + (b2[1] - a[1]) * f;
+          const fc = (X - t.x0) / t.rx - 0.5, fr = (t.y1 - Y) / t.ry - 0.5, c0 = Math.floor(fc), r0 = Math.floor(fr), u = fc - c0, w = fr - r0;
+          const v00 = val(c0, r0), v10 = val(c0 + 1, r0), v01 = val(c0, r0 + 1), v11 = val(c0 + 1, r0 + 1);
+          let v = (v00 * (1 - u) + v10 * u) * (1 - w) + (v01 * (1 - u) + v11 * u) * w;
+          if (!(v === v)) { const nn = val(Math.round(fc), Math.round(fr)); if (!(nn === nn)) continue; v = nn; }
+          const i = r * nx + c; S[i] += v; Cn[i]++;
+        }
+      }
+    }
+    const reproj = new Map();
+    const fwdFor = ep => { if (!ep || String(ep) === String(WORK_EPSG) || !defineEPSG(ep)) return null; if (!reproj.has(ep)) reproj.set(ep, proj4('EPSG:' + WORK_EPSG, 'EPSG:' + ep)); return reproj.get(ep); };
+    const winIn = fwd => { const P = [[win[0], win[1]], [win[2], win[1]], [win[0], win[3]], [win[2], win[3]]].map(p => fwd.forward(p)); return [Math.min(...P.map(p => p[0])) - 5, Math.min(...P.map(p => p[1])) - 5, Math.max(...P.map(p => p[0])) + 5, Math.max(...P.map(p => p[1])) + 5]; };
     try {
       const cur = tilesIn(win[0], win[1], win[2], win[3]);
       for (let i = 0; i < cur.length; i++) {
@@ -2158,8 +2184,12 @@ const CHG = (() => {
       }
       for (let i = 0; i < C.files.length; i++) {
         const f = C.files[i]; busy(`Comparing: ${f.name} (${i + 1}/${C.files.length})…`); if (i % 3 === 0) await tick();
-        let t; try { t = await readTileWindow(f, f.name, win, want, 'cmp/' + (f.webkitRelativePath || f.name)); } catch (e) { console.warn('compare skip', f.name, e); continue; }
-        if (!t || T !== myT) continue; usedB++; if (t.epsg) epsgs.add(t.epsg); acc(t, SB, CB);
+        let t, fwd = null;
+        try { const h = await readHeader({ getFile: async () => f, name: f.name }).catch(() => null); fwd = h && fwdFor(h.epsg);
+          t = await readTileWindow(f, f.name, fwd ? winIn(fwd) : win, want, 'cmp/' + (f.webkitRelativePath || f.name)); } catch (e) { console.warn('compare skip', f.name, e); continue; }
+        if (!t || T !== myT) continue; usedB++; if (t.epsg) epsgs.add(t.epsg);
+        if (!fwd) fwd = fwdFor(t.epsg);
+        if (fwd) accProj(t, fwd, SB, CB); else acc(t, SB, CB);
       }
     } finally { busy(null); }
     if (T !== myT) return;
@@ -2172,13 +2202,19 @@ const CHG = (() => {
     }
     smp.sort((x, y) => x - y);
     const med = smp.length ? smp[smp.length >> 1] : 0;
-    const ep = [...epsgs].join(', '), mism = ep && String(T.epsg) && !String(T.epsg).split(', ').some(e => epsgs.has(+e) || epsgs.has(e));
+    const ep = [...epsgs].join(', '), mism = !!ep && [...epsgs].some(e => String(e) !== String(WORK_EPSG) && !defineEPSG(e));   // only a CRS we can't reproject is a problem now
     T.CH = { D, med, id: ++C.id, cover: n / N, ep, mism, S: null };
     C.align = Math.abs(med) > 0.08;
     const ab = smp.map(d => Math.abs(d - (C.align ? med : 0))).sort((x, y) => x - y), p98 = ab[Math.floor(ab.length * 0.98)] || 1;
     C.lim = 2;                                                    // default range ±2 m (p98 of the change was shown in the console)
     console.info('change: 98th percentile |Δ|', p98.toFixed(2), 'm');
-    if (mism) toast(`Comparison CRS (EPSG ${ep}) differs from the loaded LiDAR (${T.epsg}) — differences will be wrong`, 6000);
+    if (mism) toast(`Comparison CRS (EPSG ${ep}) is unknown here, so it can't be lined up — differences will be wrong`, 6000);
+    else if (reproj.size) toast(`Comparison is in EPSG ${[...reproj.keys()].join(', ')}: reprojected to EPSG ${WORK_EPSG}`, 3000);
+    // which is newer? a year in the folder / file names decides the sign so red is always ground lost over time
+    const yr = t => { const m = String(t || '').match(/(?:^|\D)((?:19|20)\d{2})(?:\D|$)/); return m ? +m[1] : null; };
+    const yA = yr(INDEX && INDEX.label) || yr((T.tiles || []).join(' ')), yB = yr(C.name) || yr(C.files.map(f => f.webkitRelativePath || f.name).join(' '));
+    C.years = yA && yB && yA !== yB ? [yA, yB] : null;
+    if (C.years) C.sign = yA > yB ? 1 : -1;
     else if (Math.abs(med) > 0.08) toast(`The two sets are offset by ${med >= 0 ? '+' : '−'}${Math.abs(med).toFixed(2)} m overall (datum or survey offset) — removed`, 4500);
   }
   // the difference as shown: offset removed (if on), 3×3 median (if on)
@@ -2203,7 +2239,8 @@ const CHG = (() => {
     const pick = `<div class="row" style="gap:6px;margin-top:6px"><button type="button" id="chF">Choose GeoTIFFs…</button><button type="button" id="chD">Folder…</button></div>`;
     if (!T || !T.CH) return `<div class="k" style="margin-bottom:4px">Change detection</div><div style="max-width:230px;font-size:12px">Pick the other LiDAR set (another year) for this area. It's compared with what's loaded now.</div>${pick}`;
     const st = stats(), H = T.CH, L = C.lim, grad = [...[1, .66, .33].map(t => CHG_LOSS(t)), [235, 235, 230], ...[.33, .66, 1].map(t => CHG_GAIN(t))].map(c => `rgb(${c.map(Math.round)})`).join(',');
-    return `<div class="k" style="margin-bottom:4px">Change · ${C.sign > 0 ? 'loaded − ' : ''}${esc(C.name)}${C.sign < 0 ? ' − loaded' : ''}</div>
+    const ttl = C.years ? `${Math.max(...C.years)} − ${Math.min(...C.years)}` : (C.sign > 0 ? 'loaded − ' + esc(C.name) : esc(C.name) + ' − loaded');
+    return `<div class="k" style="margin-bottom:4px">Change · ${ttl}</div>
       <div style="width:200px;height:10px;border-radius:3px;background:linear-gradient(90deg,${grad})"></div>
       <div style="display:flex;justify-content:space-between;font-size:11px;width:200px" class="k"><span>−${L} m</span><span>0</span><span>+${L} m</span></div>
       <div class="lr" style="font-size:12px"><i style="background:rgb(180,20,20)"></i>Lost ${fm(st.cut)} m³ over ${fm(st.ac)} m²</div>
@@ -6570,7 +6607,7 @@ function loop(now) {
     if (T && p) padOrbit(p, dt);
     if (orbit.update()) kick();
   }
-  MYCREW.frame(dt); PINS.frame(); TAPE.frame(); WALKS.frame(dt); INSTR.frame(dt);
+  MYCREW.frame(dt); PINS.frame(); TAPE.frame(); WALKS.frame(dt); INSTR.frame(dt); MAP2D.frame(dt);
   if (T) { updateReadout(now || 0); updateCamMarker(now || 0); }
   TOD.frame(dt); WEATHER.frame(dt); SNOW.frame(dt); PHOTOS.frame(dt); WATER.frame(dt); MP.frame(now || 0);
   const t = now || 0;
@@ -8223,13 +8260,141 @@ const INSTR = (() => {
     let any = false;
     for (const o of st) if (o.m && o.m.root.visible) {
       if (o.m.update(dt)) any = true;
-      const d = camera.position.distanceTo(o.m.root.position); o.lbl.visible = d < (mode === 'orbit' ? 400 : 120);
+      const d = camera.position.distanceTo(o.m.root.position); o.lbl.visible = d < (MAP2D.on ? 2600 : mode === 'orbit' ? 400 : 120);
     }
     if (any) kick();
   }
   try { const s0 = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s0 && s0.text) setTimeout(() => build(s0.text, s0.name, true), 0); } catch (e) { }
   return { frame, build, parse, go, get stations() { return st; }, refresh: place };
 })();
+// ======================================================================
+//  MAP2D: the 2D map view (Tab or the 2D button), like Global Mapper — straight down, north up, near-orthographic,
+//  flat-lit so the colour layer (hillshade, slope, change…) reads true; contours, sites, pins, instruments and the
+//  tape all work on it. The LiDAR tiles around the loaded square are outlined; "Load this view" loads where you are.
+//  Switching swoops the camera up into the map and back down into the game. The game is always the default.
+//  Not in a multiplayer room.
+// ======================================================================
+const MAP2D = (() => {
+  let on = false, saved = null, tw = null, foot = null, footFor = null, wantBack = false;
+  const btn = document.createElement('button'); btn.id = 'map2dBtn'; btn.type = 'button'; btn.title = '2D map (Tab)'; btn.setAttribute('aria-label', '2D map');
+  btn.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>';
+  const ob = document.querySelector('[data-mode="orbit"]'); ob.parentElement.insertBefore(btn, ob);
+  const ui = document.createElement('div'); ui.id = 'm2d'; ui.className = 'hidden';
+  ui.innerHTML = `<div class="sb"><div id="m2dBar"></div><span id="m2dLen"></span></div><div class="n" title="North">N<i></i></div>
+    <button type="button" id="m2dLoad">Load this view</button><button type="button" id="m2dBack">3D</button>`;
+  document.body.appendChild(ui);
+  const ORB = ['enableRotate', 'minPolarAngle', 'maxPolarAngle', 'minAzimuthAngle', 'maxAzimuthAngle', 'screenSpacePanning', 'zoomToCursor', 'maxDistance', 'minDistance'];
+  function playerPos() {
+    if (mode === 'drive' && truck) return new THREE.Vector3(truck.pos.x, truck.pos.y, truck.pos.z);
+    if (mode === 'heli' && heli) return new THREE.Vector3(heli.pos.x, heli.pos.y, heli.pos.z);
+    if (mode === 'orbit') return orbit.target.clone();
+    return camera.position.clone().setY(camera.position.y - EYE * vex);
+  }
+  const VIEW_FOV = 14, tanH = () => Math.tan(VIEW_FOV / 2 * Math.PI / 180);
+  function tween(p1, q1, dur, done) { tw = { t: 0, dur, p0: camera.position.clone(), q0: camera.quaternion.clone(), p1, q1, done }; orbit.enabled = false; kick(); }
+  const downQ = () => new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2 + 0.001, 0, 0, 'YXZ'));
+  function enter() {
+    if (on || tw) return;
+    if (!T) return toast('Load an area first', 1400);
+    if (MP.active) return toast("The 2D map isn't available in a multiplayer room", 2000);
+    const P = playerPos();
+    saved = { mode, pos: camera.position.clone(), quat: camera.quaternion.clone(), fov: camera.fov, near: camera.near, far: camera.far, target: orbit.target.clone(), player: P.clone(), orb: Object.fromEntries(ORB.map(k => [k, orbit[k]])), mb: { ...orbit.mouseButtons }, tc: { ...orbit.touches } };
+    if (mode !== 'orbit') { setMode('orbit'); camera.position.copy(saved.pos); camera.quaternion.copy(saved.quat); }   // swoop up from exactly where I was
+    on = true; document.body.classList.add('map2d'); btn.classList.add('on'); ui.classList.remove('hidden');
+    Object.assign(orbit, { enableRotate: false, minPolarAngle: 0.001, maxPolarAngle: 0.001, minAzimuthAngle: 0, maxAzimuthAngle: 0, screenSpacePanning: true, zoomToCursor: true, minDistance: 20, maxDistance: 40000 });
+    orbit.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }; orbit.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN };
+    const d = 220 / tanH();                                    // ~440 m tall view to start
+    camera.near = Math.max(1, d * 0.02); camera.far = d * 40; camera.updateProjectionMatrix();
+    orbit.target.set(P.x, P.y, P.z);
+    camera.fov = 50; camera.updateProjectionMatrix();
+    tween(new THREE.Vector3(P.x, P.y + d, P.z + d * 0.001), downQ(), 0.65, () => { camera.fov = VIEW_FOV; camera.updateProjectionMatrix(); orbit.enabled = true; orbit.update(); });
+    $('help').innerHTML = '<b>Drag</b> pan · <b>Wheel</b> zoom · <b>T</b> tape · <b>Tab</b> back to 3D';
+    flat(true); drawFoot(); kick();
+  }
+  // flat light while in the map (the colour layer carries its own hillshade); put the game's light back after
+  let L0 = null; const MAPBG = new THREE.Color(0x1b2024);
+  function flat(v) {
+    if (v) { if (!L0) L0 = { s: sun.intensity, h: hemi.intensity, hc: hemi.color.clone(), hg: hemi.groundColor.clone(), fog: scene.fog }; sun.intensity = 0; hemi.intensity = 2.2; hemi.color.set(0xffffff); hemi.groundColor.set(0xffffff); scene.fog = null; L0.bg = scene.background; scene.background = MAPBG; }
+    else if (L0) { sun.intensity = L0.s; hemi.intensity = L0.h; hemi.color.copy(L0.hc); hemi.groundColor.copy(L0.hg); scene.background = L0.bg || SKY; L0 = null; TOD.reapply(); }
+  }
+  function restore() {
+    for (const k of ORB) orbit[k] = saved.orb[k]; orbit.mouseButtons = saved.mb; orbit.touches = saved.tc;
+    camera.fov = saved.fov; camera.updateProjectionMatrix();
+    on = false; document.body.classList.remove('map2d'); btn.classList.remove('on'); ui.classList.add('hidden');
+    if (foot) foot.visible = false; flat(false); orbit.enabled = mode === 'orbit';
+  }
+  // back to the game: swoop down; if you moved the map you land walking at its centre, otherwise where you were
+  function exit(quick) {
+    if (!on || tw) return; const S = saved, tgt = orbit.target.clone(), moved = tgt.distanceTo(S.player) > 40;
+    if (quick) return restore();
+    const land = moved ? tgt : S.player, g = heightAt(land.x + T.cx, T.cy - land.z), gy = isFinite(g) ? (g - T.z0) * vex : land.y;
+    camera.fov = 50; camera.updateProjectionMatrix();
+    const p1 = moved || S.mode !== 'orbit' ? new THREE.Vector3(land.x, gy + 12, land.z + 14) : S.pos;
+    const q1 = moved || S.mode !== 'orbit' ? new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.7, 0, 0, 'YXZ')) : S.quat;
+    tween(p1, q1, 0.6, () => {
+      restore();
+      if (moved) setMode('walk', new THREE.Vector3(land.x, gy, land.z));
+      else if (S.mode === 'orbit') { camera.position.copy(S.pos); camera.quaternion.copy(S.quat); orbit.target.copy(S.target); camera.near = S.near; camera.far = S.far; camera.updateProjectionMatrix(); orbit.update(); }
+      else { setMode(S.mode, S.mode === 'walk' || S.mode === 'fly' ? new THREE.Vector3(S.player.x, gy, S.player.z) : undefined); if (S.mode === 'walk' || S.mode === 'fly') { camera.position.copy(S.pos); camera.quaternion.copy(S.quat); } }
+      kick();
+    });
+  }
+  const toggle = () => on ? exit() : enter();
+  btn.onclick = e => { e.currentTarget.blur(); toggle(); };
+  $('m2dBack').onclick = e => { e.currentTarget.blur(); exit(); };
+  addEventListener('keydown', e => { if (e.key !== 'Tab' || e.target.closest?.('input,textarea,select') || e.altKey || e.ctrlKey) return; e.preventDefault(); toggle(); });
+  document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { if (on) restore(); }, true));   // picking a game mode leaves the map
+  // load where the map is looking (square of the view's shorter side, snapped to the area sizes)
+  $('m2dLoad').onclick = async e => {
+    e.currentTarget.blur(); if (!INDEX) return toast('Open the LiDAR folder first', 1600);
+    const r = renderer.domElement, h = 2 * camera.position.distanceTo(orbit.target) * tanH(), w = h * r.clientWidth / r.clientHeight, half = Math.min(w, h) / 2;
+    const opts = [...$('radius').options].map(o => +o.value), R = opts.reduce((a, v) => Math.abs(v - half) < Math.abs(a - half) ? v : a, opts[0]);
+    const E = orbit.target.x + T.cx, N = T.cy - orbit.target.z, tz = camera.position.distanceTo(orbit.target);
+    $('radius').value = R; wantBack = true; const S = saved; restore();
+    const ok = await loadArea(E, N, R); wantBack = false;
+    if (ok !== false && T) { saved = S; if (mode !== 'orbit') setMode('orbit'); enter2(E, N, tz); }
+  };
+  function enter2(E, N, dist) {                              // after a load: straight back into the map over the same spot
+    const x = E - T.cx, z = T.cy - N, g = heightAt(E, N), y = isFinite(g) ? (g - T.z0) * vex : 0;
+    saved.player = new THREE.Vector3(x, y, z); saved.mode = 'orbit'; saved.pos = new THREE.Vector3(x - 60, y + 80, z + 60); saved.quat = camera.quaternion.clone(); saved.target = new THREE.Vector3(x, y, z);
+    on = true; document.body.classList.add('map2d'); btn.classList.add('on'); ui.classList.remove('hidden');
+    Object.assign(orbit, { enableRotate: false, minPolarAngle: 0.001, maxPolarAngle: 0.001, minAzimuthAngle: 0, maxAzimuthAngle: 0, screenSpacePanning: true, zoomToCursor: true, minDistance: 20, maxDistance: 40000 });
+    orbit.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }; orbit.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN };
+    camera.fov = VIEW_FOV; camera.near = Math.max(1, dist * 0.02); camera.far = dist * 40; camera.updateProjectionMatrix();
+    orbit.target.set(x, y, z); camera.position.set(x, y + dist, z + dist * 0.001); orbit.enabled = true; orbit.update();
+    $('help').innerHTML = '<b>Drag</b> pan · <b>Wheel</b> zoom · <b>T</b> tape · <b>Tab</b> back to 3D'; flat(true); drawFoot(); kick();
+  }
+  // LiDAR tiles around the loaded square, outlined (the loaded square brighter)
+  function drawFoot() {
+    if (!T || !INDEX) return; if (footFor === T && foot) { foot.visible = true; return; }
+    if (foot) { scene.remove(foot); foot.geometry.dispose(); }
+    const y = (T.zmin - T.z0) * vex, pts = [], R = 3000, cx = (T.x0 + T.x1) / 2, cy = (T.y0 + T.y1) / 2;
+    const P = (E, N) => pts.push(new THREE.Vector3(E - T.cx, y, T.cy - N));
+    for (const t of tilesIn(cx - R, cy - R, cx + R, cy + R)) { P(t.x0, t.y0); P(t.x1, t.y0); P(t.x1, t.y0); P(t.x1, t.y1); P(t.x1, t.y1); P(t.x0, t.y1); P(t.x0, t.y1); P(t.x0, t.y0); }
+    foot = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x5f6f78, transparent: true, opacity: .8 })); foot.renderOrder = -1;
+    const sq = [[T.x0, T.y0], [T.x1, T.y0], [T.x1, T.y1], [T.x0, T.y1], [T.x0, T.y0]].map(([E, N]) => new THREE.Vector3(E - T.cx, (T.zmax - T.z0) * vex + 1, T.cy - N));
+    foot.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(sq), new THREE.LineBasicMaterial({ color: 0xffffff })));
+    scene.add(foot); footFor = T;
+  }
+  const nice = m => { const p = 10 ** Math.floor(Math.log10(m)), f = m / p; return (f >= 5 ? 5 : f >= 2 ? 2 : 1) * p; };
+  function frame(dt) {
+    if (tw) {
+      tw.t += dt; const u = Math.min(1, tw.t / tw.dur), k = u * u * (3 - 2 * u);
+      camera.position.lerpVectors(tw.p0, tw.p1, k); camera.quaternion.slerpQuaternions(tw.q0, tw.q1, k);
+      if (u >= 1) { const d = tw.done; tw = null; d && d(); } kick(); return;
+    }
+    if (!on) return;
+    if (MP.active) { toast('Back to 3D: multiplayer room', 1600); return exit(true); }
+    if (T !== footFor) drawFoot();
+    const h = 2 * camera.position.distanceTo(orbit.target) * tanH(), mpp = h / renderer.domElement.clientHeight, L = nice(mpp * 120);
+    $('m2dBar').style.width = Math.round(L / mpp) + 'px'; $('m2dLen').textContent = L >= 1000 ? L / 1000 + ' km' : L + ' m';
+    camera.near = Math.max(1, camera.position.distanceTo(orbit.target) * 0.02); camera.far = camera.position.distanceTo(orbit.target) * 40; camera.updateProjectionMatrix();
+  }
+  // flat light in the map: the colour layer already carries its hillshade
+  const hk = atmosHook; atmosHook = () => { hk(); if (on && L0) { L0.s = sun.intensity; L0.h = hemi.intensity; sun.intensity = 0; hemi.intensity = 2.2; scene.background = MAPBG; } };   // time of day changing under the map
+  return { frame, enter, exit, toggle, get on() { return on; }, get busy() { return !!tw || wantBack; } };
+})();
+
 // Sites panel: one tab per kind of thing — Sites (KMZ), Pins, Instruments, Routes — with counts
 (() => {
   const p = $('p_sites'); if (!p) return;
@@ -8275,7 +8440,7 @@ const START = (() => {
   return { open: false, leave() {} };
 })();
 
-window.__slopeWalk = { DCAM, TAPE, CHG, SNOW, WALKS, INSTR, applyColour: k => applyColour(k), busy: m => busy(m), CREW, TOW, MYCREW, PINS, ME, get truckModel() { return truckModel; }, get heliModel() { return heliModel; }, get driveKind() { return driveKind; }, orbit, PHOTOS, MP, AREA, JUMP, TP, get mode() { return mode; }, get truck() { return truck; }, get heli() { return heli; }, HELI, stepHeli, TRK, stepTruck, spawnTruck, groundY: (x, z) => groundY(x, z), setMode, renderer, pick, scene, cam: camera, parseGo, contourGroup, heightAt, get mesh() { return mesh; }, get T() { return T; }, get SITES() { return SITES; }, get INDEX() { return INDEX; }, indexEntries, goSite, loadArea, loadKmz };
+window.__slopeWalk = { DCAM, TAPE, CHG, SNOW, WALKS, INSTR, MAP2D, applyColour: k => applyColour(k), busy: m => busy(m), CREW, TOW, MYCREW, PINS, ME, get truckModel() { return truckModel; }, get heliModel() { return heliModel; }, get driveKind() { return driveKind; }, orbit, PHOTOS, MP, AREA, JUMP, TP, get mode() { return mode; }, get truck() { return truck; }, get heli() { return heli; }, HELI, stepHeli, TRK, stepTruck, spawnTruck, groundY: (x, z) => groundY(x, z), setMode, renderer, pick, scene, cam: camera, parseGo, contourGroup, heightAt, get mesh() { return mesh; }, get T() { return T; }, get SITES() { return SITES; }, get INDEX() { return INDEX; }, indexEntries, goSite, loadArea, loadKmz };
 </script>
 </body>
 </html>
