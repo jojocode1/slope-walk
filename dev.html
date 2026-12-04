@@ -1900,7 +1900,7 @@ function ramp(t, R) {
 }
 const ELEV_LUT = Array.from({ length: 256 }, (_, i) => ramp(i / 255, ELEV_RAMP));
 let texture = null;
-const texKey = kind => `${kind}|${SUN.az}|${SUN.alt}|${SUN.multi}` + (kind === 'curv' ? '|' + $('curvScale').value : '') + (kind === 'chg' && T && T.CH ? `|${CHG.thr}|${CHG.sign}|${T.CH.id}` : '');
+const texKey = kind => `${kind}|${SUN.az}|${SUN.alt}|${SUN.multi}` + (kind === 'curv' ? '|' + $('curvScale').value : '') + (kind === 'chg' && T && T.CH ? `|${CHG.thr}|${CHG.sign}|${CHG.lim}|${CHG.align}|${CHG.smooth}|${T.CH.id}` : '');
 
 // ---------- drainage (v12a) ----------
 // Runs in a background worker: Priority-Flood pit fill → D8 flow direction → flow accumulation.
@@ -1968,7 +1968,7 @@ function makeTexture(kind) {
   const { nx, ny, H, GX, GY, HS, zmin, zmax } = T;
   const t10 = Math.tan(10 * Math.PI / 180) ** 2, t20 = Math.tan(20 * Math.PI / 180) ** 2, t30 = Math.tan(30 * Math.PI / 180) ** 2, t45 = 1;
   const CV = kind === 'curv' ? getCurvature(+$('curvScale').value) : null;
-  const CHd = kind === 'chg' && T.CH ? T.CH : null, cThr = CHG.thr, cLim = CHd ? CHd.lim : 1, cSg = CHG.sign;
+  const CHd = kind === 'chg' && T.CH ? CHG.view() : null, cThr = CHG.thr, cLim = CHG.lim, cSg = CHG.sign;
   const DRn = kind === 'wet' ? T.DR : null, chA = CHANNEL_M2 / (T.cell * T.cell), cellLen = T.cell;
   const cv = document.createElement('canvas'); cv.width = nx; cv.height = ny;
   const ctx = cv.getContext('2d'), im = ctx.createImageData(nx, ny), px = im.data;
@@ -1981,10 +1981,14 @@ function makeTexture(kind) {
     if (kind === 'hill' || (kind === 'chg' && !CHd)) { const v = 75 + 180 * hs; r = v; g = v * 0.99; b = v * 0.96; }
     else if (kind === 'chg') {
       // diverging over a pale hillshade: red = ground lost (cut, erosion, slumping out), blue = ground gained (fill, deposit, bulge)
-      const d = CHd.D[i] * cSg, v = 95 + 150 * hs;
-      if (!(d === d) || Math.abs(d) < cThr) { r = v; g = v * 0.99; b = v * 0.97; }
-      else { const t = Math.min(1, (Math.abs(d) - cThr) / Math.max(1e-3, cLim - cThr)), k = 0.78 + 0.3 * hs;
-        const c = d < 0 ? [235 - 45 * t, 150 - 120 * t, 120 - 95 * t] : [120 - 95 * t, 165 - 105 * t, 235 - 35 * t]; r = c[0] * k; g = c[1] * k; b = c[2] * k; }
+      const d = CHd[i] * cSg, v = 70 + 170 * hs, ad = Math.abs(d);
+      r = v; g = v * 0.99; b = v * 0.97;
+      if (d === d && ad > cThr * 0.5) {
+        // a = how strongly the change shows: fades in from half the noise floor, full by the floor + 20 % of the range
+        const a = Math.min(1, (ad - cThr * 0.5) / Math.max(1e-3, cThr * 0.5 + 0.2 * (cLim - cThr))), t = Math.min(1, ad / cLim);
+        const c = d < 0 ? CHG_LOSS(t) : CHG_GAIN(t), k = 0.72 + 0.4 * hs;
+        r += (c[0] * k - r) * a; g += (c[1] * k - g) * a; b += (c[2] * k - b) * a;
+      }
     }
     else if (kind === 'elev') { const c = ELEV_LUT[Math.max(0, Math.min(255, ((z - zmin) / span * 255) | 0))], k = 0.6 + 0.55 * hs; r = c[0] * k; g = c[1] * k; b = c[2] * k; }
     else if (kind === 'curv') {
@@ -2104,6 +2108,8 @@ function buildMesh() {
 // Grid textures use uv channel 0, imagery uses channel 1 ('uv1'), so nothing is re-uploaded on a switch.
 let colourReq = 0;
 function setMap(tex) { if (mesh.material.map !== tex) { mesh.material.map = tex; mesh.material.needsUpdate = true; } kick(); }
+// diverging ramps (light → saturated), like a DEM-of-difference: red = lower now (lost), blue = higher now (gained)
+const CHG_LOSS = t => [250 - 70 * t, 205 - 185 * t, 170 - 150 * t], CHG_GAIN = t => [175 - 165 * t, 205 - 140 * t, 250 - 70 * t];
 // ======================================================================
 //  CHG: change detection. Pick a second LiDAR set (GeoTIFF tiles from another year); it is read for the loaded area,
 //  resampled onto the same grid and differenced: current minus comparison. Red = lost ground, blue = gained.
@@ -2113,7 +2119,7 @@ const CHG = (() => {
   const inF = document.createElement('input'); inF.type = 'file'; inF.multiple = true; inF.accept = '.tif,.tiff'; inF.className = 'hidden';
   const inD = document.createElement('input'); inD.id = 'chgDir'; inD.type = 'file'; inD.multiple = true; inD.setAttribute('webkitdirectory', ''); inD.className = 'hidden';
   document.body.append(inF, inD);
-  const C = { files: [], name: '', thr: 0.15, sign: 1, id: 0 };
+  const C = { files: [], name: '', thr: 0.15, sign: 1, id: 0, lim: 1, align: true, smooth: false };
   function take(list) {
     const fs = [...list].filter(f => /\.tiff?$/i.test(f.name)); if (!fs.length) return toast('No GeoTIFFs in that selection', 2000);
     C.files = fs; const dir = (fs[0].webkitRelativePath || '').split('/')[0]; C.name = dir || (fs.length === 1 ? fs[0].name : fs.length + ' tiles');
@@ -2121,39 +2127,73 @@ const CHG = (() => {
   }
   inF.onchange = e => { take(e.target.files); e.target.value = ''; };
   inD.onchange = e => { take(e.target.files); e.target.value = ''; };
+  // Both epochs are read at native resolution (not the overview the 3D mesh may use) and averaged into each grid cell
+  // the same way, so decimation and overview resampling don't show up as change. The median difference is the
+  // datum / survey offset between flights (e.g. CGVD28 vs CGVD2013): shown, and removed unless turned off.
   async function compute() {
     if (!T || !C.files.length) return;
-    const myT = T, win = [T.x0, T.y0, T.x1, T.y1], { nx, ny, cell } = T, A = new Float32Array(nx * ny).fill(NaN);
-    let used = 0, epsgs = new Set();
-    try {
-      for (let i = 0; i < C.files.length; i++) {
-        const f = C.files[i]; busy(`Comparing: reading ${f.name} (${i + 1}/${C.files.length})…`); if (i % 4 === 0) await tick();
-        let t; try { t = await readTileWindow(f, f.name, win, cell, 'cmp/' + (f.webkitRelativePath || f.name)); } catch (e) { console.warn('compare skip', f.name, e); continue; }
-        if (!t || T !== myT) continue; used++; if (t.epsg) epsgs.add(t.epsg);
-        const ndv = t.nd == null ? null : Number(t.nd);
-        const c0 = Math.max(0, Math.floor((t.x0 - win[0]) / cell)), c1 = Math.min(nx, Math.ceil((t.x1 - win[0]) / cell));
-        const r0 = Math.max(0, Math.floor((win[3] - t.y1) / cell)), r1 = Math.min(ny, Math.ceil((win[3] - t.y0) / cell));
-        for (let r = r0; r < r1; r++) {
-          const tr = Math.floor((t.y1 - (win[3] - (r + 0.5) * cell)) / t.ry); if (tr < 0 || tr >= t.h) continue;
-          for (let c = c0; c < c1; c++) {
-            const tc = Math.floor((win[0] + (c + 0.5) * cell - t.x0) / t.rx); if (tc < 0 || tc >= t.w) continue;
-            const v = t.data[tr * t.w + tc]; if (v === ndv || !(v > -1000)) continue; A[r * nx + c] = v;
-          }
+    const myT = T, win = [T.x0, T.y0, T.x1, T.y1], { nx, ny, cell } = T, N = nx * ny;
+    const span = Math.max(win[2] - win[0], win[3] - win[1]);
+    const SA = new Float64Array(N), CA = new Uint16Array(N), SB = new Float64Array(N), CB = new Uint16Array(N);
+    let usedB = 0, usedA = 0; const epsgs = new Set();
+    function acc(t, S, Cn) {
+      const ndv = t.nd == null ? null : Number(t.nd);
+      const c0 = Math.max(0, Math.floor((t.x0 - win[0]) / t.rx)), c1 = Math.min(t.w, Math.ceil((win[2] - t.x0) / t.rx));
+      const r0 = Math.max(0, Math.floor((t.y1 - win[3]) / t.ry)), r1 = Math.min(t.h, Math.ceil((t.y1 - win[1]) / t.ry));
+      for (let r = r0; r < r1; r++) {
+        const yy = t.y1 - (r + 0.5) * t.ry, gr = Math.floor((win[3] - yy) / cell); if (gr < 0 || gr >= ny) continue;
+        for (let c = c0; c < c1; c++) {
+          const v = t.data[r * t.w + c]; if (v === ndv || !(v > -1000)) continue;
+          const gc = Math.floor((t.x0 + (c + 0.5) * t.rx - win[0]) / cell); if (gc < 0 || gc >= nx) continue;
+          const i = gr * nx + gc; S[i] += v; Cn[i]++;
         }
+      }
+    }
+    const want = (span / 0.25) ** 2 > 4e7 ? cell : 1e-6;          // native unless the window would be huge
+    try {
+      const cur = tilesIn(win[0], win[1], win[2], win[3]);
+      for (let i = 0; i < cur.length; i++) {
+        busy(`Comparing: loaded set ${i + 1}/${cur.length}…`); if (i % 3 === 0) await tick();
+        try { const t = await readTileWindow(await cur[i].getFile(), cur[i].name, win, want, cur[i].path); if (t && T === myT) { acc(t, SA, CA); usedA++; } } catch (e) { console.warn('compare: current', e); }
+      }
+      for (let i = 0; i < C.files.length; i++) {
+        const f = C.files[i]; busy(`Comparing: ${f.name} (${i + 1}/${C.files.length})…`); if (i % 3 === 0) await tick();
+        let t; try { t = await readTileWindow(f, f.name, win, want, 'cmp/' + (f.webkitRelativePath || f.name)); } catch (e) { console.warn('compare skip', f.name, e); continue; }
+        if (!t || T !== myT) continue; usedB++; if (t.epsg) epsgs.add(t.epsg); acc(t, SB, CB);
       }
     } finally { busy(null); }
     if (T !== myT) return;
-    if (!used) { toast('The comparison set does not cover this area', 3000); T.CH = null; return; }
-    const D = new Float32Array(nx * ny), s = []; let n = 0;
-    for (let i = 0; i < D.length; i++) { const d = T.H[i] - A[i]; D[i] = d; if (d === d) { n++; if (i % 7 === 0) s.push(Math.abs(d)); } }
-    s.sort((a, b) => a - b);
-    const lim = Math.max(0.5, s[Math.floor(s.length * 0.98)] || 1);
+    if (!usedB) { toast('The comparison set does not cover this area', 3000); return; }
+    const D = new Float32Array(N).fill(NaN), smp = []; let n = 0;
+    for (let i = 0; i < N; i++) {
+      const a = usedA && CA[i] ? SA[i] / CA[i] : T.H[i];
+      if (!CB[i] || !(a === a)) continue;
+      const d = a - SB[i] / CB[i]; D[i] = d; n++; if ((i & 3) === 0) smp.push(d);
+    }
+    smp.sort((x, y) => x - y);
+    const med = smp.length ? smp[smp.length >> 1] : 0;
     const ep = [...epsgs].join(', '), mism = ep && String(T.epsg) && !String(T.epsg).split(', ').some(e => epsgs.has(+e) || epsgs.has(e));
-    T.CH = { D, lim, id: ++C.id, cover: n / D.length, ep, mism };
+    T.CH = { D, med, id: ++C.id, cover: n / N, ep, mism, S: null };
+    C.align = Math.abs(med) > 0.08;
+    const ab = smp.map(d => Math.abs(d - (C.align ? med : 0))).sort((x, y) => x - y), p98 = ab[Math.floor(ab.length * 0.98)] || 1;
+    C.lim = [0.5, 1, 1.5, 2, 3, 5, 10].find(v => v >= p98) || 10;
     if (mism) toast(`Comparison CRS (EPSG ${ep}) differs from the loaded LiDAR (${T.epsg}) — differences will be wrong`, 6000);
+    else if (Math.abs(med) > 0.08) toast(`The two sets are offset by ${med >= 0 ? '+' : '−'}${Math.abs(med).toFixed(2)} m overall (datum or survey offset) — removed`, 4500);
+  }
+  // the difference as shown: offset removed (if on), 3×3 median (if on)
+  function view() {
+    const H = T.CH; if (!H) return null;
+    const key = `${C.align}|${C.smooth}`; if (H.vk === key) return H.V;
+    const off = C.align ? H.med : 0, { nx, ny } = T, D = H.D, V = new Float32Array(D.length);
+    if (!C.smooth) for (let i = 0; i < D.length; i++) V[i] = D[i] - off;
+    else { const w = new Float32Array(9);
+      for (let r = 0; r < ny; r++) for (let c = 0; c < nx; c++) { const i = r * nx + c; if (!(D[i] === D[i])) { V[i] = NaN; continue; } let k = 0;
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const rr = r + dr, cc = c + dc; if (rr < 0 || cc < 0 || rr >= ny || cc >= nx) continue; const v = D[rr * nx + cc]; if (v === v) w[k++] = v; }
+        const a = Array.prototype.slice.call(w, 0, k).sort((x, y) => x - y); V[i] = a[k >> 1] - off; } }
+    H.vk = key; H.V = V; return V;
   }
   function stats() {
-    const D = T.CH.D, a = T.cell * T.cell; let cut = 0, fill = 0, ac = 0, af = 0;
+    const D = view(), a = T.cell * T.cell; let cut = 0, fill = 0, ac = 0, af = 0;
     for (let i = 0; i < D.length; i++) { const d = D[i] * C.sign; if (!(d === d) || Math.abs(d) < C.thr) continue; if (d < 0) { cut -= d * a; ac += a; } else { fill += d * a; af += a; } }
     return { cut, fill, ac, af };
   }
@@ -2161,14 +2201,17 @@ const CHG = (() => {
   function legend() {
     const pick = `<div class="row" style="gap:6px;margin-top:6px"><button type="button" id="chF">Choose GeoTIFFs…</button><button type="button" id="chD">Folder…</button></div>`;
     if (!T || !T.CH) return `<div class="k" style="margin-bottom:4px">Change detection</div><div style="max-width:230px;font-size:12px">Pick the other LiDAR set (another year) for this area. It's compared with what's loaded now.</div>${pick}`;
-    const st = stats(), H = T.CH;
+    const st = stats(), H = T.CH, L = C.lim, grad = [...[1, .66, .33].map(t => CHG_LOSS(t)), [235, 235, 230], ...[.33, .66, 1].map(t => CHG_GAIN(t))].map(c => `rgb(${c.map(Math.round)})`).join(',');
     return `<div class="k" style="margin-bottom:4px">Change · ${C.sign > 0 ? 'loaded − ' : ''}${esc(C.name)}${C.sign < 0 ? ' − loaded' : ''}</div>
-      <div style="width:190px;height:10px;border-radius:3px;background:linear-gradient(90deg,rgb(190,30,25),rgb(235,150,120),rgb(220,220,215),rgb(120,165,235),rgb(25,60,200))"></div>
-      <div style="display:flex;justify-content:space-between;font-size:11px" class="k"><span>−${H.lim.toFixed(1)} m lost</span><span>±${C.thr.toFixed(2)}</span><span>+${H.lim.toFixed(1)} m gained</span></div>
-      <div class="lr" style="font-size:12px"><i style="background:rgb(200,50,30)"></i>Lost ${fm(st.cut)} m³ over ${fm(st.ac)} m²</div>
-      <div class="lr" style="font-size:12px"><i style="background:rgb(40,80,210)"></i>Gained ${fm(st.fill)} m³ over ${fm(st.af)} m²</div>
-      <div class="k" style="font-size:11px">Net ${st.fill - st.cut >= 0 ? '+' : '−'}${fm(Math.abs(st.fill - st.cut))} m³ · overlap ${(H.cover * 100).toFixed(0)}% of area${H.mism ? ' · <b style="color:#ff9c94">CRS differs</b>' : ''}</div>
-      <div class="row" style="gap:6px;margin-top:6px;align-items:center;font-size:12px"><span class="k">Ignore under</span><input type="range" id="chThr" min="0.05" max="1" step="0.05" value="${C.thr}" style="width:80px"><span id="chThrV">${C.thr.toFixed(2)} m</span></div>
+      <div style="width:200px;height:10px;border-radius:3px;background:linear-gradient(90deg,${grad})"></div>
+      <div style="display:flex;justify-content:space-between;font-size:11px;width:200px" class="k"><span>−${L} m</span><span>0</span><span>+${L} m</span></div>
+      <div class="lr" style="font-size:12px"><i style="background:rgb(180,20,20)"></i>Lost ${fm(st.cut)} m³ over ${fm(st.ac)} m²</div>
+      <div class="lr" style="font-size:12px"><i style="background:rgb(10,65,180)"></i>Gained ${fm(st.fill)} m³ over ${fm(st.af)} m²</div>
+      <div class="k" style="font-size:11px">Net ${st.fill - st.cut >= 0 ? '+' : '−'}${fm(Math.abs(st.fill - st.cut))} m³ · overlap ${(H.cover * 100).toFixed(0)}%${H.mism ? ' · <b style="color:#ff9c94">CRS differs</b>' : ''}</div>
+      <div class="row" style="gap:6px;margin-top:6px;align-items:center;font-size:12px"><span class="k">Range ±</span><select id="chLim">${[0.5, 1, 1.5, 2, 3, 5, 10].map(v => `<option${v === L ? ' selected' : ''}>${v}</option>`).join('')}</select><span class="k">m</span>
+        <span class="k" style="margin-left:6px">Noise</span><input type="range" id="chThr" min="0" max="0.5" step="0.05" value="${C.thr}" style="width:64px"><span id="chThrV">${C.thr.toFixed(2)}</span></div>
+      <label style="display:flex;gap:6px;align-items:center;font-size:12px;margin-top:6px"><input type="checkbox" id="chAl" ${C.align ? 'checked' : ''}>Remove offset (${H.med >= 0 ? '+' : '−'}${Math.abs(H.med).toFixed(2)} m)</label>
+      <label style="display:flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="chSm" ${C.smooth ? 'checked' : ''}>Smooth (3×3 median)</label>
       <div class="row" style="gap:6px;margin-top:6px"><button type="button" id="chSw" title="Which set is older? Flips the sign">${C.sign > 0 ? 'Comparison is older' : 'Comparison is newer'} ⇄</button></div>${pick}`;
   }
   let thrT = 0;
@@ -2178,11 +2221,14 @@ const CHG = (() => {
     if (b('chF')) b('chF').onclick = () => inF.click();
     if (b('chD')) b('chD').onclick = () => inD.click();
     if (b('chSw')) b('chSw').onclick = () => { C.sign = -C.sign; applyColour('chg'); };
-    if (b('chThr')) b('chThr').oninput = e => { C.thr = +e.target.value; b('chThrV').textContent = C.thr.toFixed(2) + ' m'; clearTimeout(thrT); thrT = setTimeout(() => applyColour('chg'), 120); };
+    if (b('chThr')) b('chThr').oninput = e => { C.thr = +e.target.value; b('chThrV').textContent = C.thr.toFixed(2); clearTimeout(thrT); thrT = setTimeout(() => applyColour('chg'), 120); };
+    if (b('chLim')) b('chLim').onchange = e => { C.lim = +e.target.value; applyColour('chg'); };
+    if (b('chAl')) b('chAl').onchange = e => { C.align = e.target.checked; applyColour('chg'); };
+    if (b('chSm')) b('chSm').onchange = e => { C.smooth = e.target.checked; busy('Smoothing…'); setTimeout(() => { applyColour('chg'); busy(null); }, 30); };
   }
   // the crosshair / cursor readout: change at that spot
-  function at(E, N) { if (!T || !T.CH || $('colour').value !== 'chg') return NaN; const c = Math.floor((E - T.x0) / T.cell), r = Math.floor((T.y1 - N) / T.cell); if (c < 0 || r < 0 || c >= T.nx || r >= T.ny) return NaN; return T.CH.D[r * T.nx + c] * C.sign; }
-  return Object.assign(C, { compute, legend, wire, at, stats, pick: k => (k === 'dir' ? inD : inF).click() });
+  function at(E, N) { if (!T || !T.CH || $('colour').value !== 'chg') return NaN; const c = Math.floor((E - T.x0) / T.cell), r = Math.floor((T.y1 - N) / T.cell); if (c < 0 || r < 0 || c >= T.nx || r >= T.ny) return NaN; return view()[r * T.nx + c] * C.sign; }
+  return Object.assign(C, { compute, legend, wire, at, stats, view, pick: k => (k === 'dir' ? inD : inF).click() });
 })();
 // snow cover on the terrain: settles where the ground is gentle (from the true, unexaggerated normal), thins out on
 // steep faces, with a broken edge; it covers the colour map but the lighting still shows the relief
@@ -3680,7 +3726,7 @@ function makeSurveyPin() {
 function makeSAA() {
   const root = new THREE.Group(), PX = .8, EW = .4, EH = .5, ED = .2, EY = 1.35, EX = PX - .27, EZ = -.06 - ED / 2, front = EZ - ED / 2;
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
-  root.add(mesh(cached('inSAA6', () => mergeGeometries([
+  root.add(mesh(cached('inSAA7', () => mergeGeometries([
     cyl(.08, .55, 0, .26, 0, '#8e9498', 16), cyl(.095, .1, 0, .58, 0, '#2f8f3a', 16), cyl(.06, .015, 0, .635, 0, '#3aa846', 16),          // casing + green cap
     cyl(.03, 3.0, PX, 1.5, 0, GALV, 12), cyl(.034, .04, PX, 3.0, 0, '#8d969b', 12),                                                        // pole
     cyl(.012, .75, PX, 3.42, 0, '#7d8489', 8), cyl(.022, .14, PX, 3.08, 0, '#b9bec2', 8),                                                   // whip antenna + clamp
@@ -3701,22 +3747,21 @@ function makeSAA() {
     ...(() => { const z = EZ + .064, R = '#d8263a', B = '#17191b', w = .0032, out = [];
       const run = (pts, hex, r = w) => out.push(...leadGeo(pts.map(([x, y]) => V(EX + x, EY + y, z)), r, hex));
       const pair = (pts, d = .007) => { run(pts, R); run(pts.map(([x, y]) => [x + d, y - d]), B); };   // black runs alongside the red
-      pair([[-.1, .108], [-.1, .03], [.06, .03], [.06, -.136]]);                        // controller → battery (down, along the loom, down)
+      run([[-.1, .108], [-.1, .03], [.06, .03], [.06, -.128]], R); run([[-.093, .108], [-.093, .023], [.1, .023], [.1, -.128]], B);   // controller → battery (down, along the loom, down to each post)
       pair([[-.07, .108], [-.07, .075], [.15, .075], [.15, .11]]);                      // controller → logger power
       pair([[-.14, .108], [-.14, .003]]);                                               // controller load → modem
       run([[.135, -.02], [.135, .105]], '#7a8187', .003); run([[.145, -.02], [.145, .105]], '#2e9e4f', .003);   // interface ↔ logger COM (grey / green)
-      run([[.14, -.12], [.185, -.12], [.185, -.215], [0, -.215], [0, -EH / 2 + .01]], DARK, .006);              // SAA cable from the interface down to the gland
+      run([[.165, -.1], [.18, -.1], [.18, -EH / 2 + .01]], DARK, .006);                 // SAA cable down the left wall to its gland
       run([[-.165, -.04], [-.185, -.04], [-.185, -EH / 2 + .01]], DARK, .004);          // modem coax down to a bottom gland
       for (const x of [-.05, .02, .1]) out.push(paintGeo(new THREE.BoxGeometry(.006, .03, .012).translate(EX + x, EY + .03, z + .004), '#f2f2ee'));    // cable ties on the loom
-      out.push(paintGeo(new THREE.TorusGeometry(.035, .005, 6, 16).translate(EX - .12, EY - .19, z - .002), DARK));                                 // spare cable coil
       return out; })(),
-    paintGeo(new THREE.BoxGeometry(.09, .012, .07).translate(EX - .06, EY - EH / 2 + .02, EZ - .03), '#f2f2ee'), paintGeo(new THREE.BoxGeometry(.08, .012, .06).translate(EX - .1, EY - EH / 2 + .03, EZ - .05), '#f2f2ee'),
-    cyl(.018, .03, EX, EY - EH / 2 - .015, EZ, '#5b6166', 8),                                                                                // cable gland
+    cyl(.018, .03, EX + .18, EY - EH / 2 - .015, EZ + .04, '#5b6166', 8),                                                                       // SAA cable gland                                                                                // cable gland
     // battery box under the enclosure, conduit down the pole and across to the casing, solar lead
-    ...leadGeo([V(EX + .05, EY - EH / 2 - .03, EZ), V(PX - .03, EY - .4, -.06), V(PX - .03, .4, -.05), V(PX - .1, .05, -.08), V(.5, .03, -.2), V(.2, .03, -.12), V(.06, .3, -.02)]).map(g => g.scale(1, 1, 1)),
+    tube(V(EX + .18, EY - EH / 2 - .03, EZ + .04), V(PX - .03, EY - .4, -.06), .03, '#1d2023'),
+    ...leadGeo([V(EX + .18, EY - EH / 2 - .03, EZ + .04), V(PX - .03, EY - .4, -.06), V(PX - .03, .4, -.05), V(PX - .1, .05, -.08), V(.5, .03, -.2), V(.2, .03, -.12), V(.06, .3, -.02)]).map(g => g.scale(1, 1, 1)),
     ...[[PX - .03, EY - .4, -.06], [PX - .03, .4, -.05], [PX - .1, .05, -.08], [.5, .03, -.2], [.2, .03, -.12]].map(([x, y, z], i, A) => i < A.length - 1 ? tube(V(x, y, z), V(...A[i + 1]), .03, '#1d2023') : tube(V(x, y, z), V(.07, .25, -.03), .03, '#1d2023')),
     // battery on the enclosure floor (left as you face it) wired to the charge controller; cellular modem with its coax up to the whip
-    paintGeo(new THREE.BoxGeometry(.13, .095, .07).translate(EX + .1, EY - EH / 2 + .06, EZ + .02), '#1f2326'), cyl(.008, .015, EX + .06, EY - EH / 2 + .114, EZ + .02, '#d8263a', 8), cyl(.008, .015, EX + .14, EY - EH / 2 + .114, EZ + .02, '#17191b', 8),
+    paintGeo(new THREE.BoxGeometry(.13, .095, .07).translate(EX + .1, EY - EH / 2 + .06, EZ + .02), '#1f2326'), cyl(.008, .015, EX + .06, EY - EH / 2 + .114, EZ + .04, '#d8263a', 8), cyl(.008, .015, EX + .1, EY - EH / 2 + .114, EZ + .04, '#17191b', 8),
     paintGeo(new THREE.BoxGeometry(.06, .085, .03).translate(EX - .13, EY - .04, EZ + .058), '#3a4654'), cyl(.004, .012, EX - .115, EY + .005, EZ + .04, '#3cd070', 6),
     // coax out the bottom, a drip loop under the box, across to the pole and up its side to the whip
     ...leadGeo([V(EX - .185, EY - EH / 2 - .02, EZ + .02), V(EX - .19, EY - EH / 2 - .07, EZ + .02), V(EX - .22, EY - EH / 2 - .08, EZ + .03), V(PX - .035, EY - EH / 2 - .04, -.035),
