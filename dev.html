@@ -524,7 +524,18 @@
   .swSel{pointer-events:auto}
   #m2dPin{position:fixed;z-index:31;width:30px;height:40px;transform:translate(-50%,-95%);pointer-events:none}
   #legend .lnk{background:none;border:0;color:var(--mute,#9aa3a8);text-decoration:underline;padding:4px 2px;cursor:pointer}
-  #m2dOv{opacity:.75} #m2dTip{opacity:.6}
+  #m2dOv{opacity:.75}
+  /* cleanup pass: vehicle menu, map switch, tucked buttons, tile info inside the readout */
+  #tWx,#tCrew,#map2dBtn{display:none!important} body.mp-guest #tCrew{display:inline-flex!important}
+  .seg .vbtn{position:relative} .seg .vbtn.on{background:var(--acc,#4fd1c5);color:#0d1418}
+  #vmenu{position:fixed;z-index:60;display:flex;flex-direction:column;gap:2px;padding:5px;border-radius:12px;background:rgba(14,20,25,.95);border:1px solid rgba(255,255,255,.16)}
+  #vmenu button{text-align:left;border:0;background:none;color:#eef2f4;padding:6px 14px;border-radius:8px;font:inherit;cursor:pointer} #vmenu button:hover,#vmenu button.on{background:rgba(79,209,197,.22)}
+  .mswitch{display:inline-flex;border:1px solid rgba(255,255,255,.18);border-radius:999px;overflow:hidden} .mswitch button{border:0;background:none;color:#cfd8dc;padding:4px 11px;font:inherit;cursor:pointer;border-radius:0} .mswitch button.on{background:#4fd1c5;color:#0d1418;font-weight:600} .mswitch button:disabled{opacity:.4;cursor:default}
+  #m2d .x{margin-left:4px}
+  #m2d .mswitch button{border:0;border-radius:0;background:none;padding:4px 11px} #m2d .mswitch button.on,#mapHead .mswitch button.on{background:#4fd1c5;color:#0d1418;font-weight:600}
+  #mapHead .mswitch{background:rgba(14,20,25,.85);align-self:center}
+  #read #info{position:static;display:block;background:none;border:0;border-top:1px solid rgba(255,255,255,.1);border-radius:0;padding:4px 0 0;margin-top:6px;min-width:0;backdrop-filter:none;font-size:11px}
+  #read #info.hidden{display:none} #read #infoHd{padding:2px 0} #m2dTip{opacity:.6}
   #m2dChip{position:fixed;z-index:31;display:flex;gap:6px;align-items:center;padding:4px 5px;border-radius:999px;background:rgba(14,20,25,.92);border:1px solid rgba(255,255,255,.25);transform:translate(-50%,-100%);font-size:12px}
   #m2dChip button{border-radius:999px;padding:4px 11px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);color:#eef2f4;font:inherit} #m2dChip #m2dGo{background:#4fd1c5;color:#0d1418;border-color:#4fd1c5;font-weight:600}
   #m2dChip select{background:#1b2328;color:#eef2f4;border:1px solid rgba(255,255,255,.16);border-radius:8px;font:inherit;padding:2px 4px}
@@ -2803,7 +2814,8 @@ map.on('click', e => {
   if (!INDEX) return toast('Open your LiDAR folder first.');
   PIN.place(e.latlng);
 });
-$('radius').onchange = () => { map.removeLayer(hoverSq); PIN.refresh(); };
+$('radius').onchange = () => { map.removeLayer(hoverSq); PIN.refresh(); try { localStorage.setItem('sw.radius', $('radius').value); } catch (e) { } if (typeof MAP2D !== 'undefined') MAP2D.syncR(); };
+try { const r0 = localStorage.getItem('sw.radius'); if (r0 && [...$('radius').options].some(o => o.value === r0)) $('radius').value = r0; } catch (e) { }
 
 // expand / collapse
 function toggleBig(on) {
@@ -6799,6 +6811,15 @@ const LAYOUT = (() => {
   const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Mode' });
   document.querySelectorAll('#bar [data-mode]').forEach(b => { seg.appendChild(b); b.addEventListener('click', () => b.blur()); });
   top.appendChild(seg);
+  // vehicles in one menu: Truck / Argo / Heli under a single "Vehicle" mode button
+  const vb = h('button', { type: 'button', class: 'vbtn', title: 'Truck, Argo or helicopter' }, 'Vehicle ▾'), vm = h('div', { id: 'vmenu', class: 'hidden' });
+  const vehs = [...seg.querySelectorAll('[data-mode=drive],[data-mode=heli]')]; vehs.forEach(b => vm.appendChild(b)); seg.appendChild(vb); document.body.appendChild(vm);
+  const vClose = () => vm.classList.add('hidden');
+  vb.onclick = e => { e.currentTarget.blur(); if (!vm.classList.contains('hidden')) return vClose(); const r = vb.getBoundingClientRect(); vm.style.left = r.left + 'px'; vm.style.top = (r.bottom + 6) + 'px'; vm.classList.remove('hidden'); };
+  vehs.forEach(b => b.addEventListener('click', () => setTimeout(vClose, 0)));
+  addEventListener('pointerdown', e => { if (!vm.classList.contains('hidden') && !e.target.closest('#vmenu,.vbtn')) vClose(); });
+  const vUpd = () => { const on = mode === 'drive' || mode === 'heli'; vb.classList.toggle('on', on); vb.textContent = (on ? (mode === 'heli' ? 'Heli' : driveKind === 'argo' ? 'Argo' : 'Truck') : 'Vehicle') + ' ▾'; vehs.forEach(b => b.classList.toggle('on', b.dataset.mode === mode && (!b.dataset.veh || b.dataset.veh === driveKind))); };
+  setTimeout(vUpd, 0); setInterval(vUpd, 500);
   const bV = btn('tView', 'view', 'View');
   const bW = btn('tWx', 'rain', 'Weather', 'Water, rain and time of day');
   const bS = btn('tSites', 'pin', 'Sites');
@@ -6832,11 +6853,15 @@ const LAYOUT = (() => {
   pW.appendChild(row('rainBtn', 'Water &amp; rain')); pW.appendChild($('rainGrp')); pW.appendChild(h('hr'));
   pW.appendChild(row('snowBtn', 'Snow')); pW.appendChild($('snowGrp')); pW.appendChild(h('hr'));
   pW.appendChild(row('todBtn', 'Day &amp; night')); pW.appendChild($('todGrp'));
+  pV.appendChild(h('hr')); pV.appendChild(h('h4', { style: 'margin-top:4px' }, 'Weather'));
+  [...pW.children].filter(c => c.tagName !== 'H4').forEach(c => pV.appendChild(c)); pW.remove(); bW.style.display = 'none';
   const pS = pnl('sites', bS, 'Sites'); pS.appendChild($('sitesSec'));
   const pP = pnl('mp', bP, 'Multiplayer'); pP.appendChild($('mpSec'));
   pnl('photos', bPh, 'Photos');                                    // filled by PHOTOS
   pnl('crew', bC, 'Crew');                                         // filled by MYCREW
   const pG = pnl('set', bG, 'Settings');
+  { const r = h('div', { class: 'prow' }), b = h('button', { type: 'button', class: 'gb' }, ICO.crew + '<span class="t">Crew &amp; vehicles…</span>'); r.appendChild(b); r.appendChild(h('span', { class: 'k' }, 'Your character, gear, vehicle paint')); pG.appendChild(r);
+    b.onclick = e => { e.currentTarget.blur(); show('set'); show('crew'); }; }
   for (const g of [...$('more').children]) if (!['fxRow', 'sunSlot'].includes(g.id)) pG.appendChild(g);
   // things that float under the bar: patrol autopilot (heli)
   const fp = h('div', { id: 'fpanel' }); if (PHONE) pG.insertBefore($('patrolGrp'), pG.children[1]); else fp.appendChild($('patrolGrp')); document.body.appendChild(fp);
@@ -6855,6 +6880,9 @@ const LAYOUT = (() => {
   }
   const close = () => { if (open) show(open); };
   for (const k in panels) panels[k].b.onclick = e => { e.currentTarget.blur(); show(k); };
+  panels.crew.b0 = panels.crew.b;
+  const crewAnchor = () => { panels.crew.b = body.classList.contains('mp-guest') ? panels.crew.b0 : bG; };
+  const show0 = show; show = k => { if (k === 'crew') crewAnchor(); show0(k); };
   addEventListener('pointerdown', e => { if (open && !e.target.closest('.pnl,#top')) close(); });
   addEventListener('keydown', e => { if (e.key === 'Escape' && open) close(); });
   // loading from a panel → close it so you see the result
@@ -6868,14 +6896,27 @@ const LAYOUT = (() => {
   ov.appendChild($('mapWrap')); ov.appendChild(head); document.body.appendChild(ov);
   const tb0 = toggleBig;
   toggleBig = on => { if (body.classList.contains('mp-guest')) return; const was = body.classList.contains('bigmap'); tb0(on); const o = body.classList.contains('bigmap'); bM.classList.toggle('open', o); if (o) close(); if (o && !was) setTimeout(() => PIN.here(), 80); };
-  bM.onclick = e => { e.currentTarget.blur(); toggleBig(); };
+  let mapPref = 'lidar';
+  function openMap(kind) {
+    kind = kind || (T ? mapPref : 'sat');
+    if (kind === 'lidar' && T && !MP.active) { mapPref = 'lidar'; const c = body.classList.contains('bigmap') ? map.getCenter() : null; if (c) toggleBig(false); if (!MAP2D.on) MAP2D.enter(c ? utm(c.lat, c.lng) : null); }
+    else { mapPref = T ? 'sat' : mapPref; const at = MAP2D.on ? MAP2D.center() : null; if (MAP2D.on) MAP2D.exit(true); if (!body.classList.contains('bigmap')) toggleBig(true); if (at) setTimeout(() => map.setView(ll(at[0], at[1]), at[2]), 80); }
+    sw();
+  }
+  const mapOpen = () => body.classList.contains('bigmap') || MAP2D.on;
+  bM.onclick = e => { e.currentTarget.blur(); if (MAP2D.on) MAP2D.exit(); else if (body.classList.contains('bigmap')) toggleBig(false); else openMap(); };
+  const swHtml = '<button type="button" data-k="sat">Satellite</button><button type="button" data-k="lidar">LiDAR</button>';
+  const sw1 = h('div', { class: 'mswitch', title: 'Satellite map or the LiDAR from above' }, swHtml); head.insertBefore(sw1, head.firstChild);
+  function sw() { const k = MAP2D.on ? 'lidar' : 'sat'; for (const b of document.querySelectorAll('.mswitch button')) { b.classList.toggle('on', b.dataset.k === k); if (b.dataset.k === 'lidar') b.disabled = !T || MP.active; } bM.classList.toggle('open', mapOpen()); }
+  addEventListener('click', e => { const b = e.target.closest('.mswitch button'); if (!b || b.disabled) return; b.blur(); openMap(b.dataset.k); });
+  setInterval(sw, 600);
   addEventListener('keydown', e => { if (e.key === 'Escape' && body.classList.contains('bigmap') && !e.target.closest('input')) toggleBig(false); });
   setTimeout(() => map.invalidateSize(), 60);
   // ---------- tile info: collapsible, remembered ----------
   const info = $('info'), hd = h('div', { id: 'infoHd', title: 'Show / hide tile info' }, 'Tile info <b>▾</b>');
   info.insertBefore(hd, info.firstChild);
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
-  info.classList.toggle('min', lsGet('sw.infoMin') === '1');
+  $('read').appendChild(info); info.classList.toggle('min', lsGet('sw.infoMin') !== '0');
   hd.onclick = () => { info.classList.toggle('min'); lsSet('sw.infoMin', info.classList.contains('min') ? '1' : '0'); };
   // ---------- start card ----------
   const card = $('empty').querySelector('.card');
@@ -6883,7 +6924,7 @@ const LAYOUT = (() => {
     '<p><b>2.</b> Open <b>Map</b> and click where you want to go, or load a KMZ under <b>Sites</b>.</p><p style="font-size:12px">Your tiles are read in your browser and never leave your computer.</p>';
   // ---------- round mini-map ----------
   const mini = h('div', { id: 'mini', title: 'Open the map' }, '<canvas width="336" height="336"></canvas><span class="n">N</span>');
-  document.body.appendChild(mini); mini.onclick = () => toggleBig(true);
+  document.body.appendChild(mini); mini.onclick = () => openMap();
   const cv = mini.querySelector('canvas'), cx = cv.getContext('2d'), nEl = mini.querySelector('.n');
   let img = null, imgFor = null, last = 0, lastSig = ''; const extra = [];
   function bake() {                                     // hillshade of the loaded area, once per terrain
@@ -6924,7 +6965,7 @@ const LAYOUT = (() => {
     cx.fillStyle = '#e0a43a'; cx.strokeStyle = '#fff'; cx.lineWidth = 3; cx.fill(); cx.stroke(); cx.setTransform(1, 0, 0, 1, 0, 0);
     nEl.style.transformOrigin = `50% ${mini.clientHeight / 2 - 5}px`; nEl.style.transform = `translateX(-50%) rotate(${-hd}rad)`;
   }
-  return { draw, show, close, dots: f => extra.push(f) };
+  return { draw, show: k => show(k), close, dots: f => extra.push(f), openMap: k => openMap(k), sw: () => sw() };
 })();
 
 
@@ -8377,11 +8418,11 @@ const INSTR = (() => {
 const MAP2D = (() => {
   let on = false, saved = null, tw = null, foot = null, footFor = null, wantBack = false;
   const btn = document.createElement('button'); btn.id = 'map2dBtn'; btn.type = 'button'; btn.title = '2D map (Tab)'; btn.setAttribute('aria-label', '2D map');
-  btn.textContent = '2D'; const lbl = v => { btn.textContent = v ? '3D' : '2D'; btn.title = v ? 'Back to 3D (Tab)' : '2D map (Tab)'; };
+  btn.textContent = '2D'; const lbl = v => { btn.textContent = v ? '3D' : '2D'; btn.title = v ? 'Back to 3D (Tab)' : '2D map (Tab)'; LAYOUT.sw?.(); };
   const ob = document.querySelector('[data-mode="orbit"]'); ob.parentElement.insertBefore(btn, ob);
   const ui = document.createElement('div'); ui.id = 'm2d'; ui.className = 'hidden';
   ui.innerHTML = `<div class="sb"><div id="m2dBar"></div><span id="m2dLen"></span></div><div class="n" title="North">N<i></i></div>
-    <span id="m2dOv"></span><span class="k" id="m2dTip">Click the map to pick an area</span>`;
+    <div class="mswitch"><button type="button" data-k="sat">Satellite</button><button type="button" data-k="lidar">LiDAR</button></div><span id="m2dOv"></span><span class="k" id="m2dTip">Click to pick an area</span><button type="button" class="x" id="m2dX" title="Back to 3D (Tab)">✕</button>`;
   const chip = document.createElement('div'); chip.id = 'm2dChip'; chip.className = 'hidden';
   chip.innerHTML = `<button type="button" id="m2dGo">Load</button><select id="m2dR" title="Size"></select><button type="button" id="m2dNo" title="Cancel">✕</button>`;
   document.body.appendChild(chip);
@@ -8399,11 +8440,12 @@ const MAP2D = (() => {
   const VIEW_FOV = 14, tanH = () => Math.tan(VIEW_FOV / 2 * Math.PI / 180);
   function tween(p1, q1, dur, done, f1) { tw = { t: 0, dur, p0: camera.position.clone(), q0: camera.quaternion.clone(), p1, q1, done, f0: camera.fov, f1: f1 || camera.fov }; orbit.enabled = false; kick(); }
   const downQ = () => new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2 + 0.001, 0, 0, 'YXZ'));
-  function enter() {
+  function enter(at) {
     if (on || tw) return;
     if (!T) return toast('Load an area first', 1400);
     if (MP.active) return toast("The 2D map isn't available in a multiplayer room", 2000);
-    const P = playerPos();
+    let P = playerPos();
+    if (at && at[0] > T.x0 - 3000 && at[0] < T.x1 + 3000 && at[1] > T.y0 - 3000 && at[1] < T.y1 + 3000) { const g = heightAt(at[0], at[1]); P = new THREE.Vector3(at[0] - T.cx, isFinite(g) ? (g - T.z0) * vex : P.y, T.cy - at[1]); }
     saved = { mode, pos: camera.position.clone(), quat: camera.quaternion.clone(), fov: camera.fov, near: camera.near, far: camera.far, target: orbit.target.clone(), player: P.clone(), orb: Object.fromEntries(ORB.map(k => [k, orbit[k]])), mb: { ...orbit.mouseButtons }, tc: { ...orbit.touches } };
     if (mode !== 'orbit') { setMode('orbit'); camera.position.copy(saved.pos); camera.quaternion.copy(saved.quat); }   // swoop up from exactly where I was
     on = true; document.body.classList.add('map2d'); btn.classList.add('on'); ui.classList.remove('hidden');
@@ -8463,7 +8505,7 @@ const MAP2D = (() => {
     gC = [E, N]; gR = R; const y = boxY(), P = [[E - R, N - R], [E + R, N - R], [E + R, N + R], [E - R, N + R], [E - R, N - R]].map(([e, n]) => new THREE.Vector3(e - T.cx, y + .5, T.cy - n));
     if (!ghost) { ghost = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false })); ghost.renderOrder = 30; scene.add(ghost); }
     ghost.geometry.setFromPoints(P); ghost.visible = true;
-    $('m2dR').innerHTML = rOpts().map(v => `<option value="${v}"${v === R ? ' selected' : ''}>${v >= 1000 ? v * 2 / 1000 + ' km' : v * 2 + ' m'}</option>`).join('');
+    $('m2dR').innerHTML = [...$('radius').options].map(o => `<option value="${o.value}"${+o.value === R ? ' selected' : ''}>${o.textContent}</option>`).join('');
     chip.classList.remove('hidden'); pin2.classList.remove('hidden'); kick();
   }
   function hideGhost() { if (ghost) ghost.visible = false; gC = null; chip.classList.add('hidden'); pin2.classList.add('hidden'); kick(); }
@@ -8488,15 +8530,19 @@ const MAP2D = (() => {
     if (Math.hypot(e.clientX - x, e.clientY - y) > 5 || performance.now() - t0 > 600) return;      // a pan, not a click
     const p = groundAt(e.clientX, e.clientY); if (!p) return;
     const R = +$('radius').value; if (inBox(p[0], p[1], [(T.x0 + T.x1) / 2, (T.y0 + T.y1) / 2], (T.x1 - T.x0) / 2) && !gC) return;
-    showGhost(p[0], p[1], gC ? gR : R);
+    showGhost(p[0], p[1], R);
   });
   addEventListener('pointerup', () => { if (!dragB) return; const was = dragB.moved; dragB = null; if (on) orbit.enabled = true; });
-  renderer.domElement.addEventListener('dblclick', e => { if (!on || tw) return; const p = groundAt(e.clientX, e.clientY); if (p) showGhost(p[0], p[1], gC ? gR : (T.x1 - T.x0) / 2); });
-  $('m2dR').onchange = e => { if (gC) showGhost(gC[0], gC[1], +e.target.value); };
+  renderer.domElement.addEventListener('dblclick', e => { if (!on || tw) return; const p = groundAt(e.clientX, e.clientY); if (p) showGhost(p[0], p[1], +$('radius').value); });
+  $('m2dR').onchange = e => { $('radius').value = e.target.value; $('radius').onchange(); };    // one size for everything
+  $('m2dX').onclick = e => { e.currentTarget.blur(); exit(); };
+  function syncR() { if (gC) showGhost(gC[0], gC[1], +$('radius').value); }
+  function center() { const E = orbit.target.x + T.cx, N = T.cy - orbit.target.z, mpp = 2 * camera.position.distanceTo(orbit.target) * tanH() / renderer.domElement.clientHeight, lat = ll(E, N)[0];
+    return [E, N, Math.max(3, Math.min(19, Math.round(Math.log2(156543 * Math.cos(lat * Math.PI / 180) / mpp))))]; }
   $('m2dNo').onclick = e => { e.currentTarget.blur(); hideGhost(); };
   $('m2dGo').onclick = async e => {
     e.currentTarget.blur(); if (!INDEX) return toast('Open the LiDAR folder first', 1600); if (!gC) return;
-    const [E, N] = gC, opts = rOpts(), R = opts.reduce((a, v) => Math.abs(v - gR) < Math.abs(a - gR) ? v : a, opts[0]);
+    const [E, N] = gC, R = +$('radius').value;
     if (!tilesIn(E - R, N - R, E + R, N + R).length) return toast('No LiDAR under the box', 1800);
     const tz = camera.position.distanceTo(orbit.target); $('radius').value = R; hideGhost(); wantBack = true; const S = saved; restore();
     const ok = await loadArea(E, N, R); wantBack = false;
@@ -8595,7 +8641,7 @@ const MAP2D = (() => {
   }
   // flat light in the map: the colour layer already carries its hillshade
   const hk = atmosHook; atmosHook = () => { hk(); if (on && L0) { L0.s = sun.intensity; L0.h = hemi.intensity; sun.intensity = 0; hemi.intensity = 2.2; scene.background = MAPBG; } };   // time of day changing under the map
-  return { frame, enter, exit, toggle, get on() { return on; }, get busy() { return !!tw || wantBack; } };
+  return { frame, enter, exit, toggle, syncR, center, get on() { return on; }, get busy() { return !!tw || wantBack; } };
 })();
 
 // ======================================================================
