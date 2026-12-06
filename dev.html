@@ -518,12 +518,15 @@
   #pinList .pn .s{color:var(--mute);font-size:11px}
   #pinList .pn{cursor:pointer}
   #map2dBtn{font:700 12px system-ui;letter-spacing:.04em;min-width:38px} #map2dBtn.on{background:#4fd1c5;color:#0d1418}
-  #m2dOv{opacity:.75}
+  #m2dOv{opacity:.75} #m2dTip{opacity:.6}
+  #m2dChip{position:fixed;z-index:31;display:flex;gap:6px;align-items:center;padding:5px 6px;border-radius:999px;background:rgba(14,20,25,.9);border:1px solid rgba(79,209,197,.6);transform:translate(-50%,-130%);font-size:12px}
+  #m2dChip button{border-radius:999px;padding:4px 11px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);color:#eef2f4;font:inherit} #m2dChip #m2dGo{background:#4fd1c5;color:#0d1418;border-color:#4fd1c5;font-weight:600}
+  #m2dChip select{background:#1b2328;color:#eef2f4;border:1px solid rgba(255,255,255,.16);border-radius:8px;font:inherit;padding:2px 4px}
+  body.map2d.m2dHot canvas{cursor:move}
   #m2d{position:fixed;left:14px;top:76px;z-index:30;display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:14px;background:rgba(14,20,25,.78);border:1px solid rgba(255,255,255,.14);color:#e6ecef;font-size:12px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
   #m2d .sb{display:flex;align-items:center;gap:6px} #m2dBar{height:6px;border:2px solid #e6ecef;border-top:0;min-width:20px}
   #m2d .n{font:700 12px system-ui;display:flex;flex-direction:column;align-items:center;line-height:1} #m2d .n i{width:0;height:0;border:5px solid transparent;border-bottom:9px solid #e6ecef;border-top:0;margin-top:2px}
   #m2d button{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:#eef2f4;border-radius:999px;padding:4px 11px;font:inherit}
-  #m2d #m2dBack{background:#4fd1c5;color:#0d1418;border-color:#4fd1c5;font-weight:600}
   body.map2d #tileInfo,body.map2d #cross{display:none!important}
   .stabs{display:flex;gap:3px;padding:3px;margin:0 0 10px;border-radius:999px;background:rgba(0,0,0,.28)}
   .stabs button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:5px;height:30px;padding:0 6px;border:0;border-radius:999px;background:transparent;color:#c9d4da;font:500 12.5px system-ui,sans-serif;cursor:pointer;white-space:nowrap}
@@ -2127,7 +2130,7 @@ const CHG = (() => {
   const inF = document.createElement('input'); inF.type = 'file'; inF.multiple = true; inF.accept = '.tif,.tiff'; inF.className = 'hidden';
   const inD = document.createElement('input'); inD.id = 'chgDir'; inD.type = 'file'; inD.multiple = true; inD.setAttribute('webkitdirectory', ''); inD.className = 'hidden';
   document.body.append(inF, inD);
-  const C = { files: [], name: '', thr: 0.15, sign: 1, id: 0, lim: 2, align: false, smooth: false, hdr: [] };
+  const C = { files: [], name: '', thr: 0.15, sign: 1, id: 0, lim: 2, align: false, smooth: 0, hdr: [], slopeAware: true, minA: 20, hErr: 0.15 };
   function take(list) {
     const fs = [...list].filter(f => /\.tiff?$/i.test(f.name)); if (!fs.length) return toast('No GeoTIFFs in that selection', 2000);
     C.files = fs; const dir = (fs[0].webkitRelativePath || '').split('/')[0]; C.name = dir || (fs.length === 1 ? fs[0].name : fs.length + ' tiles');
@@ -2214,6 +2217,11 @@ const CHG = (() => {
     T.CH = { D, med, id: ++C.id, cover: n / N, ep, mism, S: null };
     const ab = smp.map(d => Math.abs(d - (C.align ? med : 0))).sort((x, y) => x - y), p98 = ab[Math.floor(ab.length * 0.98)] || 1;
     C.lim = 2;                                                    // default range ±2 m (p98 of the change was shown in the console)
+    // noise floor (level of detection): robust spread of the differences on gentle ground (MAD, real change mostly falls
+    // outside it), 95% two-sided; kept between 5 and 50 cm. The user can still move the slider.
+    { const fl = []; for (let i = 0; i < N; i += 7) { const d = D[i]; if (!(d === d)) continue; const gx = T.GX[i], gy = T.GY[i]; if (gx * gx + gy * gy < 0.04) fl.push(Math.abs(d - med)); }
+      fl.sort((x, y) => x - y); const mad = fl.length > 50 ? fl[fl.length >> 1] : 0.1, lod = 1.96 * 1.4826 * mad;
+      C.thr = Math.min(0.5, Math.max(0.05, Math.round(lod * 20) / 20)); T.CH.lod = lod; T.CH.sig = 1.4826 * mad; }
     console.info('change: 98th percentile |Δ|', p98.toFixed(2), 'm');
     if (mism) toast(`Comparison CRS (EPSG ${ep}) is unknown here, so it can't be lined up — differences will be wrong`, 6000);
     else if (reproj.size) toast(`Comparison is in EPSG ${[...reproj.keys()].join(', ')}: reprojected to EPSG ${WORK_EPSG}`, 3000);
@@ -2224,23 +2232,36 @@ const CHG = (() => {
     if (C.years) C.sign = yA > yB ? 1 : -1;
     if (Math.abs(med) > 0.08) toast(`The two sets differ by ${med >= 0 ? '+' : '−'}${Math.abs(med).toFixed(2)} m overall (median). Showing raw difference; tick "Remove offset" if it's a datum shift`, 5000);
   }
-  // the difference as shown: offset removed (if on), 3×3 median (if on)
+  // The difference as shown: offset removed (if ticked) → median 3×3 / 5×5 (if on) → level of detection: below the noise
+  // floor counts as no change. On steep ground a small horizontal mismatch between flights reads as a big vertical one
+  // (Δz ≈ Δxy·tanθ), so the floor rises with slope (slope-aware) → despeckle: blobs of change smaller than minA m² go.
   function view() {
     const H = T.CH; if (!H) return null;
-    const key = `${C.align}|${C.smooth}`; if (H.vk === key) return H.V;
-    const off = C.align ? H.med : 0, { nx, ny } = T, D = H.D, V = new Float32Array(D.length);
-    if (!C.smooth) for (let i = 0; i < D.length; i++) V[i] = D[i] - off;
-    else { const w = new Float32Array(9);
+    const key = `${C.align}|${C.smooth}|${C.thr}|${C.slopeAware}|${C.minA}|${C.hErr}`; if (H.vk === key) return H.V;
+    const off = C.align ? H.med : 0, { nx, ny } = T, D = H.D, N = D.length, V = new Float32Array(N), R = C.smooth | 0;
+    if (!R) for (let i = 0; i < N; i++) V[i] = D[i] - off;
+    else { const w = new Float32Array((2 * R + 1) ** 2);
       for (let r = 0; r < ny; r++) for (let c = 0; c < nx; c++) { const i = r * nx + c; if (!(D[i] === D[i])) { V[i] = NaN; continue; } let k = 0;
-        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const rr = r + dr, cc = c + dc; if (rr < 0 || cc < 0 || rr >= ny || cc >= nx) continue; const v = D[rr * nx + cc]; if (v === v) w[k++] = v; }
-        const a = Array.prototype.slice.call(w, 0, k).sort((x, y) => x - y); V[i] = a[k >> 1] - off; } }
+        for (let dr = -R; dr <= R; dr++) for (let dc = -R; dc <= R; dc++) { const rr = r + dr, cc = c + dc; if (rr < 0 || cc < 0 || rr >= ny || cc >= nx) continue; const v = D[rr * nx + cc]; if (v === v) w[k++] = v; }
+        const a = w.subarray(0, k).sort(); V[i] = a[k >> 1] - off; } }
+    const t2 = C.thr * C.thr, h2 = C.hErr * C.hErr, GX = T.GX, GY = T.GY;
+    for (let i = 0; i < N; i++) { const v = V[i]; if (!(v === v)) continue; const L2 = C.slopeAware ? t2 + h2 * (GX[i] * GX[i] + GY[i] * GY[i]) : t2; if (v * v < L2) V[i] = 0; }
+    if (C.minA > 0) {                                        // connected same-sign patches (4-neighbour) smaller than minA → 0
+      const minN = Math.max(2, Math.round(C.minA / (T.cell * T.cell))), lab = new Int32Array(N), q = new Int32Array(N); let id = 0;
+      for (let i0 = 0; i0 < N; i0++) { const v0 = V[i0]; if (!(v0 === v0) || v0 === 0 || lab[i0]) continue; const sg = v0 > 0; id++; let h = 0, t = 0; q[t++] = i0; lab[i0] = id;
+        while (h < t) { const i = q[h++], r = (i / nx) | 0, c = i - r * nx;
+          for (const j of [c > 0 ? i - 1 : -1, c < nx - 1 ? i + 1 : -1, r > 0 ? i - nx : -1, r < ny - 1 ? i + nx : -1]) { if (j < 0 || lab[j]) continue; const v = V[j]; if (v === v && v !== 0 && (v > 0) === sg) { lab[j] = id; q[t++] = j; } } }
+        if (t < minN) for (let k = 0; k < t; k++) V[q[k]] = 0; }
+    }
     H.vk = key; H.V = V; return V;
   }
   function stats() {
     const D = view(), a = T.cell * T.cell; let cut = 0, fill = 0, ac = 0, af = 0;
-    for (let i = 0; i < D.length; i++) { const d = D[i] * C.sign; if (!(d === d) || Math.abs(d) < C.thr) continue; if (d < 0) { cut -= d * a; ac += a; } else { fill += d * a; af += a; } }
+    for (let i = 0; i < D.length; i++) { const d = D[i] * C.sign; if (!(d === d) || d === 0) continue; if (d < 0) { cut -= d * a; ac += a; } else { fill += d * a; af += a; } }
     return { cut, fill, ac, af };
   }
+  const CRSN = { 2956: 'NAD83(CSRS) / UTM 12N', 2955: 'NAD83(CSRS) / UTM 11N', 26912: 'NAD83 / UTM 12N', 26911: 'NAD83 / UTM 11N', 3400: 'NAD83 / Alberta 10TM (Forest)', 3401: 'NAD83 / Alberta 10TM (Resource)', 3402: 'NAD83(CSRS) / Alberta 10TM (Forest)', 3403: 'NAD83(CSRS) / Alberta 10TM (Resource)', 22812: 'NAD83(CSRS)v2 / UTM 12N', 22811: 'NAD83(CSRS)v2 / UTM 11N', 32612: 'WGS 84 / UTM 12N', 32611: 'WGS 84 / UTM 11N' };
+  const crs = e => e ? `EPSG ${e}${CRSN[e] ? ' · ' + CRSN[e] : ''}` : 'unknown';
   const fm = v => v >= 1e4 ? Math.round(v).toLocaleString() : v.toFixed(v < 10 ? 1 : 0);
   function legend() {
     const pick = `<div class="row" style="gap:6px;margin-top:6px"><button type="button" id="chF">Choose GeoTIFFs…</button><button type="button" id="chD">Folder…</button></div>`;
@@ -2253,10 +2274,13 @@ const CHG = (() => {
       <div class="lr" style="font-size:12px"><i style="background:rgb(180,20,20)"></i>Lost ${fm(st.cut)} m³ over ${fm(st.ac)} m²</div>
       <div class="lr" style="font-size:12px"><i style="background:rgb(10,65,180)"></i>Gained ${fm(st.fill)} m³ over ${fm(st.af)} m²</div>
       <div class="k" style="font-size:11px">Net ${st.fill - st.cut >= 0 ? '+' : '−'}${fm(Math.abs(st.fill - st.cut))} m³ · overlap ${(H.cover * 100).toFixed(0)}%${H.mism ? ' · <b style="color:#ff9c94">CRS differs</b>' : ''}</div>
+      <details style="font-size:11px;margin-top:4px" class="k"><summary style="cursor:pointer">Projection</summary>Loaded: ${crs(WORK_EPSG)}<br>Comparison: ${H.ep ? H.ep.split(', ').map(crs).join('; ') : 'not in the file'}${H.ep && H.ep.split(', ').some(e => String(e) !== String(WORK_EPSG)) ? (H.mism ? '<br><b style="color:#ff9c94">Not lined up (unknown CRS)</b>' : '<br>Reprojected to the loaded CRS') : '<br>Same CRS, no reprojection'}<br>Heights compared as stored (no vertical datum change).</details>
       <div class="row" style="gap:6px;margin-top:6px;align-items:center;font-size:12px"><span class="k">Range ±</span><select id="chLim">${[0.5, 1, 1.5, 2, 3, 5, 10].map(v => `<option${v === L ? ' selected' : ''}>${v}</option>`).join('')}</select><span class="k">m</span>
-        <span class="k" style="margin-left:6px">Noise</span><input type="range" id="chThr" min="0" max="0.5" step="0.05" value="${C.thr}" style="width:64px"><span id="chThrV">${C.thr.toFixed(2)}</span></div>
+        <span class="k" style="margin-left:6px" title="Level of detection: smaller changes count as none${H.lod ? ` (auto from the data: ±${H.lod.toFixed(2)} m)` : ''}">Noise ±</span><input type="range" id="chThr" min="0" max="0.5" step="0.05" value="${C.thr}" style="width:64px"><span id="chThrV">${C.thr.toFixed(2)}</span></div>
       <label style="display:flex;gap:6px;align-items:center;font-size:12px;margin-top:6px"><input type="checkbox" id="chAl" ${C.align ? 'checked' : ''}>Remove offset (${H.med >= 0 ? '+' : '−'}${Math.abs(H.med).toFixed(2)} m)</label>
-      <label style="display:flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="chSm" ${C.smooth ? 'checked' : ''}>Smooth (3×3 median)</label>
+      <div class="row" style="gap:6px;align-items:center;font-size:12px"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="chSl" ${C.slopeAware ? 'checked' : ''}>Steep-slope noise</label><span class="k" title="How far the two flights may be offset sideways">± </span><select id="chHe">${[0.1, 0.15, 0.3, 0.5].map(v => `<option${v === C.hErr ? ' selected' : ''}>${v}</option>`).join('')}</select><span class="k">m</span></div>
+      <div class="row" style="gap:6px;align-items:center;font-size:12px"><span class="k">Smooth</span><select id="chSm">${[[0, 'Off'], [1, '3×3 median'], [2, '5×5 median']].map(([v, l]) => `<option value="${v}"${v === C.smooth ? ' selected' : ''}>${l}</option>`).join('')}</select>
+        <span class="k" style="margin-left:4px">Ignore patches &lt;</span><select id="chMa">${[0, 5, 20, 50, 100].map(v => `<option${v === C.minA ? ' selected' : ''}>${v}</option>`).join('')}</select><span class="k">m²</span></div>
       <div class="row" style="gap:6px;margin-top:6px"><button type="button" id="chPr" title="Raw elevations of both sets at one point">Probe a point</button><button type="button" id="chSw" title="Which set is older? Flips the sign">${C.sign > 0 ? 'Comparison is older' : 'Comparison is newer'} ⇄</button></div>${pick}`;
   }
 
@@ -2282,7 +2306,7 @@ const CHG = (() => {
     const c = Math.floor((E - T.x0) / T.cell), r = Math.floor((T.y1 - N) / T.cell), i = r * T.nx + c, ok = T.CH && c >= 0 && r >= 0 && c < T.nx && r < T.ny;
     out.cellRaw = ok ? T.CH.D[i] * C.sign : NaN; out.cellShown = ok ? view()[i] * C.sign : NaN; out.cell = T.cell;
     out.dNear = out.A && out.B ? (out.A.near - out.B.near) * C.sign : NaN; out.dBil = out.A && out.B ? (out.A.bil - out.B.bil) * C.sign : NaN;
-    out.corr = [C.align && T.CH ? `offset ${T.CH.med >= 0 ? '−' : '+'}${Math.abs(T.CH.med).toFixed(3)} m removed` : null, C.smooth ? '3×3 median' : null].filter(Boolean).join(', ') || 'none (raw)';
+    out.corr = [C.align && T.CH ? `offset ${T.CH.med >= 0 ? '−' : '+'}${Math.abs(T.CH.med).toFixed(3)} m removed` : null, C.smooth ? (C.smooth === 2 ? '5×5' : '3×3') + ' median' : null, 'noise floor ±' + C.thr.toFixed(2) + ' m' + (C.slopeAware ? ' (higher on slopes)' : ''), C.minA ? 'patches < ' + C.minA + ' m² hidden' : null].filter(Boolean).join(', ') || 'none (raw)';
     console.info('change probe', out); return out;
   }
   let armed = false;
@@ -2315,7 +2339,10 @@ const CHG = (() => {
     if (b('chThr')) b('chThr').oninput = e => { C.thr = +e.target.value; b('chThrV').textContent = C.thr.toFixed(2); clearTimeout(thrT); thrT = setTimeout(() => applyColour('chg'), 120); };
     if (b('chLim')) b('chLim').onchange = e => { C.lim = +e.target.value; applyColour('chg'); };
     if (b('chAl')) b('chAl').onchange = e => { C.align = e.target.checked; applyColour('chg'); };
-    if (b('chSm')) b('chSm').onchange = e => { C.smooth = e.target.checked; busy('Smoothing…'); setTimeout(() => { applyColour('chg'); busy(null); }, 30); };
+    if (b('chSm')) b('chSm').onchange = e => { C.smooth = +e.target.value; busy('Smoothing…'); setTimeout(() => { applyColour('chg'); busy(null); }, 30); };
+    if (b('chSl')) b('chSl').onchange = e => { C.slopeAware = e.target.checked; applyColour('chg'); };
+    if (b('chHe')) b('chHe').onchange = e => { C.hErr = +e.target.value; applyColour('chg'); };
+    if (b('chMa')) b('chMa').onchange = e => { C.minA = +e.target.value; applyColour('chg'); };
   }
   // the crosshair / cursor readout: change at that spot
   function at(E, N) { if (!T || !T.CH || $('colour').value !== 'chg') return NaN; const c = Math.floor((E - T.x0) / T.cell), r = Math.floor((T.y1 - N) / T.cell); if (c < 0 || r < 0 || c >= T.nx || r >= T.ny) return NaN; return view()[r * T.nx + c] * C.sign; }
@@ -3431,7 +3458,7 @@ function makeCharacter({ hat = HATS[0], seed = 1, variety = false, body: kind = 
   function tapeMark() { s.tt = .7; }
   function dropPin(cb) { if (s.pin >= 0) return false; s.pin = 0; s.planted = false; s.cb = cb; s.g = null; inHand.visible = true; return true; }
   function gesture(g) { if (!GESTURES.includes(g) || s.pin >= 0) return false; s.g = g; s.gt = 0; return true; }
-  return { root, update, dropPin, gesture, tapeMark, kind, get busy() { return s.pin >= 0 || !!s.g; }, get hat() { return '#' + hatMat.color.getHexString(); }, get gear() { return gear; }, get outfit() { return outfit; }, get mud() { return mud; },
+  return { root, update, dropPin, gesture, tapeMark, kind, armL, armR, upper, head, get busy() { return s.pin >= 0 || !!s.g; }, get hat() { return '#' + hatMat.color.getHexString(); }, get gear() { return gear; }, get outfit() { return outfit; }, get mud() { return mud; },
     setHat(c) { hatMat.color.set(c); buildLow(); }, setGear, setOutfit, setMud,
     dispose() { hatMat.dispose(); if (low) low.geometry.dispose(); },
     tris: () => { let n = 0; body.traverse(o => { if (o.isMesh && o.visible) n += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; }); return n; } };
@@ -8335,7 +8362,10 @@ const MAP2D = (() => {
   const ob = document.querySelector('[data-mode="orbit"]'); ob.parentElement.insertBefore(btn, ob);
   const ui = document.createElement('div'); ui.id = 'm2d'; ui.className = 'hidden';
   ui.innerHTML = `<div class="sb"><div id="m2dBar"></div><span id="m2dLen"></span></div><div class="n" title="North">N<i></i></div>
-    <span id="m2dOv"></span><button type="button" id="m2dLoad">Load this view</button><button type="button" id="m2dBack">3D</button>`;
+    <span id="m2dOv"></span><span class="k" id="m2dTip">Drag the white box to another area</span>`;
+  const chip = document.createElement('div'); chip.id = 'm2dChip'; chip.className = 'hidden';
+  chip.innerHTML = `<button type="button" id="m2dGo">Load here</button><select id="m2dR" title="Size"></select><button type="button" id="m2dNo" title="Cancel">✕</button>`;
+  document.body.appendChild(chip);
   document.body.appendChild(ui);
   const ORB = ['enableRotate', 'minPolarAngle', 'maxPolarAngle', 'minAzimuthAngle', 'maxAzimuthAngle', 'screenSpacePanning', 'zoomToCursor', 'maxDistance', 'minDistance'];
   function playerPos() {
@@ -8362,7 +8392,7 @@ const MAP2D = (() => {
     orbit.target.set(P.x, P.y, P.z);
     tween(new THREE.Vector3(P.x, P.y + d, P.z + d * 0.001), downQ(), 1.1, () => { camera.fov = VIEW_FOV; camera.updateProjectionMatrix(); orbit.enabled = true; orbit.update(); }, VIEW_FOV);
     lbl(true); OV.build();
-    $('help').innerHTML = '<b>Drag</b> pan · <b>Wheel</b> zoom · <b>T</b> tape · <b>Tab</b> back to 3D';
+    $('help').innerHTML = '<b>Drag</b> pan · <b>Drag box</b> pick another area · <b>Wheel</b> zoom · <b>Tab</b> 3D';
     flat(true); drawFoot(); kick();
   }
   // flat light while in the map (the colour layer carries its own hillshade); put the game's light back after
@@ -8375,7 +8405,7 @@ const MAP2D = (() => {
     for (const k of ORB) orbit[k] = saved.orb[k]; orbit.mouseButtons = saved.mb; orbit.touches = saved.tc;
     camera.fov = saved.fov; camera.updateProjectionMatrix();
     on = false; document.body.classList.remove('map2d'); btn.classList.remove('on'); ui.classList.add('hidden'); lbl(false);
-    if (foot) foot.visible = false; if (OV.g) OV.g.visible = false; flat(false); orbit.enabled = mode === 'orbit';
+    if (foot) foot.visible = false; if (OV.g) OV.g.visible = false; hideGhost(); document.body.classList.remove('m2dHot'); flat(false); orbit.enabled = mode === 'orbit';
   }
   // back to the game: swoop down; if you moved the map you land walking at its centre, otherwise where you were
   function exit(quick) {
@@ -8395,16 +8425,49 @@ const MAP2D = (() => {
   }
   const toggle = () => on ? exit() : enter();
   btn.onclick = e => { e.currentTarget.blur(); toggle(); };
-  $('m2dBack').onclick = e => { e.currentTarget.blur(); exit(); };
   addEventListener('keydown', e => { if (e.key !== 'Tab' || e.target.closest?.('input,textarea,select') || e.altKey || e.ctrlKey) return; e.preventDefault(); toggle(); });
   document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { if (on) restore(); }, true));   // picking a game mode leaves the map
-  // load where the map is looking (square of the view's shorter side, snapped to the area sizes)
-  $('m2dLoad').onclick = async e => {
-    e.currentTarget.blur(); if (!INDEX) return toast('Open the LiDAR folder first', 1600);
-    const r = renderer.domElement, h = 2 * camera.position.distanceTo(orbit.target) * tanH(), w = h * r.clientWidth / r.clientHeight, half = Math.min(w, h) / 2;
-    const opts = [...$('radius').options].map(o => +o.value), R = opts.reduce((a, v) => Math.abs(v - half) < Math.abs(a - half) ? v : a, opts[0]);
-    const E = orbit.target.x + T.cx, N = T.cy - orbit.target.z, tz = camera.position.distanceTo(orbit.target);
-    $('radius').value = R; wantBack = true; const S = saved; restore();
+  // The loaded area is the white box: drag it (or double-click the map) to put a cyan box over another part of the
+  // LiDAR, pick its size, Load here. You stay in the map over the new area.
+  let ghost = null, gC = null, gR = 0, dragB = null;
+  const rOpts = () => [...$('radius').options].map(o => +o.value);
+  function boxY() { return (T.zmax - T.z0) * vex + 1.5; }
+  function groundAt(cx, cy) {                               // screen → map E/N on the box's plane (straight-down view: no parallax to speak of)
+    const r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector2((cx - r.left) / r.width * 2 - 1, -(cy - r.top) / r.height * 2 + 1), ray = new THREE.Raycaster();
+    ray.setFromCamera(v, camera); const y = boxY(), t = (y - ray.ray.origin.y) / ray.ray.direction.y; if (!(t > 0)) return null;
+    const p = ray.ray.at(t, new THREE.Vector3()); return [p.x + T.cx, T.cy - p.z];
+  }
+  function showGhost(E, N, R) {
+    gC = [E, N]; gR = R; const y = boxY(), P = [[E - R, N - R], [E + R, N - R], [E + R, N + R], [E - R, N + R], [E - R, N - R]].map(([e, n]) => new THREE.Vector3(e - T.cx, y + .5, T.cy - n));
+    if (!ghost) { ghost = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x4fd1c5, depthTest: false })); ghost.renderOrder = 30; scene.add(ghost); }
+    ghost.geometry.setFromPoints(P); ghost.visible = true;
+    $('m2dR').innerHTML = rOpts().map(v => `<option value="${v}"${v === R ? ' selected' : ''}>${v >= 1000 ? v * 2 / 1000 + ' km' : v * 2 + ' m'}</option>`).join('');
+    chip.classList.remove('hidden'); kick();
+  }
+  function hideGhost() { if (ghost) ghost.visible = false; gC = null; chip.classList.add('hidden'); kick(); }
+  const inBox = (E, N, c, R) => Math.abs(E - c[0]) <= R && Math.abs(N - c[1]) <= R;
+  renderer.domElement.addEventListener('pointerdown', e => {
+    if (!on || tw || e.button !== 0) return; const p = groundAt(e.clientX, e.clientY); if (!p) return;
+    const cur = gC || [(T.x0 + T.x1) / 2, (T.y0 + T.y1) / 2], R = gC ? gR : (T.x1 - T.x0) / 2;
+    if (!inBox(p[0], p[1], cur, R)) return;
+    e.stopImmediatePropagation(); e.preventDefault(); orbit.enabled = false; renderer.domElement.setPointerCapture?.(e.pointerId);
+    dragB = { off: [cur[0] - p[0], cur[1] - p[1]], R, moved: false, x: e.clientX, y: e.clientY };
+  }, true);
+  renderer.domElement.addEventListener('pointermove', e => {
+    if (!on) return;
+    if (!dragB) { if (T && !tw) { const p = groundAt(e.clientX, e.clientY), cur = gC || [(T.x0 + T.x1) / 2, (T.y0 + T.y1) / 2], R = gC ? gR : (T.x1 - T.x0) / 2; document.body.classList.toggle('m2dHot', !!p && inBox(p[0], p[1], cur, R)); } return; }
+    if (!dragB.moved && Math.hypot(e.clientX - dragB.x, e.clientY - dragB.y) < 4) return; dragB.moved = true;
+    const p = groundAt(e.clientX, e.clientY); if (p) showGhost(p[0] + dragB.off[0], p[1] + dragB.off[1], dragB.R);
+  });
+  addEventListener('pointerup', () => { if (!dragB) return; dragB = null; if (on) orbit.enabled = true; });
+  renderer.domElement.addEventListener('dblclick', e => { if (!on || tw) return; const p = groundAt(e.clientX, e.clientY); if (p) showGhost(p[0], p[1], gC ? gR : (T.x1 - T.x0) / 2); });
+  $('m2dR').onchange = e => { if (gC) showGhost(gC[0], gC[1], +e.target.value); };
+  $('m2dNo').onclick = e => { e.currentTarget.blur(); hideGhost(); };
+  $('m2dGo').onclick = async e => {
+    e.currentTarget.blur(); if (!INDEX) return toast('Open the LiDAR folder first', 1600); if (!gC) return;
+    const [E, N] = gC, opts = rOpts(), R = opts.reduce((a, v) => Math.abs(v - gR) < Math.abs(a - gR) ? v : a, opts[0]);
+    if (!tilesIn(E - R, N - R, E + R, N + R).length) return toast('No LiDAR under the box', 1800);
+    const tz = camera.position.distanceTo(orbit.target); $('radius').value = R; hideGhost(); wantBack = true; const S = saved; restore();
     const ok = await loadArea(E, N, R); wantBack = false;
     if (ok !== false && T) { saved = S; if (mode !== 'orbit') setMode('orbit'); enter2(E, N, tz); }
   };
@@ -8416,7 +8479,7 @@ const MAP2D = (() => {
     orbit.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }; orbit.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN };
     camera.fov = VIEW_FOV; camera.near = Math.max(1, dist * 0.02); camera.far = dist * 40; camera.updateProjectionMatrix();
     orbit.target.set(x, y, z); camera.position.set(x, y + dist, z + dist * 0.001); orbit.enabled = true; orbit.update();
-    $('help').innerHTML = '<b>Drag</b> pan · <b>Wheel</b> zoom · <b>T</b> tape · <b>Tab</b> back to 3D'; flat(true); drawFoot(); lbl(true); OV.build(); kick();
+    $('help').innerHTML = '<b>Drag</b> pan · <b>Drag box</b> pick another area · <b>Wheel</b> zoom · <b>Tab</b> 3D'; flat(true); drawFoot(); lbl(true); OV.build(); kick();
   }
 
   // The whole LiDAR set as a low-res hillshade under the loaded square, so the 2D map shows everything you have, not
@@ -8477,7 +8540,7 @@ const MAP2D = (() => {
     for (const t of tilesIn(cx - R, cy - R, cx + R, cy + R)) { P(t.x0, t.y0); P(t.x1, t.y0); P(t.x1, t.y0); P(t.x1, t.y1); P(t.x1, t.y1); P(t.x0, t.y1); P(t.x0, t.y1); P(t.x0, t.y0); }
     foot = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x5f6f78, transparent: true, opacity: .8 })); foot.renderOrder = -1;
     const sq = [[T.x0, T.y0], [T.x1, T.y0], [T.x1, T.y1], [T.x0, T.y1], [T.x0, T.y0]].map(([E, N]) => new THREE.Vector3(E - T.cx, (T.zmax - T.z0) * vex + 1, T.cy - N));
-    foot.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(sq), new THREE.LineBasicMaterial({ color: 0xffffff })));
+    { const L = new THREE.Line(new THREE.BufferGeometry().setFromPoints(sq), new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false })); L.renderOrder = 29; foot.add(L); }
     scene.add(foot); footFor = T;
   }
   const nice = m => { const p = 10 ** Math.floor(Math.log10(m)), f = m / p; return (f >= 5 ? 5 : f >= 2 ? 2 : 1) * p; };
@@ -8492,6 +8555,7 @@ const MAP2D = (() => {
     if (!on) return;
     if (MP.active) { toast('Back to 3D: multiplayer room', 1600); return exit(true); }
     if (T !== footFor) { drawFoot(); OV.build(); }
+    if (gC) { const v = new THREE.Vector3(gC[0] - T.cx, boxY(), T.cy - (gC[1] + gR)).project(camera), r = renderer.domElement.getBoundingClientRect(); chip.style.left = (r.left + (v.x + 1) / 2 * r.width) + 'px'; chip.style.top = (r.top + (1 - v.y) / 2 * r.height) + 'px'; }
     OV.place();
     const h = 2 * camera.position.distanceTo(orbit.target) * tanH(), mpp = h / renderer.domElement.clientHeight, L = nice(mpp * 120);
     $('m2dBar').style.width = Math.round(L / mpp) + 'px'; $('m2dLen').textContent = L >= 1000 ? L / 1000 + ' km' : L + ' m';
@@ -8504,13 +8568,13 @@ const MAP2D = (() => {
 
 // ======================================================================
 //  SIM: field readings at an instrument. Walk up to a standpipe or an SI casing and press E.
-//  Water level: the cap comes off, a water level tape reel goes down beside it; lower the tape (hold ↓ / S, wheel for
-//  1 cm) until the probe hits water: the reel's light goes solid red and it beeps. E records the depth to water
-//  below top of casing, then the tape reels back up and the cap goes back on.
-//  SI: the cap comes off, the probe (on its cable reel) goes down to the bottom of the casing (hold ↓ / S), settles,
-//  then you pull it up 0.5 m at a time (Space / E for each reading, hold to repeat, A for auto) and the cable you pull
-//  up coils neatly on the ground beside the casing. Readings are simulated (one A0/B0 pass), downloadable as CSV.
-//  V switches between the crew view and looking straight down the pipe. Esc leaves. Depths are made up per station.
+//  Water level: the cap comes off; standing at the standpipe, the crew member holds the tape reel in one hand and
+//  feeds the tape down hand over hand (fast). At 3 m it hits water: the reel's light goes solid red and it beeps.
+//  E records it; the tape reels back up.
+//  SI: the probe goes into the casing with its wheels in the grooves and is lowered to 5 m; it settles, then each
+//  Space / E pulls the cable up 0.5 m and the reading shows on the tablet (A = auto). The cable pulled up coils
+//  neatly on the ground; at the end, a profile chart and CSV. V looks down the pipe, drag orbits, Esc leaves.
+//  Depths and readings are simulated.
 // ======================================================================
 const SIM = (() => {
   const S = { on: false };
@@ -8584,7 +8648,7 @@ const SIM = (() => {
   }
 
   // ---- state ----
-  let st = null, view = 'crew', camYaw = 0, camPitch = .5, camDist = 2.4, saved = null, held = 0, auto = false, pulling = 0;
+  let st = null, view = 'crew', camYaw = 0, camPitch = .5, camDist = 2.4, saved = null, auto = false;
   const ui = document.createElement('div'); ui.id = 'simUi'; ui.className = 'hidden';
   ui.style.cssText = 'position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:40;min-width:300px;max-width:440px;background:rgba(14,20,25,.88);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:10px 14px;color:#e6ecef;font:13px/1.45 system-ui;backdrop-filter:blur(8px)';
   document.body.appendChild(ui);
@@ -8606,45 +8670,54 @@ const SIM = (() => {
     return best;
   }
   const gyAt = (P, x, z) => { const h = heightAt(P.x + x + T.cx, T.cy - (P.z + z)); return isFinite(h) ? (h - T.z0) * vex - P.y : 0; };
+  const rotY = (x, z, a) => [x * Math.cos(a) + z * Math.sin(a), -x * Math.sin(a) + z * Math.cos(a)];
+  const HAND = new THREE.Vector3(0, -.66, .05);
+  function tablet() {                                      // the SI reader: a rugged tablet in the left hand
+    const t = new THREE.Group(), b = new THREE.Mesh(new THREE.BoxGeometry(.2, .012, .14), mats.black); t.add(b);
+    const sc = new THREE.Mesh(new THREE.PlaneGeometry(.17, .11), new THREE.MeshBasicMaterial({ color: 0x5fb3ff })); sc.rotation.x = -Math.PI / 2; sc.position.y = .007; t.add(sc);
+    t.position.set(0, -.68, .1); t.rotation.set(-1.2, 0, 0); return t;
+  }
 
   function start(o) {
     const kind = kindOf(o), P = o.m.root.position.clone(), seed = hash(lbl(o));
-    plc.unlock(); TAPE.on && TAPE.stop && TAPE.stop();
+    plc.unlock(); LAYOUT.close?.();
     saved = { pos: camera.position.clone(), quat: camera.quaternion.clone(), fov: camera.fov, near: camera.near };
     o.m.root.children.forEach(c => { if (!c.isCSS2DObject) { c.userData.simHid = c.visible; c.visible = false; } });
     while (g.children.length) g.remove(g.children[0]);
     g.position.copy(P); g.visible = true;
-    // where the crew stands: on the side facing where I walked up from
-    const ang = Math.atan2(camera.position.x - P.x, camera.position.z - P.z);
-    const fx = Math.sin(ang), fz = Math.cos(ang), rx = Math.cos(ang), rz = -Math.sin(ang);
+    const ang = Math.atan2(camera.position.x - P.x, camera.position.z - P.z), th = ang + Math.PI;   // crew faces the pipe from where I walked up
     const top = kind === 'wl' ? .84 : .9, rad = kind === 'wl' ? .055 : .085;
     const casing = cyl(rad, top, kind === 'wl' ? mats.pvc : mats.red, 18); casing.position.y = top / 2; g.add(casing);
     const hole = new THREE.Mesh(new THREE.CircleGeometry(rad * (kind === 'wl' ? .82 : .45), 18).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x090a0a })); hole.position.y = top + .001; g.add(hole);
     if (kind === 'si') { const inner = cyl(.035, .05, mats.alu, 16); inner.position.y = top + .005; g.add(inner); }
-    const capOff = kind === 'wl' ? cyl(.064, .07, mats.pvc, 14) : cyl(.102, .12, mats.alu, 16);   // the cap, lying on the ground
-    capOff.rotation.x = Math.PI / 2; capOff.position.set(-rx * .42 + fx * .25, gyAt(P, -rx * .42 + fx * .25, -rz * .42 + fz * .25) + (kind === 'wl' ? .064 : .102), -rz * .42 + fz * .25); g.add(capOff);
+    const [kx, kz] = rotY(-.45, -.15, th), capOff = kind === 'wl' ? cyl(.064, .07, mats.pvc, 14) : cyl(.102, .12, mats.alu, 16);   // cap on the ground
+    capOff.rotation.x = Math.PI / 2; capOff.position.set(kx, gyAt(P, kx, kz) + (kind === 'wl' ? .064 : .102), kz); g.add(capOff);
+    // standing: the right hand over the top of the casing
     const ch = CREW.makeCharacter({ hat: CREW.HATS[0], seed: 7, body: ME.b, gear: 'none', outfit: CREWENV.outfit });
-    const cx = fx * .72, cz = fz * .72; ch.root.position.set(cx, gyAt(P, cx, cz), cz); ch.root.rotation.y = ang + Math.PI; g.add(ch.root);
-    const reel = kind === 'wl' ? wlReel() : siReel(), rxp = rx * .55 + fx * .2, rzp = rz * .55 + fz * .2;
-    reel.position.set(rxp, gyAt(P, rxp, rzp), rzp); reel.rotation.y = ang - Math.PI / 2; g.add(reel);
-    const line = rope(kind === 'wl' ? mats.white : mats.cable, kind === 'wl' ? .004 : .005); g.add(line);
-    const probe = kind === 'wl' ? wlProbe() : siProbe(); probe.visible = false; g.add(probe);
-    const wat = 1.4 + seed * 5.2, bottom = kind === 'wl' ? wat + 1.5 + hash(seed + 'b') * 3 : Math.round((12 + seed * 22) * 2) / 2;
-    const inside = interior(kind === 'wl' ? .046 : .03, bottom + .02, kind); inside.position.y = top; inside.visible = false; g.add(inside);
+    const [ox, oz] = rotY(.36, .42, th), cx = -ox, cz = -oz; ch.root.position.set(cx, gyAt(P, cx, cz), cz); ch.root.rotation.y = th; g.add(ch.root);
+    const reel = kind === 'wl' ? wlReel() : siReel(); g.add(reel); reel.rotation.y = th;
+    if (kind === 'si') { const [rx, rz] = rotY(-.75, .55, th); reel.position.set(cx + rx, gyAt(P, cx + rx, cz + rz), cz + rz); }
+    const line = rope(kind === 'wl' ? mats.white : mats.cable, kind === 'wl' ? .004 : .005), line2 = rope(line.material, line.userData.r); g.add(line, line2);
+    const probe = kind === 'wl' ? wlProbe() : siProbe(); probe.visible = kind === 'si'; probe.rotation.y = Math.PI / 4; g.add(probe);
+    const wat = 3.0, bottom = kind === 'wl' ? 5.0 : 5.0;
+    const inside = interior(kind === 'wl' ? .046 : .03, bottom + .8, kind); inside.position.y = top; inside.visible = false; g.add(inside);
     const inRope = rope(new THREE.MeshBasicMaterial({ color: kind === 'wl' ? 0xf4f4ee : 0x18191a, depthTest: false }), kind === 'wl' ? .003 : .004); inRope.renderOrder = 23; inRope.visible = false; g.add(inRope);
-    const inProbe = (kind === 'wl' ? wlProbe() : siProbe()); inProbe.traverse(m => { if (m.material) { m.material = m.material.clone(); m.material.depthTest = false; m.renderOrder = 24; } }); inProbe.visible = false; g.add(inProbe);
+    const inProbe = (kind === 'wl' ? wlProbe() : siProbe()); inProbe.rotation.y = Math.PI / 4; inProbe.traverse(m => { if (m.material) { m.material = m.material.clone(); m.material.depthTest = false; m.renderOrder = 24; } }); inProbe.visible = false; g.add(inProbe);
     let water = null;
     if (kind === 'wl') { water = new THREE.Mesh(new THREE.CircleGeometry(.046, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x2b5d78, transparent: true, opacity: .9, depthTest: false })); water.renderOrder = 22; water.position.y = top - wat; water.visible = false; g.add(water); }
-    let coil = null;
-    if (kind === 'si') { coil = new THREE.Group(); const cpx = -rx * .5 - fx * .45, cpz = -rz * .5 - fz * .45; coil.position.set(cpx, gyAt(P, cpx, cpz), cpz); g.add(coil);
-      const pul = new THREE.Group(), wheel = cyl(.05, .02, mats.black, 18); wheel.rotation.x = Math.PI / 2; wheel.position.y = .07; pul.add(wheel); const br = new THREE.Mesh(new THREE.BoxGeometry(.03, .1, .06), mats.alu); br.position.set(0, .03, 0); pul.add(br); pul.position.y = top; g.add(pul); coil.userData.pul = pul; }
-    st = { o, kind, P, top, rad, ch, reel, line, probe, inside, inRope, inProbe, water, coil, wat, bottom, d: 0, phase: kind === 'wl' ? 'lower' : 'lower', lit: false, reads: [], ang, rec: null, settle: 0, coiled: 0, coilBuilt: -1, seed };
-    camYaw = ang + 2.55; camPitch = .5; camDist = 2.7; LAYOUT.close?.(); view = 'crew'; auto = false; held = 0; pulling = 0;
+    let coil = null, tab = null;
+    if (kind === 'si') {
+      const [qx, qz] = rotY(.55, .35, th); coil = new THREE.Group(); coil.position.set(cx + qx, gyAt(P, cx + qx, cz + qz), cz + qz); g.add(coil);
+      tab = tablet(); ch.armL.add(tab);
+    }
+    st = { o, kind, P, top, rad, ch, reel, line, line2, probe, inside, inRope, inProbe, water, coil, tab, wat, bottom, d: kind === 'si' ? -.75 : 0, phase: kind === 'si' ? 'insert' : 'lower', lit: false, reads: [], ang, th, rec: null, settle: 0, coilBuilt: -1, seed, t: 0, pull: 0, look: 0 };
+    camYaw = ang + 2.3; camPitch = .38; camDist = 3.1; view = 'crew'; auto = false;
     S.on = true; ui.classList.remove('hidden'); hint.classList.add('hidden'); $('cross').style.display = 'none'; $('help').style.visibility = 'hidden'; panel(); kick();
   }
   function stop() {
     if (!st) return; beep(false);
     st.o.m.root.children.forEach(c => { if (!c.isCSS2DObject && 'simHid' in c.userData) { c.visible = c.userData.simHid; delete c.userData.simHid; } });
+    if (st.tab) st.tab.removeFromParent();
     st.ch.dispose && st.ch.dispose();
     g.traverse(m => { if (m.geometry && m.geometry !== UNIT) m.geometry.dispose(); });
     while (g.children.length) g.remove(g.children[0]); g.visible = false;
@@ -8652,7 +8725,7 @@ const SIM = (() => {
     st = null; S.on = false; ui.classList.add('hidden'); $('cross').style.display = mode === 'walk' || mode === 'fly' ? 'block' : 'none'; $('help').style.visibility = ''; kick();
   }
   // ---- readings ----
-  function siRead(z) {                                     // A0 / B0 in instrument units (0.01 mm per 0.5 m): a slow bend plus a shear zone
+  function siRead(z) {                                     // A0 / B0 in instrument units: a slow bend plus a shear zone
     const s = st.seed, zs = st.bottom * (.35 + .3 * hash(s + 'z')), n = (k) => (hash(s + k + z.toFixed(1)) - .5) * 14;
     const A = Math.round(140 * Math.sin(z / st.bottom * 2.1 + s * 6) + 260 / (1 + Math.exp(-(zs - z) * 3)) * (z < zs ? 1 : .4) + n('a'));
     const B = Math.round(-60 * Math.cos(z / st.bottom * 1.7 + s * 4) + 90 / (1 + Math.exp(-(zs - z) * 3)) + n('b'));
@@ -8663,39 +8736,46 @@ const SIM = (() => {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.map(r => r.join(',')).join('\r\n')], { type: 'text/csv' })); a.download = name.replace(/[^\w.-]+/g, '_') + '_SI_simulated.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
   function chart() {                                       // cumulative displacement from the bottom up (A blue, B grey)
-    const c = document.createElement('canvas'); c.width = 150; c.height = 200; const x = c.getContext('2d'), R = [...st.reads].sort((a, b) => b.z - a.z);
-    let ca = 0, cb = 0; const pts = R.map(r => { ca += r.A * .005; cb += r.B * .005; return [r.z, ca, cb]; });     // units → mm (0.01 mm per unit, ×0.5)
-    const m = Math.max(5, ...pts.map(p => Math.max(Math.abs(p[1]), Math.abs(p[2])))), X = v => 75 + v / m * 65, Y = z => 8 + z / st.bottom * 184;
-    x.strokeStyle = 'rgba(255,255,255,.25)'; x.beginPath(); x.moveTo(75, 8); x.lineTo(75, 192); x.stroke();
+    const c = document.createElement('canvas'); c.width = 150; c.height = 170; const x = c.getContext('2d'), R = [...st.reads].sort((a, b) => b.z - a.z);
+    let ca = 0, cb = 0; const pts = R.map(r => { ca += r.A * .005; cb += r.B * .005; return [r.z, ca, cb]; });
+    const m = Math.max(2, ...pts.map(p => Math.max(Math.abs(p[1]), Math.abs(p[2])))), X = v => 75 + v / m * 65, Y = z => 8 + z / st.bottom * 154;
+    x.strokeStyle = 'rgba(255,255,255,.25)'; x.beginPath(); x.moveTo(75, 8); x.lineTo(75, 162); x.stroke();
     for (const [k, col] of [[1, '#6aa8ff'], [2, '#9aa3a8']]) { x.strokeStyle = col; x.lineWidth = 2; x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(X(p[k]), Y(p[0])) : x.moveTo(X(p[k]), Y(p[0]))); x.stroke(); }
-    x.fillStyle = '#9aa3a8'; x.font = '10px system-ui'; x.fillText(`±${m.toFixed(1)} mm`, 4, 196); x.fillText('0 m', 4, 14);
+    x.fillStyle = '#9aa3a8'; x.font = '10px system-ui'; x.fillText(`±${m.toFixed(1)} mm`, 4, 168); x.fillText('0 m', 4, 14);
     return c;
   }
   function panel() {
-    if (!st) return; const k = st.kind, name = esc(lbl(st.o)), d = st.d.toFixed(2);
-    const keys = `<span style="opacity:.65;font-size:12px">${k === 'wl' ? '<b>↓/S</b> lower · <b>↑/W</b> raise · <b>wheel</b> 1 cm' : st.phase === 'lower' ? '<b>↓/S</b> lower (Shift faster)' : '<b>Space/E</b> pull 0.5 m + read · <b>A</b> auto'} · <b>V</b> ${view === 'pov' ? 'crew view' : 'look down the pipe'} · <b>Esc</b> leave</span>`;
+    if (!st) return; const k = st.kind, name = esc(lbl(st.o)), d = Math.max(0, st.d).toFixed(2);
+    const keys = `<span style="opacity:.65;font-size:12px">${k === 'wl' ? (st.lit ? '<b>E</b> record · ' : '') : st.phase === 'survey' ? '<b>Space/E</b> pull 0.5 m + read · <b>A</b> auto · ' : ''}<b>V</b> ${view === 'pov' ? 'crew view' : 'look down the pipe'} · <b>drag</b> orbit · <b>Esc</b> leave</span>`;
     let body = '';
     if (k === 'wl') {
       const lamp = `<span style="display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px;background:${st.lit ? '#ff2a1a' : '#3a0b0b'};box-shadow:${st.lit ? '0 0 10px #ff2a1a' : 'none'}"></span>`;
       body = st.phase === 'done' ? `Depth to water <b>${st.rec.toFixed(2)} m</b> below top of casing (simulated). Reeling in…` :
-        `${lamp}Tape <b>${d} m</b> ${st.lit ? '· <b style="color:#ff8a7a">water</b> — <b>E</b> to record' : ''}`;
+        `${lamp}${st.lit ? `Water at <b>${d} m</b> below top of casing` : `Lowering the tape… ${d} m`}`;
+      ui.style.borderRadius = '14px'; ui.style.background = 'rgba(14,20,25,.88)';
     } else {
-      body = st.phase === 'lower' ? `Lowering probe · <b>${d} m</b>` : st.phase === 'settle' ? `At the bottom (${st.bottom.toFixed(1)} m). Probe settling to the water temperature… ${Math.max(0, Math.ceil(st.settle))} s` :
-        st.phase === 'survey' ? `Depth <b>${d} m</b> · ${st.reads.length} readings${st.reads.length ? ` · last A0 <b>${st.reads.at(-1).A >= 0 ? '+' : ''}${st.reads.at(-1).A}</b> B0 <b>${st.reads.at(-1).B >= 0 ? '+' : ''}${st.reads.at(-1).B}</b>` : ''}${auto ? ' · <b style="color:#4fd1c5">auto</b>' : ''}` :
+      // the reader on the tablet
+      ui.style.borderRadius = '18px'; ui.style.background = 'rgba(10,14,18,.94)';
+      const rows = st.reads.slice(-5).reverse().map(r => `<tr><td>${r.z.toFixed(1)}</td><td>${r.A >= 0 ? '+' : ''}${r.A}</td><td>${r.B >= 0 ? '+' : ''}${r.B}</td></tr>`).join('');
+      const tbl = st.reads.length ? `<table style="width:100%;font:12px ui-monospace,monospace;border-collapse:collapse;margin-top:4px"><tr style="opacity:.6"><td>Depth m</td><td>A0</td><td>B0</td></tr>${rows}</table>` : '';
+      body = st.phase === 'insert' ? 'Feeding the probe into the casing, wheels in the grooves…' :
+        st.phase === 'lower' ? `Lowering probe · <b>${d} m</b>` :
+        st.phase === 'settle' ? `At ${st.bottom.toFixed(1)} m. Probe settling… ${Math.max(0, Math.ceil(st.settle))} s` :
+        st.phase === 'survey' ? `Depth <b>${d} m</b> · ${st.reads.length} readings${auto ? ' · <b style="color:#4fd1c5">auto</b>' : ''}${tbl}` :
+        st.phase === 'out' ? 'Pulling the probe out…' :
         `Survey done: ${st.reads.length} readings, ${st.bottom.toFixed(1)} m to 0.5 m (simulated, one pass). <div id="simChart" style="margin:6px 0"></div><div class="row" style="gap:6px"><button type="button" id="simCsv">Download CSV</button><button type="button" id="simEnd">Pack up</button></div>`;
     }
-    ui.innerHTML = `<div style="display:flex;justify-content:space-between;gap:10px"><b>${k === 'wl' ? 'Water level' : 'SI survey'} · ${name}</b><span id="simX" style="cursor:pointer;opacity:.7">✕</span></div><div>${body}</div>${st.phase === 'done' && k === 'si' ? '' : keys}`;
+    ui.innerHTML = `<div style="display:flex;justify-content:space-between;gap:10px"><b>${k === 'wl' ? 'Water level' : '▣ SI reader'} · ${name}</b><span id="simX" style="cursor:pointer;opacity:.7">✕</span></div><div>${body}</div>${st.phase === 'done' && k === 'si' ? '' : keys}`;
     ui.querySelector('#simX').onclick = stop;
     if (ui.querySelector('#simChart')) { ui.querySelector('#simChart').appendChild(chart()); ui.querySelector('#simCsv').onclick = csv; ui.querySelector('#simEnd').onclick = stop; }
-    st.pk = st.phase + '|' + d + '|' + st.lit + '|' + st.reads.length + '|' + auto + '|' + view + '|' + Math.ceil(st.settle);
   }
   function record() {
     if (st.kind === 'wl') {
-      if (!st.lit || st.phase !== 'lower') return toast('Lower the tape until the light comes on', 1600);
+      if (!st.lit || st.phase !== 'lower') return;
       st.rec = st.d; st.phase = 'done'; beep(false);
       try { const L = JSON.parse(localStorage.getItem('sw.wl') || '[]'); L.push({ n: lbl(st.o), d: +st.rec.toFixed(2), t: new Date().toISOString(), sim: 1 }); localStorage.setItem('sw.wl', JSON.stringify(L.slice(-200))); } catch (e) { }
       toast(`${lbl(st.o)}: water ${st.rec.toFixed(2)} m below top of casing (simulated)`, 3500);
-    } else if (st.phase === 'survey' && !pulling && st.d > 0.5 + 1e-6) { pulling = .35; st.pullFrom = st.d; st.ch.tapeMark && st.ch.tapeMark(); }
+    } else if (st.phase === 'survey' && !st.pull && st.d > 0.5 + 1e-6) { st.pull = 1; st.pullFrom = st.d; }
     panel();
   }
   // ---- keys / mouse ----
@@ -8708,24 +8788,19 @@ const SIM = (() => {
     const c = e.code; if (['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyE', 'KeyV', 'Enter', 'Escape', 'KeyC', 'KeyT', 'KeyF', 'KeyG'].includes(c)) { e.preventDefault(); e.stopImmediatePropagation(); }
     if (c === 'Escape') return stop();
     if (c === 'KeyV' && !e.repeat) { view = view === 'pov' ? 'crew' : 'pov'; panel(); kick(); }
-    if ((c === 'KeyE' || c === 'Enter' || c === 'Space') && (!e.repeat || st.kind === 'si')) { if (st.kind === 'si' && st.phase === 'done' && c !== 'Space') return stop(); record(); }
-    if (c === 'KeyA' && st.kind === 'si' && (st.phase === 'survey' || st.phase === 'settle') && !e.repeat) { auto = !auto; panel(); }
-    if (c === 'ArrowDown' || c === 'KeyS') held = 1; if (c === 'ArrowUp' || c === 'KeyW') held = -1;
+    if (c === 'KeyE' || c === 'Enter' || c === 'Space') { if (st.kind === 'si' && st.phase === 'done' && c !== 'Space') return stop(); if (!e.repeat || st.kind === 'si') record(); }
+    if (c === 'KeyA' && st.kind === 'si' && st.phase !== 'done' && !e.repeat) { auto = !auto; panel(); }
   }, true);
-  addEventListener('keyup', e => { if (!S.on) return; if (['ArrowDown', 'KeyS', 'ArrowUp', 'KeyW'].includes(e.code)) held = 0; });
   let drag = null;
   renderer.domElement.addEventListener('pointerdown', e => { if (!S.on) return; drag = [e.clientX, e.clientY]; e.stopImmediatePropagation(); }, true);
   addEventListener('pointermove', e => { if (!S.on || !drag) return; camYaw -= (e.clientX - drag[0]) * .006; camPitch = Math.max(.08, Math.min(1.35, camPitch + (e.clientY - drag[1]) * .005)); drag = [e.clientX, e.clientY]; kick(); });
   addEventListener('pointerup', () => { drag = null; });
-  renderer.domElement.addEventListener('wheel', e => {
-    if (!S.on) return; e.preventDefault(); e.stopImmediatePropagation();
-    if (st.kind === 'wl' && st.phase === 'lower') st.d = Math.max(0, Math.min(st.bottom, st.d + (e.deltaY > 0 ? .01 : -.01)));
-    else camDist = Math.max(1.1, Math.min(7, camDist * (e.deltaY > 0 ? 1.1 : .9)));
-    kick();
-  }, { capture: true, passive: false });
-  const I = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3();
+  renderer.domElement.addEventListener('wheel', e => { if (!S.on) return; e.preventDefault(); e.stopImmediatePropagation(); camDist = Math.max(1.1, Math.min(7, camDist * (e.deltaY > 0 ? 1.1 : .9))); kick(); }, { capture: true, passive: false });
+  const A = new THREE.Vector3(), B = new THREE.Vector3(), HW = new THREE.Vector3();
+  const handIn = arm => g.worldToLocal(arm.localToWorld(HW.copy(HAND)));
+  const sm = (a, b, k) => a + (b - a) * k;
   // ---- per frame ----
-  let hintT = 0;
+  let hintT = 0, pk = '';
   function frame(dt) {
     if (!S.on) {
       if ((hintT -= dt) > 0) return; hintT = .2;
@@ -8734,47 +8809,63 @@ const SIM = (() => {
       return;
     }
     if (!T || st.o.m.root.parent == null) return stop();
-    const s = st, fast = keys.ShiftLeft || keys.ShiftRight;
+    const s = st; s.t += dt; let feed = 0;                // feed: hand-over-hand speed for the arms
     if (s.kind === 'wl') {
-      if (s.phase === 'lower' && held) s.d = Math.max(0, Math.min(s.bottom, s.d + held * dt * (fast ? 2.5 : .6) * (s.d > s.wat - .3 && held > 0 && !fast ? .35 : 1)));
-      if (s.phase === 'done') { s.d = Math.max(0, s.d - dt * 2.2); if (s.d <= 0) { stop(); return; } }
-      const lit = s.d >= s.wat && s.phase === 'lower'; if (lit !== s.lit) { s.lit = lit; beep(lit); }
+      if (s.phase === 'lower' && !s.lit) { s.d = Math.min(s.wat, s.d + dt * 2.4); feed = 1; }
+      if (s.phase === 'done') { s.d = Math.max(0, s.d - dt * 3); feed = 1; if (s.d <= 0) { stop(); return; } }
+      const lit = s.d >= s.wat - 1e-6 && s.phase === 'lower'; if (lit !== s.lit) { s.lit = lit; beep(lit); }
       const R = s.reel.userData; R.led.material.color.set(s.lit ? 0xff2a1a : 0x3a0b0b); R.glow.material.opacity = s.lit ? .95 : 0; R.hub.rotation.x = -s.d * 2.6;
     } else {
-      if (s.phase === 'lower') { if (held > 0) s.d = Math.min(s.bottom, s.d + dt * (fast ? 4 : 1.5)); if (held < 0) s.d = Math.max(0, s.d - dt * 1.5); if (s.d >= s.bottom) { s.phase = 'settle'; s.settle = 3; } }
-      else if (s.phase === 'settle') { s.settle -= dt; if (s.settle <= 0) { s.phase = 'survey'; s.reads.push(siRead(s.d)); } }
+      if (s.phase === 'insert') { s.d = Math.min(0, s.d + dt * .5); if (s.d >= 0) s.phase = 'lower'; }
+      else if (s.phase === 'lower') { s.d = Math.min(s.bottom, s.d + dt * 1.3); feed = 1; if (s.d >= s.bottom) { s.phase = 'settle'; s.settle = 2; } }
+      else if (s.phase === 'settle') { s.settle -= dt; if (s.settle <= 0) { s.phase = 'survey'; s.reads.push(siRead(s.d)); s.look = 1; } }
       else if (s.phase === 'survey') {
-        if (!pulling && auto && s.d > .5 + 1e-6 && (s.wait = (s.wait || 0) - dt) <= 0) record();
-        if (pulling) { pulling -= dt; s.d = Math.max(.5, s.pullFrom - .5 * Math.min(1, 1 - pulling / .35)); if (pulling <= 0) { pulling = 0; s.d = Math.max(.5, +(s.pullFrom - .5).toFixed(1)); s.reads.push(siRead(s.d)); s.wait = auto ? .35 : .25; if (s.d <= .5 + 1e-6) { s.phase = 'done'; auto = false; } } }
-      }
-      s.reel.userData.hub.rotation.x = s.phase === 'lower' ? -s.d * 2 : -s.bottom * 2;
-      const pulled = s.phase === 'lower' || s.phase === 'settle' ? 0 : s.bottom - s.d;
+        if (!s.pull && auto && s.d > .5 + 1e-6 && (s.wait = (s.wait || 0) - dt) <= 0) record();
+        if (s.pull) { s.pull = Math.max(0, s.pull - dt / .7); const u = 1 - s.pull; s.d = Math.max(.5, s.pullFrom - .5 * Math.min(1, u * 1.4));
+          if (!s.pull) { s.d = Math.max(.5, +(s.pullFrom - .5).toFixed(1)); s.reads.push(siRead(s.d)); s.look = 1; s.wait = .55; if (s.d <= .5 + 1e-6) { s.phase = 'out'; s.outT = 0; auto = false; } } }
+      } else if (s.phase === 'out') { s.outT += dt; s.d = .5 - s.outT * 1.2; if (s.d <= -.75) { s.d = -.75; s.phase = 'done'; } }
+      s.look = Math.max(0, s.look - dt / 1.1);
+      s.reel.userData.hub.rotation.x = -Math.min(s.d, s.bottom) * 2;
+      const pulled = s.phase === 'survey' || s.phase === 'out' || s.phase === 'done' ? s.bottom - Math.max(s.d, 0) : 0;
       if (Math.abs(pulled - s.coilBuilt) > .02) { buildCoil(pulled); s.coilBuilt = pulled; }
+      s.probe.visible = s.d < 0;                         // above the casing while it goes in / comes out
     }
-    // crew: crouched at the pipe
-    s.ch.update(dt, { speed: 0, action: 'tape' });
-    // the line: reel (or coil) → top of casing → (inside, for the view down) the probe
-    const topP = I.set(0, s.top + (s.kind === 'si' ? .1 : .01), 0);
-    const from = s.kind === 'si' && s.phase !== 'lower' && s.phase !== 'settle' ? coilTop() : s.reel.localToWorld(A.copy(s.reel.userData.out)).sub(g.position);
-    seg(s.line, from, topP, s.line.userData.r);
-    const pov = view === 'pov'; s.ch.root.visible = !pov; if (s.coil) s.coil.userData.pul.visible = !pov; s.inside.visible = pov; s.inRope.visible = pov; s.inProbe.visible = pov; if (s.water) s.water.visible = pov;
-    const pz = s.top - s.d; s.inProbe.position.set(0, pz - (s.kind === 'si' ? 0 : 0), 0);
+    // crew: standing at the casing; poses on top of the idle stance
+    s.ch.update(dt, { speed: 0, action: 'idle' });
+    const C = s.ch, w = Math.sin(s.t * 15) * .16 * feed;
+    if (s.kind === 'wl') {
+      C.armR.rotation.set(-.78 + w, 0, .12); C.armL.rotation.set(-.62 - w * .6, 0, -.08); C.head.rotation.x = .35;
+      const hL = handIn(C.armL), hr = s.reel.userData;            // the reel hangs from the left hand by its carry handle
+      const [hx, hz] = rotY(0, .16, s.th); s.reel.position.set(hL.x - hx, hL.y - .47, hL.z - hz);
+      const hR = handIn(C.armR).clone(), out = s.reel.localToWorld(A.copy(hr.out)).sub(g.position);
+      seg(s.line, out, hR, s.line.userData.r); seg(s.line2, hR, B.set(0, s.top + .01, 0), s.line2.userData.r);
+    } else {
+      const ins = s.phase === 'insert' || s.phase === 'out', pullU = s.pull ? Math.sin((1 - s.pull) * Math.PI) : 0;
+      C.armR.rotation.set(ins ? -.85 : -.78 + w - .8 * pullU, 0, .12); C.armL.rotation.set(s.look > 0 ? sm(-.5, -1.25, Math.min(1, s.look * 3)) : -.5 - .7 * pullU, 0, -.15);
+      C.head.rotation.x = s.look > 0 ? .45 : ins ? .4 : .3; C.upper.rotation.x = .08 * pullU;
+      const hR = handIn(C.armR).clone(), topP = B.set(0, s.top + .02, 0);
+      const from = s.phase === 'survey' || s.phase === 'out' || s.phase === 'done' ? coilTop() : s.reel.localToWorld(A.copy(s.reel.userData.out)).sub(g.position);
+      if (ins) { seg(s.line, from, hR, s.line.userData.r); seg(s.line2, hR, B.set(0, s.top - s.d + .72, 0), s.line2.userData.r); s.probe.position.set(hR.x * Math.min(1, -s.d / .75), s.top - s.d, hR.z * Math.min(1, -s.d / .75)); }
+      else { seg(s.line, from, hR, s.line.userData.r); seg(s.line2, hR, topP, s.line2.userData.r); }
+    }
+    // view down the pipe
+    const pov = view === 'pov'; s.ch.root.visible = !pov; s.inside.visible = pov; s.inRope.visible = pov && s.d > 0; s.inProbe.visible = pov && s.d > 0; if (s.water) s.water.visible = pov;
+    const pz = s.top - Math.max(0, s.d); s.inProbe.position.set(0, pz, 0);
     seg(s.inRope, B.set(0, s.top, 0), A.set(0, pz + (s.kind === 'si' ? .7 : .15), 0), s.inRope.userData.r);
     if (s.water) { const sc = s.lit ? 1 + .04 * Math.sin(performance.now() / 90) : 1; s.water.scale.set(sc, 1, sc); }
-    // camera
-    const C = new THREE.Vector3(g.position.x, g.position.y + s.top, g.position.z);
+    const Cc = new THREE.Vector3(g.position.x, g.position.y + s.top, g.position.z);
     if (pov) {
       camera.fov = 38; camera.near = .02; camera.updateProjectionMatrix();
-      camera.position.set(C.x + .02, C.y + .3, C.z + .02); camera.up.set(0, 1, 0);
+      camera.position.set(Cc.x + .02, Cc.y + .3, Cc.z + .02);
       camera.quaternion.setFromEuler(new THREE.Euler(-Math.PI / 2 + .02, s.ang, 0, 'YXZ'));
     } else {
       camera.fov = saved.fov; camera.near = .05; camera.updateProjectionMatrix();
       const hz = Math.cos(camPitch) * camDist;
-      camera.position.set(C.x + Math.sin(camYaw) * hz, C.y - .25 + Math.sin(camPitch) * camDist, C.z + Math.cos(camYaw) * hz);
-      camera.lookAt(C.x, C.y - .3, C.z);
+      camera.position.set(Cc.x + Math.sin(camYaw) * hz, Cc.y + Math.sin(camPitch) * camDist, Cc.z + Math.cos(camYaw) * hz);
+      camera.lookAt(Cc.x, Cc.y + .05, Cc.z);
     }
-    const pk = s.phase + '|' + s.d.toFixed(2) + '|' + s.lit + '|' + s.reads.length + '|' + auto + '|' + view + '|' + Math.ceil(s.settle);
-    if (pk !== s.pk) panel();
+    const k = s.phase + '|' + Math.max(0, s.d).toFixed(s.kind === 'wl' ? 1 : 2) + '|' + s.lit + '|' + s.reads.length + '|' + auto + '|' + view + '|' + Math.ceil(s.settle);
+    if (k !== pk) { pk = k; panel(); }
     kick();
   }
   // the cable pulled up lies in a neat flat coil: rings of 0.3 m radius, one on top of the other
