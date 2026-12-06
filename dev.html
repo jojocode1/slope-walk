@@ -518,8 +518,14 @@
   #pinList .pn .s{color:var(--mute);font-size:11px}
   #pinList .pn{cursor:pointer}
   #map2dBtn{font:700 12px system-ui;letter-spacing:.04em;min-width:38px} #map2dBtn.on{background:#4fd1c5;color:#0d1418}
+  #simHint .pill{border-radius:999px;padding:4px 11px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);color:#eef2f4;font:inherit;cursor:pointer} #simHint .pill:hover{background:rgba(79,209,197,.25)}
+  .swSel .pinGo{border:0;border-radius:999px;padding:3px 10px;background:#4fd1c5;color:#0d1418;font:600 12px system-ui;cursor:pointer;margin-right:4px}
+  .swSel .pinR{background:#1b2328;color:#eef2f4;border:1px solid rgba(255,255,255,.2);border-radius:8px;font:12px system-ui;padding:1px 3px}
+  .swSel{pointer-events:auto}
+  #m2dPin{position:fixed;z-index:31;width:30px;height:40px;transform:translate(-50%,-95%);pointer-events:none}
+  #legend .lnk{background:none;border:0;color:var(--mute,#9aa3a8);text-decoration:underline;padding:4px 2px;cursor:pointer}
   #m2dOv{opacity:.75} #m2dTip{opacity:.6}
-  #m2dChip{position:fixed;z-index:31;display:flex;gap:6px;align-items:center;padding:5px 6px;border-radius:999px;background:rgba(14,20,25,.9);border:1px solid rgba(79,209,197,.6);transform:translate(-50%,-130%);font-size:12px}
+  #m2dChip{position:fixed;z-index:31;display:flex;gap:6px;align-items:center;padding:4px 5px;border-radius:999px;background:rgba(14,20,25,.92);border:1px solid rgba(255,255,255,.25);transform:translate(-50%,-100%);font-size:12px}
   #m2dChip button{border-radius:999px;padding:4px 11px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);color:#eef2f4;font:inherit} #m2dChip #m2dGo{background:#4fd1c5;color:#0d1418;border-color:#4fd1c5;font-weight:600}
   #m2dChip select{background:#1b2328;color:#eef2f4;border:1px solid rgba(255,255,255,.16);border-radius:8px;font:inherit;padding:2px 4px}
   body.map2d.m2dHot canvas{cursor:move}
@@ -2264,24 +2270,32 @@ const CHG = (() => {
   const crs = e => e ? `EPSG ${e}${CRSN[e] ? ' · ' + CRSN[e] : ''}` : 'unknown';
   const fm = v => v >= 1e4 ? Math.round(v).toLocaleString() : v.toFixed(v < 10 ? 1 : 0);
   function legend() {
-    const pick = `<div class="row" style="gap:6px;margin-top:6px"><button type="button" id="chF">Choose GeoTIFFs…</button><button type="button" id="chD">Folder…</button></div>`;
-    if (!T || !T.CH) return `<div class="k" style="margin-bottom:4px">Change detection</div><div style="max-width:230px;font-size:12px">Pick the other LiDAR set (another year) for this area. It's compared with what's loaded now.</div>${pick}`;
+    if (!T || !T.CH) return `<div class="k" style="margin-bottom:4px">Change detection</div><div style="max-width:230px;font-size:12px">Pick the other year's LiDAR for this area to compare with what's loaded.</div>
+      <div class="row" style="gap:6px;margin-top:6px"><button type="button" id="chD">Choose folder…</button><button type="button" id="chF" class="lnk">or files</button></div>`;
     const st = stats(), H = T.CH, L = C.lim, grad = [...[1, .66, .33].map(t => CHG_LOSS(t)), [235, 235, 230], ...[.33, .66, 1].map(t => CHG_GAIN(t))].map(c => `rgb(${c.map(Math.round)})`).join(',');
-    const ttl = C.years ? `${Math.max(...C.years)} − ${Math.min(...C.years)}` : (C.sign > 0 ? 'loaded − ' + esc(C.name) : esc(C.name) + ' − loaded');
-    return `<div class="k" style="margin-bottom:4px">Change · ${ttl}</div>
-      <div style="width:200px;height:10px;border-radius:3px;background:linear-gradient(90deg,${grad})"></div>
-      <div style="display:flex;justify-content:space-between;font-size:11px;width:200px" class="k"><span>−${L} m</span><span>0</span><span>+${L} m</span></div>
+    const curN = esc((INDEX && INDEX.label) || 'Loaded LiDAR'), cmpN = esc(C.name);
+    // which is newer: from the years in the names, else the swap button decides (sign > 0: loaded is newer)
+    const yL = C.years ? (C.sign > 0 ? Math.max(...C.years) : Math.min(...C.years)) : null, yC = C.years ? (C.sign > 0 ? Math.min(...C.years) : Math.max(...C.years)) : null;
+    const newer = C.sign > 0 ? { y: yL, n: curN, w: 'loaded' } : { y: yC, n: cmpN, w: 'comparison' }, older = C.sign > 0 ? { y: yC, n: cmpN, w: 'comparison' } : { y: yL, n: curN, w: 'loaded' };
+    const nm = o => o.y ? `<b>${o.y}</b>` : `<b>${o.n}</b>`, sub = o => `<span class="k">${o.y ? o.n + ' · ' : ''}${o.w}</span>`;
+    const filtOn = C.thr > 0 || C.slopeAware || C.smooth || C.minA || C.align;
+    return `<div style="font-size:14px;margin-bottom:2px">${nm(newer)} <span class="k">vs</span> ${nm(older)}</div>
+      <div style="font-size:11px;line-height:1.35;margin-bottom:6px">${nm(newer)} ${sub(newer)}<br>${nm(older)} ${sub(older)}</div>
+      <div style="width:210px;height:10px;border-radius:3px;background:linear-gradient(90deg,${grad})"></div>
+      <div style="display:flex;justify-content:space-between;font-size:11px;width:210px" class="k"><span>−${L} m lost</span><span>0</span><span>+${L} m gained</span></div>
       <div class="lr" style="font-size:12px"><i style="background:rgb(180,20,20)"></i>Lost ${fm(st.cut)} m³ over ${fm(st.ac)} m²</div>
       <div class="lr" style="font-size:12px"><i style="background:rgb(10,65,180)"></i>Gained ${fm(st.fill)} m³ over ${fm(st.af)} m²</div>
-      <div class="k" style="font-size:11px">Net ${st.fill - st.cut >= 0 ? '+' : '−'}${fm(Math.abs(st.fill - st.cut))} m³ · overlap ${(H.cover * 100).toFixed(0)}%${H.mism ? ' · <b style="color:#ff9c94">CRS differs</b>' : ''}</div>
-      <details style="font-size:11px;margin-top:4px" class="k"><summary style="cursor:pointer">Projection</summary>Loaded: ${crs(WORK_EPSG)}<br>Comparison: ${H.ep ? H.ep.split(', ').map(crs).join('; ') : 'not in the file'}${H.ep && H.ep.split(', ').some(e => String(e) !== String(WORK_EPSG)) ? (H.mism ? '<br><b style="color:#ff9c94">Not lined up (unknown CRS)</b>' : '<br>Reprojected to the loaded CRS') : '<br>Same CRS, no reprojection'}<br>Heights compared as stored (no vertical datum change).</details>
-      <div class="row" style="gap:6px;margin-top:6px;align-items:center;font-size:12px"><span class="k">Range ±</span><select id="chLim">${[0.5, 1, 1.5, 2, 3, 5, 10].map(v => `<option${v === L ? ' selected' : ''}>${v}</option>`).join('')}</select><span class="k">m</span>
-        <span class="k" style="margin-left:6px" title="Level of detection: smaller changes count as none${H.lod ? ` (auto from the data: ±${H.lod.toFixed(2)} m)` : ''}">Noise ±</span><input type="range" id="chThr" min="0" max="0.5" step="0.05" value="${C.thr}" style="width:64px"><span id="chThrV">${C.thr.toFixed(2)}</span></div>
-      <label style="display:flex;gap:6px;align-items:center;font-size:12px;margin-top:6px"><input type="checkbox" id="chAl" ${C.align ? 'checked' : ''}>Remove offset (${H.med >= 0 ? '+' : '−'}${Math.abs(H.med).toFixed(2)} m)</label>
-      <div class="row" style="gap:6px;align-items:center;font-size:12px"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="chSl" ${C.slopeAware ? 'checked' : ''}>Steep-slope noise</label><span class="k" title="How far the two flights may be offset sideways">± </span><select id="chHe">${[0.1, 0.15, 0.3, 0.5].map(v => `<option${v === C.hErr ? ' selected' : ''}>${v}</option>`).join('')}</select><span class="k">m</span></div>
-      <div class="row" style="gap:6px;align-items:center;font-size:12px"><span class="k">Smooth</span><select id="chSm">${[[0, 'Off'], [1, '3×3 median'], [2, '5×5 median']].map(([v, l]) => `<option value="${v}"${v === C.smooth ? ' selected' : ''}>${l}</option>`).join('')}</select>
-        <span class="k" style="margin-left:4px">Ignore patches &lt;</span><select id="chMa">${[0, 5, 20, 50, 100].map(v => `<option${v === C.minA ? ' selected' : ''}>${v}</option>`).join('')}</select><span class="k">m²</span></div>
-      <div class="row" style="gap:6px;margin-top:6px"><button type="button" id="chPr" title="Raw elevations of both sets at one point">Probe a point</button><button type="button" id="chSw" title="Which set is older? Flips the sign">${C.sign > 0 ? 'Comparison is older' : 'Comparison is newer'} ⇄</button></div>${pick}`;
+      <div class="k" style="font-size:11px">Net ${st.fill - st.cut >= 0 ? '+' : '−'}${fm(Math.abs(st.fill - st.cut))} m³ · both years cover ${(H.cover * 100).toFixed(0)}% of the loaded area${H.mism ? ' · <b style="color:#ff9c94">CRS differs</b>' : ''}</div>
+      <div class="row" style="gap:6px;margin-top:6px;align-items:center;font-size:12px"><span class="k">Colour range ±</span><select id="chLim">${[0.5, 1, 1.5, 2, 3, 5, 10].map(v => `<option${v === L ? ' selected' : ''}>${v}</option>`).join('')}</select><span class="k">m</span></div>
+      <details id="chFil" style="font-size:12px;margin-top:6px"${C.openF ? ' open' : ''}><summary style="cursor:pointer" class="k">Noise filters${filtOn ? ' · on' : ''}</summary>
+        <div class="row" style="gap:6px;align-items:center;margin-top:4px"><span class="k" title="Smaller changes count as none${H.lod ? ` (set from the data: ±${H.lod.toFixed(2)} m)` : ''}">Ignore changes under ±</span><input type="range" id="chThr" min="0" max="0.5" step="0.05" value="${C.thr}" style="width:64px"><span id="chThrV">${C.thr.toFixed(2)}</span><span class="k">m</span></div>
+        <div class="row" style="gap:6px;align-items:center"><label style="display:flex;gap:6px;align-items:center" title="A small sideways offset between the flights looks like a big height change on steep ground"><input type="checkbox" id="chSl" ${C.slopeAware ? 'checked' : ''}>More on steep slopes</label><span class="k">±</span><select id="chHe">${[0.1, 0.15, 0.3, 0.5].map(v => `<option${v === C.hErr ? ' selected' : ''}>${v}</option>`).join('')}</select><span class="k">m</span></div>
+        <div class="row" style="gap:6px;align-items:center"><span class="k">Ignore patches under</span><select id="chMa">${[0, 5, 20, 50, 100].map(v => `<option${v === C.minA ? ' selected' : ''}>${v}</option>`).join('')}</select><span class="k">m²</span></div>
+        <div class="row" style="gap:6px;align-items:center"><span class="k">Smooth</span><select id="chSm">${[[0, 'Off'], [1, '3×3 median'], [2, '5×5 median']].map(([v, l]) => `<option value="${v}"${v === C.smooth ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+        <label style="display:flex;gap:6px;align-items:center" title="Only for a known datum shift between the two flights"><input type="checkbox" id="chAl" ${C.align ? 'checked' : ''}>Remove overall offset (${H.med >= 0 ? '+' : '−'}${Math.abs(H.med).toFixed(2)} m)</label>
+      </details>
+      <details style="font-size:11px;margin-top:2px" class="k"><summary style="cursor:pointer">Projection</summary>${curN}: ${crs(WORK_EPSG)}<br>${cmpN}: ${H.ep ? H.ep.split(', ').map(crs).join('; ') : 'not in the file'}${H.ep && H.ep.split(', ').some(e => String(e) !== String(WORK_EPSG)) ? (H.mism ? '<br><b style="color:#ff9c94">Not lined up (unknown CRS)</b>' : '<br>Reprojected to match') : '<br>Same CRS'} · heights as stored</details>
+      <div class="row" style="gap:6px;margin-top:6px"><button type="button" id="chPr" title="Both years' elevations at one point">Probe a point</button>${C.years ? '' : `<button type="button" id="chSw" title="No year in the names: say which is newer">Swap newer ⇄</button>`}<button type="button" id="chD" class="lnk" title="Compare with a different set">Other set…</button></div>`;
   }
 
   // Probe: raw elevations of both sets at one Easting/Northing, read from the native rasters (no averaging), next to
@@ -2335,6 +2349,7 @@ const CHG = (() => {
     if (b('chF')) b('chF').onclick = () => inF.click();
     if (b('chD')) b('chD').onclick = () => inD.click();
     if (b('chPr')) b('chPr').onclick = arm;
+    if (b('chFil')) b('chFil').ontoggle = e => { C.openF = e.target.open; };
     if (b('chSw')) b('chSw').onclick = () => { C.sign = -C.sign; applyColour('chg'); };
     if (b('chThr')) b('chThr').oninput = e => { C.thr = +e.target.value; b('chThrV').textContent = C.thr.toFixed(2); clearTimeout(thrT); thrT = setTimeout(() => applyColour('chg'), 120); };
     if (b('chLim')) b('chLim').onchange = e => { C.lim = +e.target.value; applyColour('chg'); };
@@ -2750,8 +2765,8 @@ map.on('mousemove', e => {
   if (!map.hasLayer(hoverSq)) hoverSq.addTo(map);
 });
 map.on('mouseout', () => map.removeLayer(hoverSq));
-// pick a spot: click drops the white pin with the square it will load (drag the pin to adjust); click the pin, or
-// double-click the map, to load it. Dragging the map still pans.
+// pick a spot: click drops the white pin with the square it will load (drag the pin to adjust); Load on the pin (or
+// click the pin, or double-click the map) loads it, with the size next to it. Dragging the map still pans.
 const PIN = (() => {
   const icon = L.divIcon({ className: 'swPin', iconSize: [30, 40], iconAnchor: [15, 38], tooltipAnchor: [0, -36],
     html: '<svg width="30" height="40" viewBox="0 0 30 40"><path d="M15 39s13-12.6 13-23A13 13 0 0 0 2 16c0 10.4 13 23 13 23z" fill="#fff" stroke="#1d2a31" stroke-width="1.2"/><circle cx="15" cy="15.5" r="4.6" fill="#1d2a31"/></svg>' });
@@ -2762,13 +2777,17 @@ const PIN = (() => {
   function refresh() {
     if (!mk) return; const [E, N] = pos(), R = +$('radius').value, ok = covered(E, N);
     sq.setLatLngs(sqLatLngs(E, N, R)).setStyle({ color: ok ? '#ffffff' : '#ff8a7a', dashArray: ok ? null : '4 5' }); if (!map.hasLayer(sq)) sq.addTo(map);
-    mk.setTooltipContent(here ? "You're here" : ok ? 'Click the pin to load' : 'No LiDAR here'); mk.openTooltip();
+    const opts = [...$('radius').options].map(o => `<option value="${o.value}"${o.value === $('radius').value ? ' selected' : ''}>${o.textContent}</option>`).join('');
+    mk.setTooltipContent(here ? 'Loaded area' : ok ? `<button type="button" class="pinGo">Load</button><select class="pinR" title="Size">${opts}</select>` : 'No LiDAR here'); mk.openTooltip();
+    const el = mk.getTooltip()?.getElement(); if (el && !el._wired) { el._wired = true; L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el);
+      el.addEventListener('click', e => { if (e.target.closest('.pinGo')) { e.target.blur(); go(); } });
+      el.addEventListener('change', e => { if (e.target.classList.contains('pinR')) { $('radius').value = e.target.value; $('radius').onchange(); } }); }
   }
   async function go() { if (!mk || loading || here) return; const [E, N] = pos(); if (!covered(E, N)) return toast('No LiDAR here', 1200); hide(); if (goMarker) { map.removeLayer(goMarker); goMarker = null; } if (document.body.classList.contains('bigmap')) toggleBig(false); await loadArea(E, N, +$('radius').value); }
   function place(latlng, isHere) {
     here = !!isHere; if (goMarker) { map.removeLayer(goMarker); goMarker = null; }
     if (!mk) {
-      mk = L.marker(latlng, { icon, draggable: true, autoPan: true, keyboard: false }).bindTooltip('', { permanent: true, direction: 'top', className: 'swSel', offset: [0, -2] }).addTo(map);
+      mk = L.marker(latlng, { icon, draggable: true, autoPan: true, keyboard: false }).bindTooltip('', { permanent: true, interactive: true, direction: 'top', className: 'swSel', offset: [0, -2] }).addTo(map);
       mk.on('drag', () => { here = false; const [E, N] = pos(); sq.setLatLngs(sqLatLngs(E, N, +$('radius').value)); });
       mk.on('dragstart', () => { dragged = performance.now(); }); mk.on('dragend', () => { dragged = performance.now(); refresh(); });
       mk.on('click', e => { L.DomEvent.stopPropagation(e); if (performance.now() - dragged > 250) go(); });
@@ -8362,10 +8381,13 @@ const MAP2D = (() => {
   const ob = document.querySelector('[data-mode="orbit"]'); ob.parentElement.insertBefore(btn, ob);
   const ui = document.createElement('div'); ui.id = 'm2d'; ui.className = 'hidden';
   ui.innerHTML = `<div class="sb"><div id="m2dBar"></div><span id="m2dLen"></span></div><div class="n" title="North">N<i></i></div>
-    <span id="m2dOv"></span><span class="k" id="m2dTip">Drag the white box to another area</span>`;
+    <span id="m2dOv"></span><span class="k" id="m2dTip">Click the map to pick an area</span>`;
   const chip = document.createElement('div'); chip.id = 'm2dChip'; chip.className = 'hidden';
-  chip.innerHTML = `<button type="button" id="m2dGo">Load here</button><select id="m2dR" title="Size"></select><button type="button" id="m2dNo" title="Cancel">✕</button>`;
+  chip.innerHTML = `<button type="button" id="m2dGo">Load</button><select id="m2dR" title="Size"></select><button type="button" id="m2dNo" title="Cancel">✕</button>`;
   document.body.appendChild(chip);
+  const pin2 = document.createElement('div'); pin2.id = 'm2dPin'; pin2.className = 'hidden';
+  pin2.innerHTML = '<svg width="30" height="40" viewBox="0 0 30 40"><path d="M15 39s13-12.6 13-23A13 13 0 0 0 2 16c0 10.4 13 23 13 23z" fill="#fff" stroke="#1d2a31" stroke-width="1.2"/><circle cx="15" cy="15.5" r="4.6" fill="#1d2a31"/></svg>';
+  document.body.appendChild(pin2);
   document.body.appendChild(ui);
   const ORB = ['enableRotate', 'minPolarAngle', 'maxPolarAngle', 'minAzimuthAngle', 'maxAzimuthAngle', 'screenSpacePanning', 'zoomToCursor', 'maxDistance', 'minDistance'];
   function playerPos() {
@@ -8392,7 +8414,7 @@ const MAP2D = (() => {
     orbit.target.set(P.x, P.y, P.z);
     tween(new THREE.Vector3(P.x, P.y + d, P.z + d * 0.001), downQ(), 1.1, () => { camera.fov = VIEW_FOV; camera.updateProjectionMatrix(); orbit.enabled = true; orbit.update(); }, VIEW_FOV);
     lbl(true); OV.build();
-    $('help').innerHTML = '<b>Drag</b> pan · <b>Drag box</b> pick another area · <b>Wheel</b> zoom · <b>Tab</b> 3D';
+    $('help').innerHTML = '<b>Click</b> pick an area · <b>Drag</b> pan · <b>Wheel</b> zoom · <b>Tab</b> 3D';
     flat(true); drawFoot(); kick();
   }
   // flat light while in the map (the colour layer carries its own hillshade); put the game's light back after
@@ -8439,12 +8461,12 @@ const MAP2D = (() => {
   }
   function showGhost(E, N, R) {
     gC = [E, N]; gR = R; const y = boxY(), P = [[E - R, N - R], [E + R, N - R], [E + R, N + R], [E - R, N + R], [E - R, N - R]].map(([e, n]) => new THREE.Vector3(e - T.cx, y + .5, T.cy - n));
-    if (!ghost) { ghost = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x4fd1c5, depthTest: false })); ghost.renderOrder = 30; scene.add(ghost); }
+    if (!ghost) { ghost = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false })); ghost.renderOrder = 30; scene.add(ghost); }
     ghost.geometry.setFromPoints(P); ghost.visible = true;
     $('m2dR').innerHTML = rOpts().map(v => `<option value="${v}"${v === R ? ' selected' : ''}>${v >= 1000 ? v * 2 / 1000 + ' km' : v * 2 + ' m'}</option>`).join('');
-    chip.classList.remove('hidden'); kick();
+    chip.classList.remove('hidden'); pin2.classList.remove('hidden'); kick();
   }
-  function hideGhost() { if (ghost) ghost.visible = false; gC = null; chip.classList.add('hidden'); kick(); }
+  function hideGhost() { if (ghost) ghost.visible = false; gC = null; chip.classList.add('hidden'); pin2.classList.add('hidden'); kick(); }
   const inBox = (E, N, c, R) => Math.abs(E - c[0]) <= R && Math.abs(N - c[1]) <= R;
   renderer.domElement.addEventListener('pointerdown', e => {
     if (!on || tw || e.button !== 0) return; const p = groundAt(e.clientX, e.clientY); if (!p) return;
@@ -8459,7 +8481,16 @@ const MAP2D = (() => {
     if (!dragB.moved && Math.hypot(e.clientX - dragB.x, e.clientY - dragB.y) < 4) return; dragB.moved = true;
     const p = groundAt(e.clientX, e.clientY); if (p) showGhost(p[0] + dragB.off[0], p[1] + dragB.off[1], dragB.R);
   });
-  addEventListener('pointerup', () => { if (!dragB) return; dragB = null; if (on) orbit.enabled = true; });
+  let downAt = null;
+  renderer.domElement.addEventListener('pointerdown', e => { downAt = on && e.button === 0 ? [e.clientX, e.clientY, performance.now()] : null; });
+  renderer.domElement.addEventListener('pointerup', e => {
+    if (!on || tw || !downAt || dragB) return; const [x, y, t0] = downAt; downAt = null;
+    if (Math.hypot(e.clientX - x, e.clientY - y) > 5 || performance.now() - t0 > 600) return;      // a pan, not a click
+    const p = groundAt(e.clientX, e.clientY); if (!p) return;
+    const R = +$('radius').value; if (inBox(p[0], p[1], [(T.x0 + T.x1) / 2, (T.y0 + T.y1) / 2], (T.x1 - T.x0) / 2) && !gC) return;
+    showGhost(p[0], p[1], gC ? gR : R);
+  });
+  addEventListener('pointerup', () => { if (!dragB) return; const was = dragB.moved; dragB = null; if (on) orbit.enabled = true; });
   renderer.domElement.addEventListener('dblclick', e => { if (!on || tw) return; const p = groundAt(e.clientX, e.clientY); if (p) showGhost(p[0], p[1], gC ? gR : (T.x1 - T.x0) / 2); });
   $('m2dR').onchange = e => { if (gC) showGhost(gC[0], gC[1], +e.target.value); };
   $('m2dNo').onclick = e => { e.currentTarget.blur(); hideGhost(); };
@@ -8479,7 +8510,7 @@ const MAP2D = (() => {
     orbit.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }; orbit.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN };
     camera.fov = VIEW_FOV; camera.near = Math.max(1, dist * 0.02); camera.far = dist * 40; camera.updateProjectionMatrix();
     orbit.target.set(x, y, z); camera.position.set(x, y + dist, z + dist * 0.001); orbit.enabled = true; orbit.update();
-    $('help').innerHTML = '<b>Drag</b> pan · <b>Drag box</b> pick another area · <b>Wheel</b> zoom · <b>Tab</b> 3D'; flat(true); drawFoot(); lbl(true); OV.build(); kick();
+    $('help').innerHTML = '<b>Click</b> pick an area · <b>Drag</b> pan · <b>Wheel</b> zoom · <b>Tab</b> 3D'; flat(true); drawFoot(); lbl(true); OV.build(); kick();
   }
 
   // The whole LiDAR set as a low-res hillshade under the loaded square, so the 2D map shows everything you have, not
@@ -8555,7 +8586,8 @@ const MAP2D = (() => {
     if (!on) return;
     if (MP.active) { toast('Back to 3D: multiplayer room', 1600); return exit(true); }
     if (T !== footFor) { drawFoot(); OV.build(); }
-    if (gC) { const v = new THREE.Vector3(gC[0] - T.cx, boxY(), T.cy - (gC[1] + gR)).project(camera), r = renderer.domElement.getBoundingClientRect(); chip.style.left = (r.left + (v.x + 1) / 2 * r.width) + 'px'; chip.style.top = (r.top + (1 - v.y) / 2 * r.height) + 'px'; }
+    if (gC) { const r = renderer.domElement.getBoundingClientRect(), sp = (E, N) => { const v = new THREE.Vector3(E - T.cx, boxY(), T.cy - N).project(camera); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; };
+      const [px, py] = sp(gC[0], gC[1]); pin2.style.left = px + 'px'; pin2.style.top = py + 'px'; chip.style.left = px + 'px'; chip.style.top = (py - 34) + 'px'; }
     OV.place();
     const h = 2 * camera.position.distanceTo(orbit.target) * tanH(), mpp = h / renderer.domElement.clientHeight, L = nice(mpp * 120);
     $('m2dBar').style.width = Math.round(L / mpp) + 'px'; $('m2dLen').textContent = L >= 1000 ? L / 1000 + ' km' : L + ' m';
@@ -8567,14 +8599,15 @@ const MAP2D = (() => {
 })();
 
 // ======================================================================
-//  SIM: field readings at an instrument. Walk up to a standpipe or an SI casing and press E.
-//  Water level: the cap comes off; standing at the standpipe, the crew member holds the tape reel in one hand and
-//  feeds the tape down hand over hand (fast). At 3 m it hits water: the reel's light goes solid red and it beeps.
-//  E records it; the tape reels back up.
-//  SI: the probe goes into the casing with its wheels in the grooves and is lowered to 5 m; it settles, then each
-//  Space / E pulls the cable up 0.5 m and the reading shows on the tablet (A = auto). The cable pulled up coils
-//  neatly on the ground; at the end, a profile chart and CSV. V looks down the pipe, drag orbits, Esc leaves.
-//  Depths and readings are simulated.
+//  SIM: field work at an instrument, as a little animation. Walk up to a standpipe or an SI casing.
+//  E at a standpipe: water level. The crew member holds the tape reel at the waist and cranks the tape down; at 3 m
+//  it hits water (red light, beep), then winds it back up.
+//  E at an SI: reading. The probe goes in with both hands, wheels in the grooves, is lowered hand over hand to 5 m,
+//  settles, then is pulled up 0.5 m at a time with a glance at the tablet each time; the cable coils on the ground.
+//  I at an SI: SAA install (~1 min): SAA reel on a sawhorse, fed down the casing, compression test, green cap, then
+//  the station goes up in quick cartoon cuts (smoke puff, crew with a hammer, part pops in). The SI becomes an SAA
+//  station for the rest of the session. V looks down the pipe, drag orbits, Esc leaves (skips the install).
+//  Nothing here is a real measurement.
 // ======================================================================
 const SIM = (() => {
   const S = { on: false };
@@ -8605,8 +8638,10 @@ const SIM = (() => {
     }
     const hd = cyl(.012, .2, mats.black, 10); hd.rotation.z = Math.PI / 2; hd.position.set(0, .47, .16); r.add(hd);
     const ax = cyl(.008, .2, mats.grey, 8); ax.rotation.z = Math.PI / 2; hub.add(ax);
-    const guide = cyl(.006, .32, MET, 8); guide.position.set(0, .2, .2); guide.rotation.x = -.35; r.add(guide);   // tape guide / probe holder
-    r.userData = { hub, led, glow, out: new THREE.Vector3(0, .36, .26) };
+    const crank = new THREE.Group(); crank.position.x = .082; hub.add(crank);                       // hand crank on the side
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(.014, .12, .024), mats.black); arm.position.y = -.06; crank.add(arm);
+    const knob = cyl(.012, .05, mats.black, 10); knob.rotation.z = Math.PI / 2; knob.position.set(.03, -.115, 0); crank.add(knob);
+    r.userData = { hub, led, glow, knob, out: new THREE.Vector3(0, .36, .02) };
     return r;
   }
   // SI cable reel (bigger, grey frame, black cable) and the probe: stainless body with two wheel carriages
@@ -8647,20 +8682,51 @@ const SIM = (() => {
     return G;
   }
 
-  // ---- state ----
-  let st = null, view = 'crew', camYaw = 0, camPitch = .5, camDist = 2.4, saved = null, auto = false;
-  const ui = document.createElement('div'); ui.id = 'simUi'; ui.className = 'hidden';
-  ui.style.cssText = 'position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:40;min-width:300px;max-width:440px;background:rgba(14,20,25,.88);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:10px 14px;color:#e6ecef;font:13px/1.45 system-ui;backdrop-filter:blur(8px)';
-  document.body.appendChild(ui);
-  const hint = document.createElement('div'); hint.className = 'hidden'; hint.style.cssText = 'position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:35;background:rgba(14,20,25,.82);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:5px 14px;color:#e6ecef;font:13px system-ui;pointer-events:none';
-  document.body.appendChild(hint);
-  let ac = null, osc = null, gain = null;
-  function beep(v) {
-    try {
-      if (v && !ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); osc = ac.createOscillator(); gain = ac.createGain(); osc.type = 'square'; osc.frequency.value = 2900; gain.gain.value = 0; osc.connect(gain).connect(ac.destination); osc.start(); }
-      if (gain) gain.gain.setTargetAtTime(v ? .035 : 0, ac.currentTime, .01);
-    } catch (e) { }
+  // SAA install props
+  const WOOD = M(0xb0874f), GALVM = new THREE.MeshStandardMaterial({ color: 0xa9b0b4, roughness: .45, metalness: .7 }), SAAC = M(0x2b2f33);
+  function sawhorse() {
+    const s = new THREE.Group(), beam = new THREE.Mesh(new THREE.BoxGeometry(1.0, .08, .09), WOOD); beam.position.y = .72; s.add(beam);
+    for (const x of [-.42, .42]) for (const z of [-1, 1]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.06, .8, .06), WOOD); l.position.set(x, .36, z * .17); l.rotation.x = -z * .32; s.add(l); }
+    const hub = new THREE.Group(); hub.position.y = 1.18; s.add(hub);                                   // the SAA reel sits on it
+    for (const x of [-.2, .2]) { const f = cyl(.42, .02, M(0x1d6fb8), 32); f.rotation.z = Math.PI / 2; f.position.x = x; hub.add(f); }
+    const coil = cyl(.33, .38, SAAC, 28); coil.rotation.z = Math.PI / 2; hub.add(coil);
+    const ax = cyl(.02, .5, mats.grey, 8); ax.rotation.z = Math.PI / 2; hub.add(ax);
+    s.userData = { hub, out: new THREE.Vector3(0, 1.52, .05) };
+    return s;
   }
+  function hammer() { const h = new THREE.Group(), hd = new THREE.Mesh(new THREE.BoxGeometry(.05, .05, .13), mats.grey); hd.position.set(0, -.22, .04); h.add(new THREE.Mesh(new THREE.BoxGeometry(.025, .3, .025).translate(0, -.1, 0), WOOD), hd); h.position.copy(HAND); return h; }
+  // SAA station parts for the build (laid out like the station model: pole beside the casing, panel and enclosure on it)
+  function saaParts() {
+    const P = new THREE.Group(), PX = .8, part = (m, x, y, z) => { m.position.set(x, y, z); m.userData.home = m.scale.clone(); m.scale.setScalar(.001); P.add(m); return m; };
+    const pole = part(cyl(.03, 3, GALVM, 12), PX, 1.5, 0);
+    const enc = part(new THREE.Mesh(new THREE.BoxGeometry(.4, .5, .2), M(0xf3f3ef)), PX - .27, 1.35, -.16);
+    const bat = part(new THREE.Mesh(new THREE.BoxGeometry(.32, .22, .2), mats.black), PX - .27, .9, -.16);
+    const arm = new THREE.Group(), pan = new THREE.Mesh(new THREE.BoxGeometry(.62, .03, .5), M(0x1b2b4a)), fr = new THREE.Mesh(new THREE.BoxGeometry(.66, .02, .54), GALVM);
+    pan.position.y = .015; arm.add(fr, pan); arm.rotation.x = .9; part(arm, PX, 2.55, .25);
+    const ant = part(cyl(.012, .75, mats.grey, 8), PX, 3.4, 0);
+    return { P, steps: [pole, bat, enc, arm, ant] };
+  }
+  // smoke puffs: soft white sprites that swell and fade
+  const PUFF = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(.6, 'rgba(240,240,236,.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const puffs = [];
+  function puff(p, n = 9, size = .6) {
+    for (let i = 0; i < n; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: PUFF, transparent: true, depthWrite: false })); s.position.set(p.x + (Math.random() - .5) * size, p.y + Math.random() * size * .8, p.z + (Math.random() - .5) * size); s.userData = { t: 0, life: .7 + Math.random() * .5, v: new THREE.Vector3((Math.random() - .5) * .8, .5 + Math.random() * .6, (Math.random() - .5) * .8), s0: size * (.4 + Math.random() * .4) }; g.add(s); puffs.push(s); }
+    tone(180, .08, 'triangle', .05);
+  }
+  function stepPuffs(dt) { for (let i = puffs.length - 1; i >= 0; i--) { const s = puffs[i], u = s.userData; u.t += dt; const k = u.t / u.life; s.position.addScaledVector(u.v, dt); s.scale.setScalar(u.s0 * (1 + k * 1.6)); s.material.opacity = Math.max(0, 1 - k); if (k >= 1) { g.remove(s); s.material.dispose(); puffs.splice(i, 1); } } }
+
+  // ---- state ----
+  let st = null, view = 'crew', camYaw = 0, camPitch = .5, camDist = 2.4, saved = null;
+  const ui = document.createElement('div'); ui.id = 'simUi'; ui.className = 'hidden';
+  ui.style.cssText = 'position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:40;background:rgba(14,20,25,.82);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:5px 14px;color:#e6ecef;font:12px/1.4 system-ui;backdrop-filter:blur(8px);white-space:nowrap';
+  document.body.appendChild(ui);
+  const hint = document.createElement('div'); hint.id = 'simHint'; hint.className = 'hidden'; hint.style.cssText = 'position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:35;background:rgba(14,20,25,.86);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:5px 8px 5px 14px;color:#e6ecef;font:13px system-ui;display:flex;gap:8px;align-items:center';
+  document.body.appendChild(hint);
+  hint.onclick = e => { const b = e.target.closest('button'); if (!b || !hintO) return; b.blur(); start(hintO, b.dataset.k); };
+  let ac = null, osc = null, gain = null;
+  function audio() { if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); osc = ac.createOscillator(); gain = ac.createGain(); osc.type = 'square'; osc.frequency.value = 2900; gain.gain.value = 0; osc.connect(gain).connect(ac.destination); osc.start(); } return ac; }
+  function beep(v) { try { if (v) audio(); if (gain) gain.gain.setTargetAtTime(v ? .035 : 0, ac.currentTime, .01); } catch (e) { } }
+  function tone(f, d, type = 'square', vol = .06) { try { const a = audio(), o = a.createOscillator(), gg = a.createGain(); o.type = type; o.frequency.value = f; gg.gain.setValueAtTime(vol, a.currentTime); gg.gain.exponentialRampToValueAtTime(.0001, a.currentTime + d); o.connect(gg).connect(a.destination); o.start(); o.stop(a.currentTime + d + .02); } catch (e) { } }
   const lbl = o => o.items.map(x => x.n).filter((v, i, a) => a.indexOf(v) === i).join(' · ');
   const kindOf = o => o.main === 'Water level' ? 'wl' : o.main === 'SI' ? 'si' : null;
   function nearest() {
@@ -8672,187 +8738,142 @@ const SIM = (() => {
   const gyAt = (P, x, z) => { const h = heightAt(P.x + x + T.cx, T.cy - (P.z + z)); return isFinite(h) ? (h - T.z0) * vex - P.y : 0; };
   const rotY = (x, z, a) => [x * Math.cos(a) + z * Math.sin(a), -x * Math.sin(a) + z * Math.cos(a)];
   const HAND = new THREE.Vector3(0, -.66, .05);
-  function tablet() {                                      // the SI reader: a rugged tablet in the left hand
+  function tablet() {
     const t = new THREE.Group(), b = new THREE.Mesh(new THREE.BoxGeometry(.2, .012, .14), mats.black); t.add(b);
     const sc = new THREE.Mesh(new THREE.PlaneGeometry(.17, .11), new THREE.MeshBasicMaterial({ color: 0x5fb3ff })); sc.rotation.x = -Math.PI / 2; sc.position.y = .007; t.add(sc);
     t.position.set(0, -.68, .1); t.rotation.set(-1.2, 0, 0); return t;
   }
 
-  function start(o) {
-    const kind = kindOf(o), P = o.m.root.position.clone(), seed = hash(lbl(o));
-    plc.unlock(); LAYOUT.close?.();
+  // kind: 'wl' | 'si' (read the SI) | 'saa' (install an SAA in the SI casing)
+  function start(o, kind) {
+    kind = kind || kindOf(o); const P = o.m.root.position.clone(), seed = hash(lbl(o));
+    plc.unlock(); LAYOUT.close?.(); hint.classList.add('hidden');
     saved = { pos: camera.position.clone(), quat: camera.quaternion.clone(), fov: camera.fov, near: camera.near };
     o.m.root.children.forEach(c => { if (!c.isCSS2DObject) { c.userData.simHid = c.visible; c.visible = false; } });
-    while (g.children.length) g.remove(g.children[0]);
+    while (g.children.length) g.remove(g.children[0]); puffs.length = 0;
     g.position.copy(P); g.visible = true;
-    const ang = Math.atan2(camera.position.x - P.x, camera.position.z - P.z), th = ang + Math.PI;   // crew faces the pipe from where I walked up
-    const top = kind === 'wl' ? .84 : .9, rad = kind === 'wl' ? .055 : .085;
-    const casing = cyl(rad, top, kind === 'wl' ? mats.pvc : mats.red, 18); casing.position.y = top / 2; g.add(casing);
-    const hole = new THREE.Mesh(new THREE.CircleGeometry(rad * (kind === 'wl' ? .82 : .45), 18).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x090a0a })); hole.position.y = top + .001; g.add(hole);
-    if (kind === 'si') { const inner = cyl(.035, .05, mats.alu, 16); inner.position.y = top + .005; g.add(inner); }
-    const [kx, kz] = rotY(-.45, -.15, th), capOff = kind === 'wl' ? cyl(.064, .07, mats.pvc, 14) : cyl(.102, .12, mats.alu, 16);   // cap on the ground
-    capOff.rotation.x = Math.PI / 2; capOff.position.set(kx, gyAt(P, kx, kz) + (kind === 'wl' ? .064 : .102), kz); g.add(capOff);
-    // standing: the right hand over the top of the casing
+    const ang = Math.atan2(camera.position.x - P.x, camera.position.z - P.z), th = ang + Math.PI;
+    const wl = kind === 'wl', top = wl ? .84 : .9, rad = wl ? .055 : .085;
+    const casing = cyl(rad, top, wl ? mats.pvc : mats.red, 18); casing.position.y = top / 2; g.add(casing);
+    const hole = new THREE.Mesh(new THREE.CircleGeometry(rad * (wl ? .82 : .45), 18).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x090a0a })); hole.position.y = top + .001; g.add(hole);
+    if (!wl) { const inner = cyl(.035, .05, mats.alu, 16); inner.position.y = top + .005; g.add(inner); }
+    const [kx, kz] = rotY(-.45, -.15, th), capOff = wl ? cyl(.064, .07, mats.pvc, 14) : cyl(.102, .12, mats.alu, 16);
+    capOff.rotation.x = Math.PI / 2; capOff.position.set(kx, gyAt(P, kx, kz) + (wl ? .064 : .102), kz); g.add(capOff);
     const ch = CREW.makeCharacter({ hat: CREW.HATS[0], seed: 7, body: ME.b, gear: 'none', outfit: CREWENV.outfit });
-    const [ox, oz] = rotY(.36, .42, th), cx = -ox, cz = -oz; ch.root.position.set(cx, gyAt(P, cx, cz), cz); ch.root.rotation.y = th; g.add(ch.root);
-    const reel = kind === 'wl' ? wlReel() : siReel(); g.add(reel); reel.rotation.y = th;
-    if (kind === 'si') { const [rx, rz] = rotY(-.75, .55, th); reel.position.set(cx + rx, gyAt(P, cx + rx, cz + rz), cz + rz); }
-    const line = rope(kind === 'wl' ? mats.white : mats.cable, kind === 'wl' ? .004 : .005), line2 = rope(line.material, line.userData.r); g.add(line, line2);
-    const probe = kind === 'wl' ? wlProbe() : siProbe(); probe.visible = kind === 'si'; probe.rotation.y = Math.PI / 4; g.add(probe);
-    const wat = 3.0, bottom = kind === 'wl' ? 5.0 : 5.0;
-    const inside = interior(kind === 'wl' ? .046 : .03, bottom + .8, kind); inside.position.y = top; inside.visible = false; g.add(inside);
-    const inRope = rope(new THREE.MeshBasicMaterial({ color: kind === 'wl' ? 0xf4f4ee : 0x18191a, depthTest: false }), kind === 'wl' ? .003 : .004); inRope.renderOrder = 23; inRope.visible = false; g.add(inRope);
-    const inProbe = (kind === 'wl' ? wlProbe() : siProbe()); inProbe.rotation.y = Math.PI / 4; inProbe.traverse(m => { if (m.material) { m.material = m.material.clone(); m.material.depthTest = false; m.renderOrder = 24; } }); inProbe.visible = false; g.add(inProbe);
-    let water = null;
-    if (kind === 'wl') { water = new THREE.Mesh(new THREE.CircleGeometry(.046, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x2b5d78, transparent: true, opacity: .9, depthTest: false })); water.renderOrder = 22; water.position.y = top - wat; water.visible = false; g.add(water); }
-    let coil = null, tab = null;
-    if (kind === 'si') {
-      const [qx, qz] = rotY(.55, .35, th); coil = new THREE.Group(); coil.position.set(cx + qx, gyAt(P, cx + qx, cz + qz), cz + qz); g.add(coil);
-      tab = tablet(); ch.armL.add(tab);
+    // water level: the tape straight ahead at arm's length; SI / SAA: right hand over the casing
+    const [ox, oz] = wl ? rotY(.05, .72, th) : rotY(.2, .42, th), cx = -ox, cz = -oz;
+    ch.root.position.set(cx, gyAt(P, cx, cz), cz); ch.root.rotation.y = th; g.add(ch.root);
+    const s = { o, kind, P, top, rad, ch, wl, ang, th, cx, cz, d: 0, t: 0, phase: 'go', lit: false, seed, coilBuilt: -1, look: 0, pull: 0 };
+    s.line = rope(wl ? mats.white : kind === 'saa' ? SAAC : mats.cable, wl ? .004 : kind === 'saa' ? .012 : .005); s.line2 = rope(s.line.material, s.line.userData.r); g.add(s.line, s.line2);
+    if (wl) {
+      s.reel = wlReel(); s.reel.rotation.y = th; g.add(s.reel);
+      const [rx, rz] = rotY(0, .4, th); s.reel.position.set(cx + rx, ch.root.position.y + .5, cz + rz);   // held in front, at the waist
+      s.wat = 3.0; s.phase = 'lower';
+    } else if (kind === 'si') {
+      s.reel = siReel(); s.reel.rotation.y = th; g.add(s.reel); const [rx, rz] = rotY(-.75, .55, th); s.reel.position.set(cx + rx, gyAt(P, cx + rx, cz + rz), cz + rz);
+      s.probe = siProbe(); s.probe.rotation.y = Math.PI / 4; g.add(s.probe);
+      const [qx, qz] = rotY(.6, .3, th); s.coil = new THREE.Group(); s.coil.position.set(cx + qx, gyAt(P, cx + qx, cz + qz), cz + qz); g.add(s.coil);
+      s.tab = tablet(); ch.armL.add(s.tab); s.bottom = 5; s.d = -.5; s.phase = 'insert';
+    } else {
+      const [rx, rz] = rotY(0, 1.25, th); s.horse = sawhorse(); s.horse.rotation.y = th + Math.PI; s.horse.position.set(rx, gyAt(P, rx, rz), rz); g.add(s.horse);   // 1.25 m beyond the casing, reel feeding off the top towards it
+      s.build = saaParts(); s.build.P.rotation.y = Math.PI; g.add(s.build.P); s.ham = hammer(); s.ham.visible = false; ch.armR.add(s.ham);
+      s.capRing = cyl(.1, .06, mats.alu, 16); s.capRing.position.y = top + .03; s.capRing.visible = false; g.add(s.capRing);
+      s.green = new THREE.Group(); s.green.add(cyl(.095, .1, M(0x2f8f3a), 16)); s.green.position.y = top + .9; s.green.visible = false; g.add(s.green);
+      s.phase = 'saa'; s.step = -1;
+      puff(new THREE.Vector3(rx, gyAt(P, rx, rz) + .6, rz), 12, 1);
     }
-    st = { o, kind, P, top, rad, ch, reel, line, line2, probe, inside, inRope, inProbe, water, coil, tab, wat, bottom, d: kind === 'si' ? -.75 : 0, phase: kind === 'si' ? 'insert' : 'lower', lit: false, reads: [], ang, th, rec: null, settle: 0, coilBuilt: -1, seed, t: 0, pull: 0, look: 0 };
-    camYaw = ang + 2.3; camPitch = .38; camDist = 3.1; view = 'crew'; auto = false;
-    S.on = true; ui.classList.remove('hidden'); hint.classList.add('hidden'); $('cross').style.display = 'none'; $('help').style.visibility = 'hidden'; panel(); kick();
+    // inside the pipe (V)
+    const iR = wl ? .046 : .03, dep = wl ? 5 : 6;
+    s.inside = interior(iR, dep, wl ? 'wl' : 'si'); s.inside.position.y = top; s.inside.visible = false; g.add(s.inside);
+    s.inRope = rope(new THREE.MeshBasicMaterial({ color: wl ? 0xf4f4ee : 0x18191a, depthTest: false }), wl ? .003 : .004); s.inRope.renderOrder = 23; s.inRope.visible = false; g.add(s.inRope);
+    s.inProbe = wl ? wlProbe() : siProbe(); s.inProbe.rotation.y = Math.PI / 4; s.inProbe.traverse(m => { if (m.material) { m.material = m.material.clone(); m.material.depthTest = false; m.renderOrder = 24; } }); s.inProbe.visible = false; g.add(s.inProbe);
+    if (wl) { s.water = new THREE.Mesh(new THREE.CircleGeometry(iR, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x2b5d78, transparent: true, opacity: .9, depthTest: false })); s.water.renderOrder = 22; s.water.position.y = top - s.wat; s.water.visible = false; g.add(s.water); }
+    st = s;
+    camYaw = ang + (kind === 'saa' ? 1.9 : 2.3); camPitch = kind === 'saa' ? .42 : .36; camDist = kind === 'saa' ? 5.2 : 3.1; view = 'crew';
+    S.on = true; ui.classList.remove('hidden'); $('cross').style.display = 'none'; $('help').style.visibility = 'hidden'; caption(); kick();
   }
   function stop() {
     if (!st) return; beep(false);
-    st.o.m.root.children.forEach(c => { if (!c.isCSS2DObject && 'simHid' in c.userData) { c.visible = c.userData.simHid; delete c.userData.simHid; } });
-    if (st.tab) st.tab.removeFromParent();
+    if (!st.swapped) st.o.m.root.children.forEach(c => { if (!c.isCSS2DObject && 'simHid' in c.userData) { c.visible = c.userData.simHid; delete c.userData.simHid; } });
+    if (st.tab) st.tab.removeFromParent(); if (st.ham) st.ham.removeFromParent();
     st.ch.dispose && st.ch.dispose();
     g.traverse(m => { if (m.geometry && m.geometry !== UNIT) m.geometry.dispose(); });
-    while (g.children.length) g.remove(g.children[0]); g.visible = false;
+    while (g.children.length) g.remove(g.children[0]); puffs.length = 0; g.visible = false;
     camera.position.copy(saved.pos); camera.quaternion.copy(saved.quat); camera.fov = saved.fov; camera.near = saved.near; camera.updateProjectionMatrix();
     st = null; S.on = false; ui.classList.add('hidden'); $('cross').style.display = mode === 'walk' || mode === 'fly' ? 'block' : 'none'; $('help').style.visibility = ''; kick();
   }
-  // ---- readings ----
-  function siRead(z) {                                     // A0 / B0 in instrument units: a slow bend plus a shear zone
-    const s = st.seed, zs = st.bottom * (.35 + .3 * hash(s + 'z')), n = (k) => (hash(s + k + z.toFixed(1)) - .5) * 14;
-    const A = Math.round(140 * Math.sin(z / st.bottom * 2.1 + s * 6) + 260 / (1 + Math.exp(-(zs - z) * 3)) * (z < zs ? 1 : .4) + n('a'));
-    const B = Math.round(-60 * Math.cos(z / st.bottom * 1.7 + s * 4) + 90 / (1 + Math.exp(-(zs - z) * 3)) + n('b'));
-    return { z: +z.toFixed(1), A, B };
+  // the SI becomes an SAA station (this session only): swap the model, keep its label
+  function swapToSAA() {
+    const o = st.o, old = o.m.root, par = old.parent, lb = o.lbl; if (!par) return;
+    const m = CREW.makeInstrument('SAA'); m.root.userData.st = o; m.root.position.copy(old.position); m.root.rotation.y = Math.PI;
+    par.remove(old); par.add(m.root); if (lb) { m.root.add(lb); lb.position.y = 3.95; }
+    o.m = m; o.main = 'SAA'; o.items.push({ n: o.items[0].n, t: 'SAA', raw: 'SAA (simulated install)' }); st.swapped = true;
   }
-  function csv() {
-    const name = lbl(st.o), rows = [['Instrument', 'Depth (m)', 'A0', 'B0', 'Note']].concat(st.reads.map(r => [name, r.z.toFixed(1), r.A, r.B, 'simulated']));
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.map(r => r.join(',')).join('\r\n')], { type: 'text/csv' })); a.download = name.replace(/[^\w.-]+/g, '_') + '_SI_simulated.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  }
-  function chart() {                                       // cumulative displacement from the bottom up (A blue, B grey)
-    const c = document.createElement('canvas'); c.width = 150; c.height = 170; const x = c.getContext('2d'), R = [...st.reads].sort((a, b) => b.z - a.z);
-    let ca = 0, cb = 0; const pts = R.map(r => { ca += r.A * .005; cb += r.B * .005; return [r.z, ca, cb]; });
-    const m = Math.max(2, ...pts.map(p => Math.max(Math.abs(p[1]), Math.abs(p[2])))), X = v => 75 + v / m * 65, Y = z => 8 + z / st.bottom * 154;
-    x.strokeStyle = 'rgba(255,255,255,.25)'; x.beginPath(); x.moveTo(75, 8); x.lineTo(75, 162); x.stroke();
-    for (const [k, col] of [[1, '#6aa8ff'], [2, '#9aa3a8']]) { x.strokeStyle = col; x.lineWidth = 2; x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(X(p[k]), Y(p[0])) : x.moveTo(X(p[k]), Y(p[0]))); x.stroke(); }
-    x.fillStyle = '#9aa3a8'; x.font = '10px system-ui'; x.fillText(`±${m.toFixed(1)} mm`, 4, 168); x.fillText('0 m', 4, 14);
-    return c;
-  }
-  function panel() {
-    if (!st) return; const k = st.kind, name = esc(lbl(st.o)), d = Math.max(0, st.d).toFixed(2);
-    const keys = `<span style="opacity:.65;font-size:12px">${k === 'wl' ? (st.lit ? '<b>E</b> record · ' : '') : st.phase === 'survey' ? '<b>Space/E</b> pull 0.5 m + read · <b>A</b> auto · ' : ''}<b>V</b> ${view === 'pov' ? 'crew view' : 'look down the pipe'} · <b>drag</b> orbit · <b>Esc</b> leave</span>`;
-    let body = '';
-    if (k === 'wl') {
-      const lamp = `<span style="display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px;background:${st.lit ? '#ff2a1a' : '#3a0b0b'};box-shadow:${st.lit ? '0 0 10px #ff2a1a' : 'none'}"></span>`;
-      body = st.phase === 'done' ? `Depth to water <b>${st.rec.toFixed(2)} m</b> below top of casing (simulated). Reeling in…` :
-        `${lamp}${st.lit ? `Water at <b>${d} m</b> below top of casing` : `Lowering the tape… ${d} m`}`;
-      ui.style.borderRadius = '14px'; ui.style.background = 'rgba(14,20,25,.88)';
-    } else {
-      // the reader on the tablet
-      ui.style.borderRadius = '18px'; ui.style.background = 'rgba(10,14,18,.94)';
-      const rows = st.reads.slice(-5).reverse().map(r => `<tr><td>${r.z.toFixed(1)}</td><td>${r.A >= 0 ? '+' : ''}${r.A}</td><td>${r.B >= 0 ? '+' : ''}${r.B}</td></tr>`).join('');
-      const tbl = st.reads.length ? `<table style="width:100%;font:12px ui-monospace,monospace;border-collapse:collapse;margin-top:4px"><tr style="opacity:.6"><td>Depth m</td><td>A0</td><td>B0</td></tr>${rows}</table>` : '';
-      body = st.phase === 'insert' ? 'Feeding the probe into the casing, wheels in the grooves…' :
-        st.phase === 'lower' ? `Lowering probe · <b>${d} m</b>` :
-        st.phase === 'settle' ? `At ${st.bottom.toFixed(1)} m. Probe settling… ${Math.max(0, Math.ceil(st.settle))} s` :
-        st.phase === 'survey' ? `Depth <b>${d} m</b> · ${st.reads.length} readings${auto ? ' · <b style="color:#4fd1c5">auto</b>' : ''}${tbl}` :
-        st.phase === 'out' ? 'Pulling the probe out…' :
-        `Survey done: ${st.reads.length} readings, ${st.bottom.toFixed(1)} m to 0.5 m (simulated, one pass). <div id="simChart" style="margin:6px 0"></div><div class="row" style="gap:6px"><button type="button" id="simCsv">Download CSV</button><button type="button" id="simEnd">Pack up</button></div>`;
-    }
-    ui.innerHTML = `<div style="display:flex;justify-content:space-between;gap:10px"><b>${k === 'wl' ? 'Water level' : '▣ SI reader'} · ${name}</b><span id="simX" style="cursor:pointer;opacity:.7">✕</span></div><div>${body}</div>${st.phase === 'done' && k === 'si' ? '' : keys}`;
-    ui.querySelector('#simX').onclick = stop;
-    if (ui.querySelector('#simChart')) { ui.querySelector('#simChart').appendChild(chart()); ui.querySelector('#simCsv').onclick = csv; ui.querySelector('#simEnd').onclick = stop; }
-  }
-  function record() {
-    if (st.kind === 'wl') {
-      if (!st.lit || st.phase !== 'lower') return;
-      st.rec = st.d; st.phase = 'done'; beep(false);
-      try { const L = JSON.parse(localStorage.getItem('sw.wl') || '[]'); L.push({ n: lbl(st.o), d: +st.rec.toFixed(2), t: new Date().toISOString(), sim: 1 }); localStorage.setItem('sw.wl', JSON.stringify(L.slice(-200))); } catch (e) { }
-      toast(`${lbl(st.o)}: water ${st.rec.toFixed(2)} m below top of casing (simulated)`, 3500);
-    } else if (st.phase === 'survey' && !st.pull && st.d > 0.5 + 1e-6) { st.pull = 1; st.pullFrom = st.d; }
-    panel();
+  const STEP = { saa0: 'Setting up: casing cap on, SAA reel on the sawhorse', saa1: 'Feeding the SAA down the casing', saa2: 'Compression test', saa3: 'Green cap on', saa4: 'Building the station' };
+  function caption() {
+    if (!st) return;
+    const step = st.kind === 'saa' && STEP[st.cap] ? `<b>${STEP[st.cap]}</b> · ` : '';
+    ui.innerHTML = `${step}<span style="opacity:.7">${st.kind === 'saa' ? '' : `<b>V</b> ${view === 'pov' ? 'crew view' : 'look down the pipe'} · `}<b>drag</b> orbit · <b>Esc</b> ${st.kind === 'saa' ? 'skip' : 'leave'}</span>`;
   }
   // ---- keys / mouse ----
+  let hintO = null;
   addEventListener('keydown', e => {
     if (e.target.closest?.('input,textarea,select')) return;
     if (!S.on) {
-      if (e.code === 'KeyE' && !e.repeat && mode === 'walk') { const o = nearest(); if (o) { e.preventDefault(); e.stopImmediatePropagation(); start(o); } }
+      if (mode !== 'walk' || e.repeat) return;
+      if (e.code === 'KeyE') { const o = nearest(); if (o) { e.preventDefault(); e.stopImmediatePropagation(); start(o, kindOf(o) === 'si' ? 'si' : 'wl'); } }
+      else if (e.code === 'KeyI' && hintO && kindOf(hintO) === 'si') { e.preventDefault(); e.stopImmediatePropagation(); start(hintO, 'saa'); }
       return;
     }
-    const c = e.code; if (['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyE', 'KeyV', 'Enter', 'Escape', 'KeyC', 'KeyT', 'KeyF', 'KeyG'].includes(c)) { e.preventDefault(); e.stopImmediatePropagation(); }
-    if (c === 'Escape') return stop();
-    if (c === 'KeyV' && !e.repeat) { view = view === 'pov' ? 'crew' : 'pov'; panel(); kick(); }
-    if (c === 'KeyE' || c === 'Enter' || c === 'Space') { if (st.kind === 'si' && st.phase === 'done' && c !== 'Space') return stop(); if (!e.repeat || st.kind === 'si') record(); }
-    if (c === 'KeyA' && st.kind === 'si' && st.phase !== 'done' && !e.repeat) { auto = !auto; panel(); }
+    const c = e.code; if (['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyE', 'KeyV', 'Enter', 'Escape', 'KeyC', 'KeyT', 'KeyF', 'KeyG', 'KeyI'].includes(c)) { e.preventDefault(); e.stopImmediatePropagation(); }
+    if (c === 'Escape') { if (st.kind === 'saa' && !st.swapped) { swapToSAA(); } return stop(); }
+    if (c === 'KeyV' && !e.repeat && st.kind !== 'saa') { view = view === 'pov' ? 'crew' : 'pov'; caption(); kick(); }
   }, true);
   let drag = null;
   renderer.domElement.addEventListener('pointerdown', e => { if (!S.on) return; drag = [e.clientX, e.clientY]; e.stopImmediatePropagation(); }, true);
   addEventListener('pointermove', e => { if (!S.on || !drag) return; camYaw -= (e.clientX - drag[0]) * .006; camPitch = Math.max(.08, Math.min(1.35, camPitch + (e.clientY - drag[1]) * .005)); drag = [e.clientX, e.clientY]; kick(); });
   addEventListener('pointerup', () => { drag = null; });
-  renderer.domElement.addEventListener('wheel', e => { if (!S.on) return; e.preventDefault(); e.stopImmediatePropagation(); camDist = Math.max(1.1, Math.min(7, camDist * (e.deltaY > 0 ? 1.1 : .9))); kick(); }, { capture: true, passive: false });
+  renderer.domElement.addEventListener('wheel', e => { if (!S.on) return; e.preventDefault(); e.stopImmediatePropagation(); camDist = Math.max(1.1, Math.min(9, camDist * (e.deltaY > 0 ? 1.1 : .9))); kick(); }, { capture: true, passive: false });
   const A = new THREE.Vector3(), B = new THREE.Vector3(), HW = new THREE.Vector3();
-  const handIn = arm => g.worldToLocal(arm.localToWorld(HW.copy(HAND)));
-  const sm = (a, b, k) => a + (b - a) * k;
+  const handIn = arm => g.worldToLocal(arm.localToWorld(HW.copy(HAND))).clone();
+  const sm = (a, b, k) => a + (b - a) * Math.max(0, Math.min(1, k));
+  function moveCrew(x, z, face) { const s = st; s.ch.root.position.set(x, gyAt(s.P, x, z), z); s.ch.root.rotation.y = face; }
+
   // ---- per frame ----
-  let hintT = 0, pk = '';
+  let hintT = 0;
   function frame(dt) {
     if (!S.on) {
       if ((hintT -= dt) > 0) return; hintT = .2;
       const o = INSTR.stations.length ? nearest() : null;
-      hint.classList.toggle('hidden', !o); if (o) hint.innerHTML = `<b>E</b> · ${kindOf(o) === 'wl' ? 'take a water level reading' : 'run an SI survey'} at ${esc(lbl(o))}`;
+      if (o !== hintO) {
+        hintO = o; hint.classList.toggle('hidden', !o);
+        if (o) hint.innerHTML = kindOf(o) === 'wl' ? `<span><b>E</b> water level reading · ${esc(lbl(o))}</span>`
+          : `<span>${esc(lbl(o))}</span><button type="button" data-k="si" class="pill"><b>E</b> Read SI</button><button type="button" data-k="saa" class="pill"><b>I</b> Install SAA</button>`;
+      }
       return;
     }
-    if (!T || st.o.m.root.parent == null) return stop();
-    const s = st; s.t += dt; let feed = 0;                // feed: hand-over-hand speed for the arms
-    if (s.kind === 'wl') {
-      if (s.phase === 'lower' && !s.lit) { s.d = Math.min(s.wat, s.d + dt * 2.4); feed = 1; }
-      if (s.phase === 'done') { s.d = Math.max(0, s.d - dt * 3); feed = 1; if (s.d <= 0) { stop(); return; } }
-      const lit = s.d >= s.wat - 1e-6 && s.phase === 'lower'; if (lit !== s.lit) { s.lit = lit; beep(lit); }
-      const R = s.reel.userData; R.led.material.color.set(s.lit ? 0xff2a1a : 0x3a0b0b); R.glow.material.opacity = s.lit ? .95 : 0; R.hub.rotation.x = -s.d * 2.6;
-    } else {
-      if (s.phase === 'insert') { s.d = Math.min(0, s.d + dt * .5); if (s.d >= 0) s.phase = 'lower'; }
-      else if (s.phase === 'lower') { s.d = Math.min(s.bottom, s.d + dt * 1.3); feed = 1; if (s.d >= s.bottom) { s.phase = 'settle'; s.settle = 2; } }
-      else if (s.phase === 'settle') { s.settle -= dt; if (s.settle <= 0) { s.phase = 'survey'; s.reads.push(siRead(s.d)); s.look = 1; } }
-      else if (s.phase === 'survey') {
-        if (!s.pull && auto && s.d > .5 + 1e-6 && (s.wait = (s.wait || 0) - dt) <= 0) record();
-        if (s.pull) { s.pull = Math.max(0, s.pull - dt / .7); const u = 1 - s.pull; s.d = Math.max(.5, s.pullFrom - .5 * Math.min(1, u * 1.4));
-          if (!s.pull) { s.d = Math.max(.5, +(s.pullFrom - .5).toFixed(1)); s.reads.push(siRead(s.d)); s.look = 1; s.wait = .55; if (s.d <= .5 + 1e-6) { s.phase = 'out'; s.outT = 0; auto = false; } } }
-      } else if (s.phase === 'out') { s.outT += dt; s.d = .5 - s.outT * 1.2; if (s.d <= -.75) { s.d = -.75; s.phase = 'done'; } }
-      s.look = Math.max(0, s.look - dt / 1.1);
-      s.reel.userData.hub.rotation.x = -Math.min(s.d, s.bottom) * 2;
-      const pulled = s.phase === 'survey' || s.phase === 'out' || s.phase === 'done' ? s.bottom - Math.max(s.d, 0) : 0;
-      if (Math.abs(pulled - s.coilBuilt) > .02) { buildCoil(pulled); s.coilBuilt = pulled; }
-      s.probe.visible = s.d < 0;                         // above the casing while it goes in / comes out
-    }
-    // crew: standing at the casing; poses on top of the idle stance
-    s.ch.update(dt, { speed: 0, action: 'idle' });
-    const C = s.ch, w = Math.sin(s.t * 15) * .16 * feed;
-    if (s.kind === 'wl') {
-      C.armR.rotation.set(-.78 + w, 0, .12); C.armL.rotation.set(-.62 - w * .6, 0, -.08); C.head.rotation.x = .35;
-      const hL = handIn(C.armL), hr = s.reel.userData;            // the reel hangs from the left hand by its carry handle
-      const [hx, hz] = rotY(0, .16, s.th); s.reel.position.set(hL.x - hx, hL.y - .47, hL.z - hz);
-      const hR = handIn(C.armR).clone(), out = s.reel.localToWorld(A.copy(hr.out)).sub(g.position);
-      seg(s.line, out, hR, s.line.userData.r); seg(s.line2, hR, B.set(0, s.top + .01, 0), s.line2.userData.r);
-    } else {
-      const ins = s.phase === 'insert' || s.phase === 'out', pullU = s.pull ? Math.sin((1 - s.pull) * Math.PI) : 0;
-      C.armR.rotation.set(ins ? -.85 : -.78 + w - .8 * pullU, 0, .12); C.armL.rotation.set(s.look > 0 ? sm(-.5, -1.25, Math.min(1, s.look * 3)) : -.5 - .7 * pullU, 0, -.15);
-      C.head.rotation.x = s.look > 0 ? .45 : ins ? .4 : .3; C.upper.rotation.x = .08 * pullU;
-      const hR = handIn(C.armR).clone(), topP = B.set(0, s.top + .02, 0);
-      const from = s.phase === 'survey' || s.phase === 'out' || s.phase === 'done' ? coilTop() : s.reel.localToWorld(A.copy(s.reel.userData.out)).sub(g.position);
-      if (ins) { seg(s.line, from, hR, s.line.userData.r); seg(s.line2, hR, B.set(0, s.top - s.d + .72, 0), s.line2.userData.r); s.probe.position.set(hR.x * Math.min(1, -s.d / .75), s.top - s.d, hR.z * Math.min(1, -s.d / .75)); }
-      else { seg(s.line, from, hR, s.line.userData.r); seg(s.line2, hR, topP, s.line2.userData.r); }
-    }
+    if (!T || !st.o.m.root.parent) return stop();
+    const s = st; s.t += dt; let feed = 0; stepPuffs(dt);
+    const C = s.ch; s.ch.update(dt, { speed: 0, action: 'idle' });
+    if (s.wl) {
+      if (s.phase === 'lower') { s.d = Math.min(s.wat, s.d + dt * 2.6); feed = 1; if (s.d >= s.wat) { s.phase = 'wet'; s.wt = 0; s.lit = true; beep(true); } }
+      else if (s.phase === 'wet') { s.wt += dt; if (s.wt > 1.8) { s.phase = 'up'; s.lit = false; beep(false); } }
+      else if (s.phase === 'up') { s.d = Math.max(0, s.d - dt * 3.2); feed = -1; if (s.d <= 0) { if ((s.end = (s.end || 0) + dt) > .6) return stop(); } }
+      const R = s.reel.userData; R.led.material.color.set(s.lit ? 0xff2a1a : 0x3a0b0b); R.glow.material.opacity = s.lit ? .95 : 0; R.hub.rotation.x = -s.d * 6;
+      // left hand on the carry handle, right hand turning the crank
+      C.armL.rotation.set(-.72, 0, .22); C.head.rotation.x = .38;
+      const a = -s.d * 6; C.armR.rotation.set(-.95 + .22 * Math.sin(a), 0, -.18 + .12 * Math.cos(a));
+      const out = s.reel.localToWorld(A.copy(R.out)).sub(g.position);
+      seg(s.line, out, B.set(0, s.top + .015, 0), s.line.userData.r); s.line2.visible = false;
+    } else if (s.kind === 'si') siFrame(dt, s, C);
+    else saaFrame(dt, s, C);
     // view down the pipe
-    const pov = view === 'pov'; s.ch.root.visible = !pov; s.inside.visible = pov; s.inRope.visible = pov && s.d > 0; s.inProbe.visible = pov && s.d > 0; if (s.water) s.water.visible = pov;
-    const pz = s.top - Math.max(0, s.d); s.inProbe.position.set(0, pz, 0);
-    seg(s.inRope, B.set(0, s.top, 0), A.set(0, pz + (s.kind === 'si' ? .7 : .15), 0), s.inRope.userData.r);
-    if (s.water) { const sc = s.lit ? 1 + .04 * Math.sin(performance.now() / 90) : 1; s.water.scale.set(sc, 1, sc); }
+    const pov = view === 'pov' && s.kind !== 'saa', depth = s.wl ? s.d : Math.max(0, s.d);
+    s.ch.root.visible = !pov; s.inside.visible = pov; s.inRope.visible = pov && depth > 0; s.inProbe.visible = pov && depth > 0; if (s.water) s.water.visible = pov;
+    if (s.coil && s.coil.userData.pul) s.coil.userData.pul.visible = !pov;
+    s.inProbe.position.set(0, s.top - depth, 0);
+    seg(s.inRope, B.set(0, s.top, 0), A.set(0, s.top - depth + (s.wl ? .15 : .7), 0), s.inRope.userData.r);
+    if (s.water) { const sc = s.lit ? 1 + .05 * Math.sin(performance.now() / 80) : 1; s.water.scale.set(sc, 1, sc); }
     const Cc = new THREE.Vector3(g.position.x, g.position.y + s.top, g.position.z);
     if (pov) {
       camera.fov = 38; camera.near = .02; camera.updateProjectionMatrix();
@@ -8860,13 +8881,79 @@ const SIM = (() => {
       camera.quaternion.setFromEuler(new THREE.Euler(-Math.PI / 2 + .02, s.ang, 0, 'YXZ'));
     } else {
       camera.fov = saved.fov; camera.near = .05; camera.updateProjectionMatrix();
-      const hz = Math.cos(camPitch) * camDist;
-      camera.position.set(Cc.x + Math.sin(camYaw) * hz, Cc.y + Math.sin(camPitch) * camDist, Cc.z + Math.cos(camYaw) * hz);
-      camera.lookAt(Cc.x, Cc.y + .05, Cc.z);
+      const hz = Math.cos(camPitch) * camDist, ly = s.kind === 'saa' ? .8 : .05;
+      camera.position.set(Cc.x + Math.sin(camYaw) * hz, Cc.y + ly + Math.sin(camPitch) * camDist, Cc.z + Math.cos(camYaw) * hz);
+      camera.lookAt(Cc.x, Cc.y + ly, Cc.z);
     }
-    const k = s.phase + '|' + Math.max(0, s.d).toFixed(s.kind === 'wl' ? 1 : 2) + '|' + s.lit + '|' + s.reads.length + '|' + auto + '|' + view + '|' + Math.ceil(s.settle);
-    if (k !== pk) { pk = k; panel(); }
     kick();
+  }
+  // SI: probe in with both hands, lower hand over hand to 5 m, settle, then pull 0.5 m at a time and glance at the tablet
+  function siFrame(dt, s, C) {
+    let feed = 0;
+    if (s.phase === 'insert') { s.d = Math.min(0, s.d + dt * .3); if (s.d >= 0) s.phase = 'lower'; }
+    else if (s.phase === 'lower') { s.d = Math.min(s.bottom, s.d + dt * 1.1); feed = 1; if (s.d >= s.bottom) { s.phase = 'settle'; s.wt = 0; } }
+    else if (s.phase === 'settle') { s.wt += dt; if (s.wt > 1.5) { s.phase = 'survey'; s.look = 1; s.wt = 0; } }
+    else if (s.phase === 'survey') {
+      if (!s.pull) { s.wt += dt; if (s.wt > .9 && s.d > .5 + 1e-6) { s.pull = 1; s.pullFrom = s.d; } }
+      else { s.pull = Math.max(0, s.pull - dt / .8); s.d = Math.max(.5, s.pullFrom - .5 * Math.min(1, (1 - s.pull) * 1.3)); if (!s.pull) { s.d = Math.max(.5, +(s.pullFrom - .5).toFixed(1)); s.look = 1; s.wt = 0; tone(1800, .06); if (s.d <= .5 + 1e-6) { s.phase = 'out'; s.wt = 0; } } }
+    } else if (s.phase === 'out') { s.d = Math.max(-.5, s.d - dt * .6); if (s.d <= -.5) { s.phase = 'done'; s.wt = 0; } }
+    else if (s.phase === 'done') { s.wt += dt; if (s.wt > 1.2) return stop(); }
+    s.look = Math.max(0, s.look - dt / 1.1);
+    s.reel.userData.hub.rotation.x = -Math.min(Math.max(s.d, 0), s.bottom) * 2;
+    const pulled = ['survey', 'out', 'done'].includes(s.phase) ? s.bottom - Math.max(s.d, 0) : 0;
+    if (Math.abs(pulled - s.coilBuilt) > .02) { buildCoil(pulled); s.coilBuilt = pulled; }
+    const ins = s.d < 0, w = Math.sin(s.t * 9);
+    const pullU = s.pull ? Math.sin((1 - s.pull) * Math.PI) : 0;
+    if (ins) { const k = -s.d / .5; C.armR.rotation.set(-1.0 - .75 * k, 0, .02); C.armL.rotation.set(-1.0 - .75 * k, 0, -.4); C.head.rotation.x = .4 - .3 * k; }   // both hands on the probe, lowering it in               // both hands on the probe
+    else if (feed) { C.armR.rotation.set(-.85 + .3 * w, 0, .05); C.armL.rotation.set(-.85 - .3 * w, 0, -.35); C.head.rotation.x = .4; }   // hand over hand
+    else { C.armR.rotation.set(-.8 - .85 * pullU, 0, .1); C.armL.rotation.set(s.look > 0 ? sm(-.5, -1.25, s.look * 3) : -.5, 0, -.15); C.head.rotation.x = s.look > 0 ? .5 : .3; C.upper.rotation.x = .1 * pullU; }
+    s.tab.visible = !ins && !feed;
+    const hR = handIn(C.armR), hL = handIn(C.armL), from = pulled > 0 ? coilTop() : s.reel.localToWorld(A.copy(s.reel.userData.out)).sub(g.position);
+    s.probe.visible = ins;
+    if (ins) { const mid = hR.clone().add(hL).multiplyScalar(.5), k = Math.min(1, -s.d / .5); s.probe.position.set(mid.x * k, s.top - s.d, mid.z * k); seg(s.line, from, mid, s.line.userData.r); seg(s.line2, mid, B.set(s.probe.position.x, s.top - s.d + .72, s.probe.position.z), s.line2.userData.r); }
+    else { seg(s.line, from, hR, s.line.userData.r); seg(s.line2, hR, B.set(0, s.top + .02, 0), s.line2.userData.r); }
+  }
+  // SAA install, about a minute: reel on the sawhorse, feed it down, compression test, green cap, then the station
+  // goes up in quick cartoon cuts (puff of smoke, crew somewhere else with a hammer, the part pops in)
+  function saaFrame(dt, s, C) {
+    const t = s.t, hsP = s.horse.localToWorld(A.copy(s.horse.userData.out)).sub(g.position);
+    const cap = t < 4 ? 'saa0' : t < 26 ? 'saa1' : t < 32 ? 'saa2' : t < 36 ? 'saa3' : 'saa4'; if (cap !== s.cap) { s.cap = cap; caption(); }
+    s.ham.visible = false; C.upper.rotation.x = 0;
+    if (t < 4) { if (t > 1.2 && !s.capRing.visible) { s.capRing.visible = true; tone(600, .05); } C.armR.rotation.set(-.9, 0, .05); C.armL.rotation.set(-.9, 0, -.3); C.head.rotation.x = .4; s.line.visible = s.line2.visible = false; }
+    else if (t < 26) {                                     // feed the SAA off the top of the reel, down the casing, hand over hand
+      const w = Math.sin(t * 7); s.horse.userData.hub.rotation.x = -(t - 4) * .9;
+      C.armR.rotation.set(-.95 + .3 * w, 0, .05); C.armL.rotation.set(-.95 - .3 * w, 0, -.3); C.head.rotation.x = .45;
+      const hR = handIn(C.armR); s.line.visible = s.line2.visible = true; seg(s.line, hsP, hR, s.line.userData.r); seg(s.line2, hR, B.set(0, s.top + .03, 0), s.line2.userData.r);
+    } else if (t < 32) {                                   // compression: push down on the extension tube, a few presses
+      const p = Math.max(0, Math.sin((t - 26) * 3.2)); C.armR.rotation.set(-.55 - .2 * p, 0, .05); C.armL.rotation.set(-.55 - .2 * p, 0, -.25); C.upper.rotation.x = .35 * p; C.head.rotation.x = .5;
+      s.line.visible = false; seg(s.line2, B.set(0, s.top + .35 - .08 * p, 0), A.set(0, s.top, 0), .02); s.line2.visible = true;
+    } else if (t < 36) {                                   // green cap drops on and twists
+      s.line2.visible = false; s.green.visible = true; const u = Math.min(1, (t - 32) / 1.4); s.green.position.y = s.top + .9 - .87 * (u * u); s.green.rotation.y = u * 3;
+      if (u >= 1 && !s.capped) { s.capped = true; tone(420, .08, 'triangle'); } C.armR.rotation.set(-1.1, 0, .05); C.armL.rotation.set(-.4, 0, -.2);
+    } else {                                               // the build: one part every ~4.5 s
+      const k = Math.min(s.build.steps.length - 1, Math.floor((t - 36) / 4.5)), lt = (t - 36) - k * 4.5;
+      if (k !== s.step) {
+        if (s.horse.visible) { puff(s.horse.position.clone().setY(s.horse.position.y + .8), 12, 1.2); s.horse.visible = false; }   // the reel goes away first
+        s.step = k; const part = s.build.steps[k], wp = new THREE.Vector3(); part.getWorldPosition(wp); wp.sub(g.position);
+        const ax = Math.atan2(wp.x, wp.z), stand = [wp.x + Math.sin(ax) * .7, wp.z + Math.cos(ax) * .7];
+        puff(new THREE.Vector3(C.root.position.x, C.root.position.y + .9, C.root.position.z), 8, .8);
+        moveCrew(stand[0], stand[1], Math.atan2(wp.x - stand[0], wp.z - stand[1])); puff(new THREE.Vector3(stand[0], C.root.position.y + .9, stand[1]), 8, .8);
+        s.partY = wp.y;
+      }
+      const part = s.build.steps[k], swing = lt < 3 ? Math.abs(Math.sin(lt * 7)) : 0;
+      s.ham.visible = lt < 3; C.armR.rotation.set(-2.3 + 1.6 * swing, 0, .1); C.armL.rotation.set(-.6, 0, -.2); C.head.rotation.x = s.partY > 1.6 ? -.4 : .2;
+      if (lt < 3 && Math.floor(lt * 7 / Math.PI) !== s.hit) { s.hit = Math.floor(lt * 7 / Math.PI); tone(260 + Math.random() * 60, .07, 'square', .05); }
+      if (lt > 2.2 && part.scale.x < .01) { puff(part.getWorldPosition(new THREE.Vector3()).sub(g.position), 10, .7); }
+      const pk = Math.max(0, Math.min(1, (lt - 2.2) / .5)), bounce = pk < 1 ? pk * (1 + .35 * Math.sin(pk * Math.PI)) : 1;
+      part.scale.copy(part.userData.home).multiplyScalar(Math.max(.001, bounce));
+      for (let i = 0; i < k; i++) s.build.steps[i].scale.copy(s.build.steps[i].userData.home);
+      if (t > 36 + s.build.steps.length * 4.5 + .5 && !s.swapped) {          // done: the real station replaces the parts
+        puff(new THREE.Vector3(.4, 1.6, 0), 18, 2); s.build.P.visible = false; s.green.visible = false; s.capRing.visible = false; s.horse.visible = false;
+        s.casingHide = true; g.children.forEach(c => { if (c.geometry && c.position.y < 1.2 && c !== C.root && !c.isSprite) c.visible = false; });
+        swapToSAA(); toast(`${lbl(s.o)}: SAA installed (simulation)`, 2500); s.endT = t;
+      }
+      if (s.swapped && t - s.endT > 2.5) return stop();
+    }
   }
   // the cable pulled up lies in a neat flat coil: rings of 0.3 m radius, one on top of the other
   const RING = 2 * Math.PI * .3;
