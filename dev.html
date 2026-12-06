@@ -2147,6 +2147,7 @@ const CHG = (() => {
   const inF = document.createElement('input'); inF.type = 'file'; inF.multiple = true; inF.accept = '.tif,.tiff'; inF.className = 'hidden';
   const inD = document.createElement('input'); inD.id = 'chgDir'; inD.type = 'file'; inD.multiple = true; inD.setAttribute('webkitdirectory', ''); inD.className = 'hidden';
   document.body.append(inF, inD);
+  const HC = new WeakMap();
   const C = { files: [], name: '', thr: 0.15, sign: 1, id: 0, lim: 2, align: false, smooth: 0, hdr: [], slopeAware: true, minA: 20, hErr: 0.15 };
   function take(list) {
     const fs = [...list].filter(f => /\.tiff?$/i.test(f.name)); if (!fs.length) return toast('No GeoTIFFs in that selection', 2000);
@@ -2211,10 +2212,12 @@ const CHG = (() => {
         try { const t = await readTileWindow(await cur[i].getFile(), cur[i].name, win, want, cur[i].path); if (t && T === myT) { acc(t, SA, CA); usedA++; } } catch (e) { console.warn('compare: current', e); }
       }
       for (let i = 0; i < C.files.length; i++) {
-        const f = C.files[i]; busy(`Comparing: ${f.name} (${i + 1}/${C.files.length})…`); if (i % 3 === 0) await tick();
+        const f = C.files[i]; if (i % 20 === 0) { busy(`Comparing: ${f.name} (${i + 1}/${C.files.length})…`); await tick(); }
         let t, fwd = null;
-        try { const h = await readHeader({ getFile: async () => f, name: f.name }).catch(() => null); if (h) C.hdr[i] = h; fwd = h && fwdFor(h.epsg);
-          t = await readTileWindow(f, f.name, fwd ? winIn(fwd) : win, want, 'cmp/' + (f.webkitRelativePath || f.name)); } catch (e) { console.warn('compare skip', f.name, e); continue; }
+        try { let h = HC.get(f); if (h === undefined) { h = await readHeader({ getFile: async () => f, name: f.name }).catch(() => null); HC.set(f, h); }   // headers read once per file, not per area
+          if (h) C.hdr[i] = h; fwd = h && fwdFor(h.epsg); const wnd = fwd ? winIn(fwd) : win;
+          if (h && (h.x1 < wnd[0] || h.x0 > wnd[2] || h.y1 < wnd[1] || h.y0 > wnd[3])) continue;                    // tile nowhere near: skip without decoding
+          t = await readTileWindow(f, f.name, wnd, want, 'cmp/' + (f.webkitRelativePath || f.name)); } catch (e) { console.warn('compare skip', f.name, e); continue; }
         if (!t || T !== myT) continue; usedB++; if (t.epsg) epsgs.add(t.epsg);
         if (!fwd) fwd = fwdFor(t.epsg);
         if (fwd) accProj(t, fwd, SB, CB); else acc(t, SB, CB);
@@ -2257,17 +2260,19 @@ const CHG = (() => {
     const key = `${C.align}|${C.smooth}|${C.thr}|${C.slopeAware}|${C.minA}|${C.hErr}`; if (H.vk === key) return H.V;
     const off = C.align ? H.med : 0, { nx, ny } = T, D = H.D, N = D.length, V = new Float32Array(N), R = C.smooth | 0;
     if (!R) for (let i = 0; i < N; i++) V[i] = D[i] - off;
-    else { const w = new Float32Array((2 * R + 1) ** 2);
+    else { const w = new Float64Array((2 * R + 1) ** 2);              // insertion sort into a reused buffer: no allocation per cell
       for (let r = 0; r < ny; r++) for (let c = 0; c < nx; c++) { const i = r * nx + c; if (!(D[i] === D[i])) { V[i] = NaN; continue; } let k = 0;
-        for (let dr = -R; dr <= R; dr++) for (let dc = -R; dc <= R; dc++) { const rr = r + dr, cc = c + dc; if (rr < 0 || cc < 0 || rr >= ny || cc >= nx) continue; const v = D[rr * nx + cc]; if (v === v) w[k++] = v; }
-        const a = w.subarray(0, k).sort(); V[i] = a[k >> 1] - off; } }
+        for (let dr = -R; dr <= R; dr++) { const rr = r + dr; if (rr < 0 || rr >= ny) continue; const o = rr * nx;
+          for (let dc = -R; dc <= R; dc++) { const cc = c + dc; if (cc < 0 || cc >= nx) continue; const v = D[o + cc]; if (v === v) { let j = k++; while (j > 0 && w[j - 1] > v) { w[j] = w[j - 1]; j--; } w[j] = v; } } }
+        V[i] = w[k >> 1] - off; } }
     const t2 = C.thr * C.thr, h2 = C.hErr * C.hErr, GX = T.GX, GY = T.GY;
     for (let i = 0; i < N; i++) { const v = V[i]; if (!(v === v)) continue; const L2 = C.slopeAware ? t2 + h2 * (GX[i] * GX[i] + GY[i] * GY[i]) : t2; if (v * v < L2) V[i] = 0; }
     if (C.minA > 0) {                                        // connected same-sign patches (4-neighbour) smaller than minA → 0
       const minN = Math.max(2, Math.round(C.minA / (T.cell * T.cell))), lab = new Int32Array(N), q = new Int32Array(N); let id = 0;
       for (let i0 = 0; i0 < N; i0++) { const v0 = V[i0]; if (!(v0 === v0) || v0 === 0 || lab[i0]) continue; const sg = v0 > 0; id++; let h = 0, t = 0; q[t++] = i0; lab[i0] = id;
         while (h < t) { const i = q[h++], r = (i / nx) | 0, c = i - r * nx;
-          for (const j of [c > 0 ? i - 1 : -1, c < nx - 1 ? i + 1 : -1, r > 0 ? i - nx : -1, r < ny - 1 ? i + nx : -1]) { if (j < 0 || lab[j]) continue; const v = V[j]; if (v === v && v !== 0 && (v > 0) === sg) { lab[j] = id; q[t++] = j; } } }
+          for (let n = 0; n < 4; n++) { const j = n === 0 ? (c > 0 ? i - 1 : -1) : n === 1 ? (c < nx - 1 ? i + 1 : -1) : n === 2 ? (r > 0 ? i - nx : -1) : (r < ny - 1 ? i + nx : -1);
+            if (j < 0 || lab[j]) continue; const v = V[j]; if (v === v && v !== 0 && (v > 0) === sg) { lab[j] = id; q[t++] = j; } } }
         if (t < minN) for (let k = 0; k < t; k++) V[q[k]] = 0; }
     }
     H.vk = key; H.V = V; return V;
@@ -8418,7 +8423,8 @@ const INSTR = (() => {
 const MAP2D = (() => {
   let on = false, saved = null, tw = null, foot = null, footFor = null, wantBack = false;
   const btn = document.createElement('button'); btn.id = 'map2dBtn'; btn.type = 'button'; btn.title = '2D map (Tab)'; btn.setAttribute('aria-label', '2D map');
-  btn.textContent = '2D'; const lbl = v => { btn.textContent = v ? '3D' : '2D'; btn.title = v ? 'Back to 3D (Tab)' : '2D map (Tab)'; LAYOUT.sw?.(); };
+  btn.textContent = '2D'; const lbl = v => { btn.textContent = v ? '3D' : '2D'; btn.title = v ? 'Back to 3D (Tab)' : '2D map (Tab)'; frame.d = 0; LAYOUT.sw?.(); };
+  addEventListener('resize', () => { frame.d = 0; });
   const ob = document.querySelector('[data-mode="orbit"]'); ob.parentElement.insertBefore(btn, ob);
   const ui = document.createElement('div'); ui.id = 'm2d'; ui.className = 'hidden';
   ui.innerHTML = `<div class="sb"><div id="m2dBar"></div><span id="m2dLen"></span></div><div class="n" title="North">N<i></i></div>
@@ -8438,7 +8444,7 @@ const MAP2D = (() => {
     return camera.position.clone().setY(camera.position.y - EYE * vex);
   }
   const VIEW_FOV = 14, tanH = () => Math.tan(VIEW_FOV / 2 * Math.PI / 180);
-  function tween(p1, q1, dur, done, f1) { tw = { t: 0, dur, p0: camera.position.clone(), q0: camera.quaternion.clone(), p1, q1, done, f0: camera.fov, f1: f1 || camera.fov }; orbit.enabled = false; kick(); }
+  function tween(p1, q1, dur, done, f1) { tw = { t: 0, s: performance.now(), dur, p0: camera.position.clone(), q0: camera.quaternion.clone(), p1, q1, done, f0: camera.fov, f1: f1 || camera.fov }; orbit.enabled = false; kick(); }
   const downQ = () => new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2 + 0.001, 0, 0, 'YXZ'));
   function enter(at) {
     if (on || tw) return;
@@ -8623,7 +8629,7 @@ const MAP2D = (() => {
   const nice = m => { const p = 10 ** Math.floor(Math.log10(m)), f = m / p; return (f >= 5 ? 5 : f >= 2 ? 2 : 1) * p; };
   function frame(dt) {
     if (tw) {
-      tw.t += Math.min(dt, 0.1); const u = Math.min(1, tw.t / tw.dur), k = u < .5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2;   // ease in-out cubic, no jump on a slow frame
+      tw.t = (performance.now() - tw.s) / 1000; const u = Math.min(1, tw.t / tw.dur), k = u < .5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2;   // ease in-out cubic, no jump on a slow frame
       camera.position.lerpVectors(tw.p0, tw.p1, k); camera.quaternion.slerpQuaternions(tw.q0, tw.q1, Math.min(1, k * 1.15));
       // field of view eased in log space so the zoom feels even; ends exactly on the map's narrow view (no pop at the end)
       camera.fov = Math.exp(Math.log(tw.f0) + (Math.log(tw.f1) - Math.log(tw.f0)) * k); camera.updateProjectionMatrix();
@@ -8635,9 +8641,11 @@ const MAP2D = (() => {
     if (gC) { const r = renderer.domElement.getBoundingClientRect(), sp = (E, N) => { const v = new THREE.Vector3(E - T.cx, boxY(), T.cy - N).project(camera); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; };
       const [px, py] = sp(gC[0], gC[1]); pin2.style.left = px + 'px'; pin2.style.top = py + 'px'; chip.style.left = px + 'px'; chip.style.top = (py - 34) + 'px'; }
     OV.place();
-    const h = 2 * camera.position.distanceTo(orbit.target) * tanH(), mpp = h / renderer.domElement.clientHeight, L = nice(mpp * 120);
-    $('m2dBar').style.width = Math.round(L / mpp) + 'px'; $('m2dLen').textContent = L >= 1000 ? L / 1000 + ' km' : L + ' m';
-    camera.near = Math.max(1, camera.position.distanceTo(orbit.target) * 0.02); camera.far = camera.position.distanceTo(orbit.target) * 40; camera.updateProjectionMatrix();
+    const dist = camera.position.distanceTo(orbit.target);
+    if (Math.abs(dist - (frame.d || 0)) > dist * 1e-3) { frame.d = dist;
+      const h = 2 * dist * tanH(), mpp = h / renderer.domElement.clientHeight, L = nice(mpp * 120);
+      $('m2dBar').style.width = Math.round(L / mpp) + 'px'; $('m2dLen').textContent = L >= 1000 ? L / 1000 + ' km' : L + ' m';
+      camera.near = Math.max(1, dist * 0.02); camera.far = dist * 40; camera.updateProjectionMatrix(); }
   }
   // flat light in the map: the colour layer already carries its hillshade
   const hk = atmosHook; atmosHook = () => { hk(); if (on && L0) { L0.s = sun.intensity; L0.h = hemi.intensity; sun.intensity = 0; hemi.intensity = 2.2; scene.background = MAPBG; } };   // time of day changing under the map
@@ -8842,8 +8850,9 @@ const SIM = (() => {
     if (!st) return; beep(false);
     if (!st.swapped) st.o.m.root.children.forEach(c => { if (!c.isCSS2DObject && 'simHid' in c.userData) { c.visible = c.userData.simHid; delete c.userData.simHid; } });
     if (st.tab) st.tab.removeFromParent(); if (st.ham) st.ham.removeFromParent();
-    st.ch.dispose && st.ch.dispose();
-    g.traverse(m => { if (m.geometry && m.geometry !== UNIT) m.geometry.dispose(); });
+    st.ch.dispose && st.ch.dispose(); st.ch.root.removeFromParent();       // the crew's materials are shared: never dispose them here
+    const keep = new Set([...Object.values(mats), MET, WOOD, GALVM, SAAC]);
+    g.traverse(m => { if (m.geometry && m.geometry !== UNIT) m.geometry.dispose(); for (const x of [].concat(m.material || [])) if (!keep.has(x)) { x.map && x.map !== PUFF && x.map.dispose(); x.dispose(); } });
     while (g.children.length) g.remove(g.children[0]); puffs.length = 0; g.visible = false;
     camera.position.copy(saved.pos); camera.quaternion.copy(saved.quat); camera.fov = saved.fov; camera.near = saved.near; camera.updateProjectionMatrix();
     st = null; S.on = false; ui.classList.add('hidden'); $('cross').style.display = mode === 'walk' || mode === 'fly' ? 'block' : 'none'; $('help').style.visibility = ''; kick();
