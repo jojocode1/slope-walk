@@ -480,7 +480,11 @@
   #pinList .pn .s{color:var(--mute);font-size:11px}
   #pinList .pn{cursor:pointer}
   #map2dBtn{font:700 12px system-ui;letter-spacing:.04em;min-width:38px} #map2dBtn.on{background:#4fd1c5;color:#0d1418}
-  #simHint .pill{border-radius:999px;padding:4px 11px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);color:#eef2f4;font:inherit;cursor:pointer} #simHint .pill:hover{background:rgba(79,209,197,.25)}
+  #simHint{position:fixed;left:0;top:0;z-index:35;min-width:176px;padding:6px;border-radius:14px;background:rgba(14,20,25,.88);border:1px solid rgba(255,255,255,.14);color:#e6ecef;font:13px system-ui;box-shadow:0 10px 28px rgba(0,0,0,.35);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:opacity .15s}
+  #simHint .hd{display:flex;align-items:baseline;gap:7px;padding:3px 8px 7px;margin-bottom:3px;border-bottom:1px solid rgba(255,255,255,.08)} #simHint .hd b{font-weight:600} #simHint .hd span{color:var(--mute);font-size:11px}
+  #simHint .act{display:flex;align-items:center;gap:10px;width:100%;padding:5px 8px 5px 5px;border:0;border-radius:9px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer} #simHint .act:hover{background:rgba(255,255,255,.08)}
+  #simHint kbd{flex:none;width:24px;height:24px;display:grid;place-items:center;border-radius:7px;background:linear-gradient(180deg,#f3f6f7,#cfd8dc);color:#1d2a31;font:700 12px system-ui;box-shadow:0 2px 0 #7d898f}
+  #simHint::before{content:'';position:absolute;left:-6px;top:22px;width:10px;height:10px;background:inherit;border-left:1px solid rgba(255,255,255,.14);border-bottom:1px solid rgba(255,255,255,.14);transform:rotate(45deg)}
   .swSel .pinGo{border:0;border-radius:999px;padding:3px 10px;background:#4fd1c5;color:#0d1418;font:600 12px system-ui;cursor:pointer;margin-right:4px}
   .swSel .pinR{background:#1b2328;color:#eef2f4;border:1px solid rgba(255,255,255,.2);border-radius:8px;font:12px system-ui;padding:1px 3px}
   .swSel{pointer-events:auto}
@@ -1820,7 +1824,10 @@ function makeTexture(kind) {
       // diverging over a pale hillshade: red = ground gained (fill, deposit, bulge), blue = ground lost (cut, erosion, slumping out)
       const d = CHd[i] * cSg, v = 70 + 170 * hs, ad = Math.abs(d);
       r = v; g = v * 0.99; b = v * 0.97;
-      if (d === d && ad > cThr * 0.5) {
+      if (d === d && CHG.style === 'class') {
+        const k = chgClass(ad, cLim);
+        if (k >= 0 && ad > cThr) { const c = (d < 0 ? CHG_RGB.loss : CHG_RGB.gain)[k], f = 0.82 + 0.26 * hs; r += (c[0] * f - r) * 0.9; g += (c[1] * f - g) * 0.9; b += (c[2] * f - b) * 0.9; }
+      } else if (d === d && ad > cThr * 0.5) {
         // a = how strongly the change shows: fades in from half the noise floor, full by the floor + 20 % of the range
         const a = Math.min(1, (ad - cThr * 0.5) / Math.max(1e-3, cThr * 0.5 + 0.2 * (cLim - cThr))), t = Math.min(1, ad / cLim);
         const c = d < 0 ? CHG_LOSS(t) : CHG_GAIN(t), k = 0.72 + 0.4 * hs;
@@ -1947,6 +1954,11 @@ let colourReq = 0;
 function setMap(tex) { if (mesh.material.map !== tex) { mesh.material.map = tex; mesh.material.needsUpdate = true; } kick(); }
 // diverging ramps (light → saturated): red = higher now (gained), blue = lower now (lost)
 const CHG_GAIN = t => [250 - 70 * t, 205 - 185 * t, 170 - 150 * t], CHG_LOSS = t => [175 - 165 * t, 205 - 140 * t, 250 - 70 * t];
+// classed colours (the usual LiDAR change legend): a neutral band of ±0.10 m, then five equal classes to the range and one beyond it
+const CHG_CLS = { gain: ['#f0d5ad', '#e1aa8b', '#d28068', '#c25545', '#b32b23', '#a40000'], loss: ['#ccffff', '#aad4ee', '#88aadc', '#6680cb', '#4455ba', '#222ba8'] };
+const CHG_RGB = { gain: CHG_CLS.gain.map(h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16))), loss: CHG_CLS.loss.map(h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16))) };
+const CHG_B0 = 0.10;
+function chgClass(ad, lim) { if (ad < CHG_B0) return -1; if (ad >= lim) return 5; return Math.min(4, Math.floor((ad - CHG_B0) / Math.max(1e-6, (lim - CHG_B0) / 5))); }
 // ======================================================================
 //  CHG: change detection. Pick a second LiDAR set (GeoTIFF tiles from another year); it is read for the loaded area,
 //  resampled onto the same grid and differenced: newer minus older. Red = ground gained, blue = ground lost.
@@ -1957,7 +1969,7 @@ const CHG = (() => {
   const inD = document.createElement('input'); inD.id = 'chgDir'; inD.type = 'file'; inD.multiple = true; inD.setAttribute('webkitdirectory', ''); inD.className = 'hidden';
   document.body.append(inF, inD);
   const HC = new WeakMap();
-  const C = { files: [], name: '', thr: 0.15, sign: 1, id: 0, lim: 2, align: false, smooth: 0, hdr: [], slopeAware: true, minA: 20, hErr: 0.15 };
+  const C = { files: [], name: '', thr: 0.15, sign: 1, id: 0, lim: 2, align: false, smooth: 0, hdr: [], slopeAware: true, minA: 20, hErr: 0.15, style: 'class', coreg: true };
   function take(list) {
     const fs = [...list].filter(f => /\.tiff?$/i.test(f.name)); if (!fs.length) return toast('No GeoTIFFs in that selection', 2000);
     C.files = fs; const dir = (fs[0].webkitRelativePath || '').split('/')[0]; C.name = dir || (fs.length === 1 ? fs[0].name : fs.length + ' tiles');
@@ -1976,6 +1988,10 @@ const CHG = (() => {
     let usedB = 0, usedA = 0; const epsgs = new Set();
     function acc(t, S, Cn) {
       if (t.rx > cell * 1.01) return accProj(t, null, S, Cn);       // pixels coarser than the grid: sample every cell, don't leave gaps
+      // about the grid's size but not on the same lattice (e.g. 2022 pixels offset 0.3 m from 2025's): binning would shift the surface by up
+      // to a cell, which reads as change that follows the slope. Sample it bilinearly at the cell centres instead.
+      const fx = ((t.x0 - win[0]) / cell) % 1, fy = ((win[3] - t.y1) / cell) % 1, off = v => Math.min(Math.abs(v), 1 - Math.abs(v));
+      if (t.rx > cell * 0.6 && (Math.abs(t.rx - cell) > cell * 0.01 || off(fx) > 0.02 || off(fy) > 0.02)) return accProj(t, null, S, Cn);
       const ndv = t.nd == null ? null : Number(t.nd);
       const c0 = Math.max(0, Math.floor((win[0] - t.x0) / t.rx)), c1 = Math.min(t.w, Math.ceil((win[2] - t.x0) / t.rx));   // tile columns inside the window
       const r0 = Math.max(0, Math.floor((t.y1 - win[3]) / t.ry)), r1 = Math.min(t.h, Math.ceil((t.y1 - win[1]) / t.ry));
@@ -2034,21 +2050,24 @@ const CHG = (() => {
     } finally { busy(null); }
     if (T !== myT) return;
     if (!usedB) { toast('The comparison set does not cover this area', 3000); return; }
-    const D = new Float32Array(N).fill(NaN), smp = []; let n = 0;
+    const D = new Float32Array(N).fill(NaN), A = new Float32Array(N).fill(NaN), B = new Float32Array(N).fill(NaN), smp = []; let n = 0;
     for (let i = 0; i < N; i++) {
       const a = usedA ? (CA[i] ? SA[i] / CA[i] : NaN) : T.H[i];
+      A[i] = a; if (CB[i]) B[i] = SB[i] / CB[i];
       if (!CB[i] || !(a === a)) continue;
-      const d = a - SB[i] / CB[i]; D[i] = d; n++; if ((i & 3) === 0) smp.push(d);
+      const d = a - B[i]; D[i] = d; n++; if ((i & 3) === 0) smp.push(d);
     }
     smp.sort((x, y) => x - y);
     const med = smp.length ? smp[smp.length >> 1] : 0;
     const ep = [...epsgs].join(', '), mism = !!ep && [...epsgs].some(e => String(e) !== String(WORK_EPSG) && !defineEPSG(e));   // only a CRS we can't reproject is a problem now
-    T.CH = { D, med, id: ++C.id, cover: n / N, ep, mism, S: null };
+    T.CH = { D, D0: D, med, med0: med, id: ++C.id, cover: n / N, ep, mism, S: null };
+    busy('Lining up the two flights…'); await tick();
+    try { const cr = coreg(A, B, D, nx, ny, cell); if (cr) { Object.assign(T.CH, { DA: cr.D, shift: cr, medA: cr.med }); if (C.coreg) { T.CH.D = cr.D; T.CH.med = cr.med; } } } catch (e) { console.warn('coreg', e); } finally { busy(null); }
     const ab = smp.map(d => Math.abs(d - (C.align ? med : 0))).sort((x, y) => x - y), p98 = ab[Math.floor(ab.length * 0.98)] || 1;
     C.lim = 2;                                                    // default range ±2 m (p98 of the change was shown in the console)
     // noise floor (level of detection): robust spread of the differences on gentle ground (MAD, real change mostly falls
     // outside it), 95% two-sided; kept between 5 and 50 cm. The user can still move the slider.
-    { const fl = []; for (let i = 0; i < N; i += 7) { const d = D[i]; if (!(d === d)) continue; const gx = T.GX[i], gy = T.GY[i]; if (gx * gx + gy * gy < 0.04) fl.push(Math.abs(d - med)); }
+    { const fl = [], Dd = T.CH.D, med = T.CH.med; for (let i = 0; i < N; i += 7) { const d = Dd[i]; if (!(d === d)) continue; const gx = T.GX[i], gy = T.GY[i]; if (gx * gx + gy * gy < 0.04) fl.push(Math.abs(d - med)); }
       fl.sort((x, y) => x - y); const mad = fl.length > 50 ? fl[fl.length >> 1] : 0.1, lod = 1.96 * 1.4826 * mad;
       C.thr = Math.min(0.5, Math.max(0.05, Math.round(lod * 20) / 20)); T.CH.lod = lod; T.CH.sig = 1.4826 * mad; }
     console.info('change: 98th percentile |Δ|', p98.toFixed(2), 'm');
@@ -2064,9 +2083,48 @@ const CHG = (() => {
   // The difference as shown: offset removed (if ticked) → median 3×3 / 5×5 (if on) → level of detection: below the noise
   // floor counts as no change. On steep ground a small horizontal mismatch between flights reads as a big vertical one
   // (Δz ≈ Δxy·tanθ), so the floor rises with slope (slope-aware) → despeckle: blobs of change smaller than minA m² go.
+  // Co-registration (Nuth & Kääb style): a small sideways offset between flights shows up as change that follows the
+  // slope direction (blue on faces one way, red the other). On ground that hasn't moved, the difference is ≈ ∇B·s + dz, so
+  // a least-squares fit gives the shift s; the older surface is resampled by s and fitted again (4 rounds). Kept only if
+  // it makes stable ground quieter.
+  function coreg(A, B, D0, nx, ny, cell) {
+    const N = nx * ny, bil = (Bs, x, y) => { const c0 = Math.floor(x), r0 = Math.floor(y); if (c0 < 0 || r0 < 0 || c0 >= nx - 1 || r0 >= ny - 1) return NaN;
+      const u = x - c0, w = y - r0, i = r0 * nx + c0, a = Bs[i], b = Bs[i + 1], c = Bs[i + nx], d = Bs[i + nx + 1];
+      if (a === a && b === b && c === c && d === d) return (a * (1 - u) + b * u) * (1 - w) + (c * (1 - u) + d * u) * w;
+      const nn = Bs[Math.round(y) * nx + Math.round(x)]; return nn; };
+    const step = Math.max(1, Math.round(Math.sqrt(N / 250000)));
+    const nmad = Dk => { const v = []; for (let i = 0; i < N; i += step * 3) { const d = Dk[i]; if (d === d) v.push(d); } if (v.length < 200) return NaN; v.sort((x, y) => x - y); const m = v[v.length >> 1]; const a = v.map(x => Math.abs(x - m)).sort((x, y) => x - y); return { m, s: 1.4826 * a[a.length >> 1] }; };
+    let sc = 0, sr = 0, Dk = D0, Bk = B; const n0 = nmad(D0); if (!n0 || !(n0.s > 0)) return null;
+    const t3 = Math.tan(3 * Math.PI / 180) * cell, t45 = cell;          // gradient per cell between 3° and 45°
+    for (let it = 0; it < 4; it++) {
+      const st = nmad(Dk), lim = Math.max(0.3, 3 * st.s);
+      let S = [0, 0, 0, 0, 0, 0, 0, 0, 0], y = [0, 0, 0], m = 0;
+      for (let r = 1; r < ny - 1; r += step) for (let c = 1; c < nx - 1; c += step) {
+        const i = r * nx + c, d = Dk[i]; if (!(d === d) || Math.abs(d - st.m) > lim) continue;
+        const gc = (Bk[i + 1] - Bk[i - 1]) / 2, gr = (Bk[i + nx] - Bk[i - nx]) / 2, g = Math.hypot(gc, gr); if (!(g > t3 && g < t45)) continue;
+        const x = [gc, gr, 1]; for (let a = 0; a < 3; a++) { y[a] += x[a] * d; for (let b = 0; b < 3; b++) S[a * 3 + b] += x[a] * x[b]; } m++;
+      }
+      if (m < 500) break;
+      const sol = solve3(S, y); if (!sol) break;
+      sc += sol[0]; sr += sol[1]; if (Math.hypot(sc, sr) > 4) return null;      // more than 4 cells: not a simple offset
+      const Bs = new Float32Array(N).fill(NaN), Dn = new Float32Array(N).fill(NaN);
+      for (let r = 0; r < ny; r++) for (let c = 0; c < nx; c++) { const i = r * nx + c, v = bil(B, c + sc, r + sr); Bs[i] = v; const a = A[i]; if (a === a && v === v && D0[i] === D0[i]) Dn[i] = a - v; }
+      Bk = Bs; Dk = Dn; if (Math.hypot(sol[0], sol[1]) < 0.01) break;
+    }
+    const n1 = nmad(Dk), E = sc * cell, Nn = -sr * cell;
+    console.info('coreg: shift', E.toFixed(2), 'm E,', Nn.toFixed(2), 'm N; NMAD', n0.s.toFixed(3), '→', n1 && n1.s.toFixed(3));
+    if (!n1 || Math.hypot(E, Nn) < 0.05 || n1.s > n0.s * 0.97) return null;
+    return { D: Dk, med: n1.m, E, N: Nn, before: n0.s, after: n1.s };
+  }
+  function solve3(S, y) {
+    const [a, b, c, d, e, f, g, h, k] = S, det = a * (e * k - f * h) - b * (d * k - f * g) + c * (d * h - e * g); if (Math.abs(det) < 1e-12) return null;
+    const inv = [e * k - f * h, c * h - b * k, b * f - c * e, f * g - d * k, a * k - c * g, c * d - a * f, d * h - e * g, b * g - a * h, a * e - b * d].map(v => v / det);
+    return [0, 1, 2].map(r => inv[r * 3] * y[0] + inv[r * 3 + 1] * y[1] + inv[r * 3 + 2] * y[2]);
+  }
   function view() {
     const H = T.CH; if (!H) return null;
-    const key = `${C.align}|${C.smooth}|${C.thr}|${C.slopeAware}|${C.minA}|${C.hErr}`; if (H.vk === key) return H.V;
+    const key = `${C.align}|${C.smooth}|${C.thr}|${C.slopeAware}|${C.minA}|${C.hErr}|${C.coreg}`; if (H.vk === key) return H.V;
+    if (H.DA) { H.D = C.coreg ? H.DA : H.D0; H.med = C.coreg ? H.medA : H.med0; }
     const off = C.align ? H.med : 0, { nx, ny } = T, D = H.D, N = D.length, V = new Float32Array(N), R = C.smooth | 0;
     if (!R) for (let i = 0; i < N; i++) V[i] = D[i] - off;
     else { const w = new Float64Array((2 * R + 1) ** 2);              // insertion sort into a reused buffer: no allocation per cell
@@ -2106,12 +2164,15 @@ const CHG = (() => {
     const filtOn = C.thr > 0 || C.slopeAware || C.smooth || C.minA || C.align;
     return `<div style="font-size:14px;margin-bottom:2px">${nm(newer)} <span class="k">vs</span> ${nm(older)}</div>
       <div style="font-size:11px;line-height:1.35;margin-bottom:6px">${nm(newer)} ${sub(newer)}<br>${nm(older)} ${sub(older)}</div>
-      <div style="width:210px;height:10px;border-radius:3px;background:linear-gradient(90deg,${grad})"></div>
-      <div style="display:flex;justify-content:space-between;font-size:11px;width:210px" class="k"><span>−${L} m lost</span><span>0</span><span>+${L} m gained</span></div>
+      ${C.style === 'class' ? `<div style="display:flex;width:210px;height:10px;border-radius:3px;overflow:hidden">${[...CHG_CLS.loss].reverse().map(c => `<i style="flex:1;background:${c}"></i>`).join('')}<i style="flex:1;background:#fff"></i>${CHG_CLS.gain.map(c => `<i style="flex:1;background:${c}"></i>`).join('')}</div>
+      <div style="display:flex;justify-content:space-between;font-size:11px;width:210px" class="k"><span>−${L} m lost</span><span>±${CHG_B0.toFixed(2)}</span><span>+${L} m gained</span></div>`
+      : `<div style="width:210px;height:10px;border-radius:3px;background:linear-gradient(90deg,${grad})"></div>
+      <div style="display:flex;justify-content:space-between;font-size:11px;width:210px" class="k"><span>−${L} m lost</span><span>0</span><span>+${L} m gained</span></div>`}
       <div class="lr" style="font-size:12px"><i style="background:rgb(10,65,180)"></i>Lost ${fm(st.cut)} m³ over ${fm(st.ac)} m²</div>
       <div class="lr" style="font-size:12px"><i style="background:rgb(180,20,20)"></i>Gained ${fm(st.fill)} m³ over ${fm(st.af)} m²</div>
       <div class="k" style="font-size:11px">Net ${st.fill - st.cut >= 0 ? '+' : '−'}${fm(Math.abs(st.fill - st.cut))} m³ · both years cover ${(H.cover * 100).toFixed(0)}% of the loaded area${H.mism ? ' · <b style="color:#ff9c94">CRS differs</b>' : ''}</div>
-      <div class="row" style="gap:6px;margin-top:6px;align-items:center;font-size:12px"><span class="k">Colour range ±</span><select id="chLim">${[0.5, 1, 1.5, 2, 3, 5, 10].map(v => `<option${v === L ? ' selected' : ''}>${v}</option>`).join('')}</select><span class="k">m</span></div>
+      <div class="row" style="gap:6px;margin-top:6px;align-items:center;font-size:12px"><span class="k">Colour range ±</span><select id="chLim">${[0.5, 1, 1.5, 2, 3, 5, 10].map(v => `<option${v === L ? ' selected' : ''}>${v}</option>`).join('')}</select><span class="k">m</span><select id="chSty" title="Colour classes like the usual LiDAR change legend, or a smooth ramp"><option value="class"${C.style === 'class' ? ' selected' : ''}>Classes</option><option value="smooth"${C.style === 'smooth' ? ' selected' : ''}>Smooth</option></select></div>
+      ${H.shift ? `<label style="display:flex;gap:6px;align-items:center;font-size:12px;margin-top:4px" title="The flights are offset sideways; lining them up removes change that only follows the slope direction"><input type="checkbox" id="chCo" ${C.coreg ? 'checked' : ''}>Line up the flights (${Math.abs(H.shift.E).toFixed(2)} m ${H.shift.E >= 0 ? 'E' : 'W'}, ${Math.abs(H.shift.N).toFixed(2)} m ${H.shift.N >= 0 ? 'N' : 'S'})</label>` : ''}
       <details id="chFil" style="font-size:12px;margin-top:6px"${C.openF ? ' open' : ''}><summary style="cursor:pointer" class="k">Noise filters${filtOn ? ' · on' : ''}</summary>
         <div class="row" style="gap:6px;align-items:center;margin-top:4px"><span class="k" title="Smaller changes count as none${H.lod ? ` (set from the data: ±${H.lod.toFixed(2)} m)` : ''}">Ignore changes under ±</span><input type="range" id="chThr" min="0" max="0.5" step="0.05" value="${C.thr}" style="width:64px"><span id="chThrV">${C.thr.toFixed(2)}</span><span class="k">m</span></div>
         <div class="row" style="gap:6px;align-items:center"><label style="display:flex;gap:6px;align-items:center" title="A small sideways offset between the flights looks like a big height change on steep ground"><input type="checkbox" id="chSl" ${C.slopeAware ? 'checked' : ''}>More on steep slopes</label><span class="k">±</span><select id="chHe">${[0.1, 0.15, 0.3, 0.5].map(v => `<option${v === C.hErr ? ' selected' : ''}>${v}</option>`).join('')}</select><span class="k">m</span></div>
@@ -2179,6 +2240,8 @@ const CHG = (() => {
     if (b('chThr')) b('chThr').oninput = e => { C.thr = +e.target.value; b('chThrV').textContent = C.thr.toFixed(2); clearTimeout(thrT); thrT = setTimeout(() => applyColour('chg'), 120); };
     if (b('chLim')) b('chLim').onchange = e => { C.lim = +e.target.value; applyColour('chg'); };
     if (b('chAl')) b('chAl').onchange = e => { C.align = e.target.checked; applyColour('chg'); };
+    if (b('chSty')) b('chSty').onchange = e => { C.style = e.target.value; applyColour('chg'); };
+    if (b('chCo')) b('chCo').onchange = e => { C.coreg = e.target.checked; applyColour('chg'); };
     if (b('chSm')) b('chSm').onchange = e => { C.smooth = +e.target.value; busy('Smoothing…'); setTimeout(() => { applyColour('chg'); busy(null); }, 30); };
     if (b('chSl')) b('chSl').onchange = e => { C.slopeAware = e.target.checked; applyColour('chg'); };
     if (b('chHe')) b('chHe').onchange = e => { C.hErr = +e.target.value; applyColour('chg'); };
@@ -8569,7 +8632,7 @@ const SIM = (() => {
     for (const x of [-.15, .15]) r.add(frameTube([[x, .012, -.22], [x, .02, -.1], [x, .34, 0], [x, .02, .1], [x, .012, .22]], .012, mats.black));
     const hd = cyl(.014, .3, mats.black, 10); hd.rotation.z = Math.PI / 2; hd.position.set(0, .62, 0); r.add(hd);
     for (const x of [-.15, .15]) r.add(frameTube([[x, .34, 0], [x, .5, 0], [x, .62, 0]], .012, mats.black));
-    r.userData = { hub, out: new THREE.Vector3(0, .5, .2) };
+    r.userData = { hub, out: new THREE.Vector3(0, .54, -.06) };          // cable leaves the top of the drum on the casing side: a straight run, nothing to tangle
     return r;
   }
   function siProbe() {
@@ -8610,7 +8673,7 @@ const SIM = (() => {
     for (const x of [-.75, .75]) { const h = horse(); h.position.x = x; s.add(h); }   // beams run across the pole, so the pole rests on both
     const hub = new THREE.Group(); hub.position.y = .82; s.add(hub);
     const pole = cyl(.025, 1.9, GALVM, 10); pole.rotation.z = Math.PI / 2; s.add(pole); pole.position.y = .82;
-    const PLY = M(0xd2b48c);
+    const PLY = M(0x26292c);                                // the SAA ships on a dark plastic box reel
     for (const x of [-.19, .19]) { const pl = new THREE.Mesh(new THREE.BoxGeometry(.03, .7, .7), PLY); pl.position.x = x; hub.add(pl); }   // the two square sides
     const coil = cyl(.3, .35, SAAC, 28); coil.rotation.z = Math.PI / 2; hub.add(coil);
     for (const a of [0, 1, 2, 3]) { const sp = new THREE.Mesh(new THREE.BoxGeometry(.38, .04, .04), PLY); sp.position.set(0, Math.cos(a * Math.PI / 2) * .31, Math.sin(a * Math.PI / 2) * .31); hub.add(sp); }
@@ -8644,7 +8707,7 @@ const SIM = (() => {
   const ui = document.createElement('div'); ui.id = 'simUi'; ui.className = 'hidden';
   ui.style.cssText = 'position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:40;background:rgba(14,20,25,.82);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:5px 14px;color:#e6ecef;font:12px/1.4 system-ui;backdrop-filter:blur(8px);white-space:nowrap';
   document.body.appendChild(ui);
-  const hint = document.createElement('div'); hint.id = 'simHint'; hint.className = 'hidden'; hint.style.cssText = 'position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:35;background:rgba(14,20,25,.86);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:5px 8px 5px 14px;color:#e6ecef;font:13px system-ui;display:flex;gap:8px;align-items:center';
+  const hint = document.createElement('div'); hint.id = 'simHint'; hint.className = 'hidden'; // styled in CSS: a small card beside the instrument with one row per action
   document.body.appendChild(hint);
   hint.onclick = e => { const b = e.target.closest('button'); if (!b || !hintO) return; b.blur(); start(hintO, b.dataset.k); };
   let ac = null, osc = null, gain = null;
@@ -8702,7 +8765,7 @@ const SIM = (() => {
       const [rx, rz] = rotY(0, .4, th); s.reel.position.set(cx + rx, ch.root.position.y + .5, cz + rz);   // held in front, at the waist
       s.wat = 3.0; s.phase = 'lower';
     } else if (kind === 'si') {
-      s.reel = siReel(); s.reel.rotation.y = th; g.add(s.reel); const [rx, rz] = rotY(-.2, 1.25, th); s.reel.position.set(cx + rx, gyAt(P, cx + rx, cz + rz), cz + rz);
+      s.reel = siReel(); s.reel.rotation.y = th; g.add(s.reel); const [rx, rz] = rotY(.2, 1.15, th); s.reel.position.set(cx + rx, gyAt(P, cx + rx, cz + rz), cz + rz);   // straight ahead, just past the casing
       s.probe = siProbe(); s.probe.rotation.y = Math.PI / 4; g.add(s.probe);
       const [qx, qz] = rotY(.6, .3, th); s.coil = new THREE.Group(); s.coil.position.set(cx + qx, gyAt(P, cx + qx, cz + qz), cz + qz); g.add(s.coil);
       s.tab = tablet(); ch.armL.add(s.tab); s.bottom = 5; s.d = -.5; s.phase = 'insert';
@@ -8783,12 +8846,19 @@ const SIM = (() => {
   let hintT = 0;
   function frame(dt) {
     if (!S.on) {
+      if (hintO && hintO.m) {                                   // the card sits beside the instrument, about head height
+        const v = hintO.m.root.position.clone(); v.y += 1.1 * vex; v.project(camera); const r = renderer.domElement.getBoundingClientRect();
+        const on = v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1, x = r.left + (v.x + 1) / 2 * r.width + 22, y = r.top + (1 - v.y) / 2 * r.height - 26;
+        hint.style.transform = on ? `translate(${Math.min(x, innerWidth - 200).toFixed(0)}px, ${Math.max(70, Math.min(y, innerHeight - 140)).toFixed(0)}px)` : `translate(${(innerWidth / 2 - 90).toFixed(0)}px, ${(innerHeight - 190).toFixed(0)}px)`;
+      }
       if ((hintT -= dt) > 0) return; hintT = .2;
       const o = INSTR.stations.length ? nearest() : null;
       if (o !== hintO) {
         hintO = o; hint.classList.toggle('hidden', !o);
-        if (o) hint.innerHTML = kindOf(o) === 'wl' ? `<span><b>E</b> water level reading · ${esc(lbl(o))}</span>`
-          : `<span>${esc(lbl(o))}</span><button type="button" data-k="si" class="pill"><b>E</b> Read SI</button><button type="button" data-k="saa" class="pill"><b>I</b> Install SAA</button>`;
+        const pad = PAD.idx != null;
+        if (o) hint.innerHTML = `<div class="hd"><b>${esc(lbl(o))}</b><span>${kindOf(o) === 'wl' ? 'Standpipe' : 'Inclinometer'}</span></div>` + (kindOf(o) === 'wl'
+          ? `<button type="button" data-k="wl" class="act"><kbd>${pad ? 'A' : 'E'}</kbd>Take a water level</button>`
+          : `<button type="button" data-k="si" class="act"><kbd>${pad ? 'A' : 'E'}</kbd>Read the SI</button><button type="button" data-k="saa" class="act"><kbd>I</kbd>Install an SAA</button>`);
       }
       return;
     }
@@ -8840,7 +8910,7 @@ const SIM = (() => {
     else if (s.phase === 'turn') { s.wt += dt; s.probe.rotation.y = Math.PI / 4 + Math.PI * Math.min(1, s.wt / 1.4); if (s.wt > 1.8) { s.phase = 'insert'; s.wt = 0; } }   // second pass: probe turned 180°
     else if (s.phase === 'done') { s.wt += dt; if (s.wt > 1.2) return stop(); }
     s.look = Math.max(0, s.look - dt / 1.1);
-    s.reel.userData.hub.rotation.x = -Math.min(Math.max(s.d, 0), s.bottom) * 2;
+    s.reel.userData.hub.rotation.x = -Math.min(Math.max(s.d, 0), s.bottom) * 2;   // top of the drum turns toward the casing (−z) as cable pays out
     const pulled = s.pass === 2 || ['survey', 'out', 'done', 'turn'].includes(s.phase) ? s.bottom - Math.max(s.d, 0) : 0;   // the second pass goes back down off the coil
     if (Math.abs(pulled - s.coilBuilt) > .02) { buildCoil(pulled); s.coilBuilt = pulled; }
     const ins = s.d < 0 || s.phase === 'turn', w = Math.sin(s.t * 9);
@@ -8851,8 +8921,8 @@ const SIM = (() => {
     s.tab.visible = !ins && !feed;
     const hR = handIn(C.armR), hL = handIn(C.armL), from = pulled > 0 ? coilTop() : s.reel.localToWorld(A.copy(s.reel.userData.out)).sub(g.position);
     s.probe.visible = ins;
-    if (ins) { const mid = hR.clone().add(hL).multiplyScalar(.5), k = Math.min(1, -s.d / .5); s.probe.position.set(mid.x * k, s.top - s.d, mid.z * k); sag(s.line, from, mid, .35); seg(s.line2, mid, B.set(s.probe.position.x, s.top - s.d + .72, s.probe.position.z), s.line2.userData.r); }
-    else { sag(s.line, from, hR, .35); seg(s.line2, hR, B.set(0, s.top + .02, 0), s.line2.userData.r); }
+    if (ins) { const mid = hR.clone().add(hL).multiplyScalar(.5), k = Math.min(1, -s.d / .5); s.probe.position.set(mid.x * k, s.top - s.d, mid.z * k); sag(s.line, from, mid, .08); seg(s.line2, mid, B.set(s.probe.position.x, s.top - s.d + .72, s.probe.position.z), s.line2.userData.r); }
+    else { sag(s.line, from, hR, .08); seg(s.line2, hR, B.set(0, s.top + .02, 0), s.line2.userData.r); }
   }
   // SAA install, about a minute: reel on the sawhorse, feed it down, compression test, green cap, then the station
   // goes up in quick cartoon cuts (puff of smoke, crew somewhere else with a hammer, the part pops in)
@@ -8869,7 +8939,7 @@ const SIM = (() => {
       const p = Math.max(0, Math.sin((t - 26) * 3.2)); C.armR.rotation.set(-.55 - .2 * p, 0, .05); C.armL.rotation.set(-.55 - .2 * p, 0, -.25); C.upper.rotation.x = .35 * p; C.head.rotation.x = .5;
       s.line.visible = false; seg(s.line2, B.set(0, s.top + .35 - .08 * p, 0), A.set(0, s.top, 0), .02); s.line2.visible = true;
     } else if (t < 36) {                                   // green cap drops on and twists
-      s.line2.visible = false; s.green.visible = true; const u = Math.min(1, (t - 32) / 1.4); s.green.position.y = s.top + .9 - .87 * (u * u); s.green.rotation.y = u * 3;
+      s.line2.visible = false; s.green.visible = true; const u = Math.min(1, (t - 32) / 1.4); s.green.position.y = s.top + .9 - .87 * (u * u); s.green.rotation.y = u * 3; s.capRing.visible = u < .97;   // the cap seats over the collar
       if (u >= 1 && !s.capped) { s.capped = true; tone(420, .08, 'triangle'); } C.armR.rotation.set(-1.1, 0, .05); C.armL.rotation.set(-.4, 0, -.2);
     } else {                                               // the build: one part every ~4.5 s
       const k = Math.min(s.build.steps.length - 1, Math.floor((t - 36) / 4.5)), lt = (t - 36) - k * 4.5;
