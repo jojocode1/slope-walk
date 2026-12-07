@@ -291,6 +291,8 @@
   .pnl hr{border:0;border-top:1px solid rgba(255,255,255,.08);margin:8px 0}
   .pnl #sitesSec{min-height:0;max-height:none}
   .pnl #siteList{max-height:46vh}
+  .listFold{display:inline-flex;align-items:center;gap:5px;padding:3px 9px!important;border-radius:999px;font-size:11px;text-transform:none;letter-spacing:0;color:#cfd8dc} .listFold svg{transition:transform .2s}
+  #p_sites.listMin .listFold svg{transform:rotate(180deg)} #p_sites.listMin #siteList,#p_sites.listMin #pinList,#p_sites.listMin #inList,#p_sites.listMin #inQ{display:none!important}
   .pnl button.primary{background:var(--acc);color:#1a1205}
   #fpanel{position:fixed;z-index:24;top:calc(76px + env(safe-area-inset-top));left:calc(14px + env(safe-area-inset-left));display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
   #fpanel > *{pointer-events:auto}
@@ -511,9 +513,9 @@
   .skIco{transition:color .4s;filter:drop-shadow(0 0 6px color-mix(in srgb,currentColor 45%,transparent))}
   .skCol{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 10px 8px} .skCol + .skCol{border-left:1px solid var(--line)} .skCol > .k{align-self:flex-start;font-size:11px}
   .skIco{width:58px;height:58px;color:#eef2f4;margin:2px 0 -2px}
-  .skNav{display:flex;align-items:center;justify-content:space-between;width:100%} .skNav button{width:28px;height:28px;padding:0;border-radius:50%;border:0;background:none;color:var(--mute);font-size:18px;line-height:1} .skNav button:hover{background:rgba(255,255,255,.1);color:#fff}
+  .skNav{display:flex;align-items:center;justify-content:space-between;width:100%} .skNav button{flex:none;width:28px;height:28px;min-width:0;padding:0!important;display:grid;place-items:center;border-radius:50%;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:#dfe6ea;line-height:0} .skNav button svg{display:block} .skNav button:hover{background:rgba(255,255,255,.1);color:#fff}
   .skLbl{font-weight:600;font-size:14px;white-space:nowrap}
-  body.lidarMap #mapWrap .leaflet-tile-pane{opacity:0} body.lidarMap #mapWrap .leaflet-container{background:#1b2025}
+  #mapWrap .leaflet-tile-pane{transition:opacity .25s} body.lidarMap #mapWrap .leaflet-tile-pane{opacity:0} body.lidarMap #mapWrap .leaflet-container{background:#1b2025}
   #m2dOv{opacity:.75}
   /* cleanup pass: vehicle menu, map switch, tucked buttons, tile info inside the readout */
   #tWx,#tCrew,#map2dBtn{display:none!important} body.mp-guest #tCrew{display:inline-flex!important}
@@ -2550,7 +2552,7 @@ const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
 const ESRI_ATTR = 'Tiles &copy; Esri — Esri, Maxar, Earthstar Geographics, GIS User Community';
 const ll = (E, N) => { const [lon, lat] = toLL.forward([E, N]); return [lat, lon]; };
 const utm = (lat, lon) => toLL.inverse([lon, lat]);
-const map = L.map('map', { preferCanvas: true, zoomControl: false, attributionControl: true, worldCopyJump: false })
+const map = L.map('map', { preferCanvas: true, zoomControl: false, attributionControl: true, worldCopyJump: false, zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 110, wheelDebounceTime: 25 })
   .setView([56.5, -112.5], 6);
 L.control.zoom({ position: 'bottomright' }).addTo(map);
 const BASE = {
@@ -2585,7 +2587,7 @@ const sqLatLngs = (E, N, R) => [ll(E - R, N - R), ll(E + R, N - R), ll(E + R, N 
 function drawCoverage() {
   covLayer.clearLayers();
   if (!INDEX) return;
-  const fill = { stroke: false, fillColor: '#4fd1c5', fillOpacity: typeof LMAP !== 'undefined' && LMAP.on ? 0 : 0.16, interactive: false };   // no tint over the LiDAR map
+  const fill = { stroke: false, fillColor: '#4fd1c5', fillOpacity: 0.16, interactive: false };
   const key = (x, y) => Math.round(x) + ',' + Math.round(y);
   const have = new Set(INDEX.tiles.map(t => key(t.x0, t.y0)));
   const segs = [];
@@ -2646,15 +2648,7 @@ function showLoadedOnMap() {
   if (!map.getBounds().contains(b) || map.getZoom() < 11) map.fitBounds(b.pad(1.5), { maxZoom: 15 });
 }
 
-// hover square = what a click will load
-map.on('mousemove', e => {
-  if (!INDEX) return;
-  const [E, N] = utm(e.latlng.lat, e.latlng.lng), R = +$('radius').value;
-  const has = tilesIn(E - R, N - R, E + R, N + R).length > 0;
-  hoverSq.setLatLngs(sqLatLngs(E, N, R)).setStyle({ color: has ? '#ffffff' : '#7a8a94', dashArray: has ? '4 5' : '2 6' });
-  if (!map.hasLayer(hoverSq)) hoverSq.addTo(map);
-});
-map.on('mouseout', () => map.removeLayer(hoverSq));
+// (no square follows the pointer: click drops the pin and its square; double-click or Load around view loads)
 // pick a spot: click drops the white pin with the square it will load (drag the pin to adjust); Load on the pin (or
 // click the pin, or double-click the map) loads it, with the size next to it. Dragging the map still pans.
 const PIN = (() => {
@@ -3759,8 +3753,8 @@ function makeSurveyPin() {
 function makeSAA() {
   const root = new THREE.Group(), PX = .8, EW = .4, EH = .5, ED = .2, EY = 1.35, EX = PX - .27, EZ = -.06 - ED / 2, front = EZ - ED / 2;
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
-  root.add(mesh(cached('inSAA8', () => mergeGeometries([
-    cyl(.08, .55, 0, .26, 0, '#8e9498', 16), cyl(.095, .1, 0, .58, 0, '#2f8f3a', 16), cyl(.06, .015, 0, .635, 0, '#3aa846', 16),          // casing + green cap
+  root.add(mesh(cached('inSAA9', () => mergeGeometries([
+    cyl(.085, .92, 0, .44, 0, RED, 16), cyl(.1, .1, 0, .95, 0, '#2f8f3a', 16), cyl(.06, .015, 0, 1.005, 0, '#3aa846', 16),          // the SI's red casing, now with the SAA's green cap
     cyl(.03, 3.0, PX, 1.5, 0, GALV, 12), cyl(.034, .04, PX, 3.0, 0, '#8d969b', 12),                                                        // pole
     cyl(.012, .75, PX, 3.42, 0, '#7d8489', 8), cyl(.022, .14, PX, 3.08, 0, '#b9bec2', 8),                                                   // whip antenna + clamp
     paintGeo(new THREE.BoxGeometry(.06, .05, .05).translate(PX, EY + .2, -.04), '#b9bec2'), paintGeo(new THREE.BoxGeometry(.06, .05, .05).translate(PX, EY - .2, -.04), '#b9bec2'),   // pole clamps
@@ -6752,7 +6746,18 @@ const LAYOUT = (() => {
   const cmp = h('div', { class: 'sec', id: 'cmpSec' }, `<h3>Compare</h3><div class="row"><button type="button" id="cmpFolder">Second LiDAR folder</button><button type="button" id="cmpFiles">Files</button></div><div class="stat">Load an area first. Red = ground gained, blue = lost.</div>`);
   pL.appendChild(cmp);
   const cmpGo = kind => { if (!T) return toast('Load an area first, then compare', 1800); LAYOUT.close?.(); $('colour').value = 'chg'; CHG.pick(kind); };
-  $('cmpFolder').onclick = e => { e.currentTarget.blur(); cmpGo('dir'); }; $('cmpFiles').onclick = e => { e.currentTarget.blur(); cmpGo('files'); };
+  // once a second set is in, the section says what it is and offers Show / Remove instead of asking for it again
+  const cmpPaint = () => {
+    const has = CHG.files && CHG.files.length;
+    cmp.innerHTML = has ? `<h3>Compare</h3><div class="stat" style="margin:0 0 8px"><b style="color:#e6ecef">${esc(CHG.name || 'Second LiDAR')}</b> · ${CHG.files.length} tile${CHG.files.length > 1 ? 's' : ''} loaded for comparison</div><div class="row"><button type="button" id="cmpShow">Show change</button><button type="button" id="cmpRm">Remove</button></div>`
+      : `<h3>Compare</h3><div class="row"><button type="button" id="cmpFolder">Second LiDAR folder</button><button type="button" id="cmpFiles">Files</button></div><div class="stat">${T ? 'Pick the other year’s tiles.' : 'Load an area first.'} Red = ground gained, blue = lost.</div>`;
+    const q = id => cmp.querySelector('#' + id);
+    if (has) {
+      q('cmpShow').onclick = () => { LAYOUT.close?.(); if (!T) return toast('Load an area first', 1500); $('colour').value = 'chg'; $('colour').dispatchEvent(new Event('change')); };
+      q('cmpRm').onclick = () => { CHG.files.length = 0; CHG.name = ''; if (T) T.CH = null; if ($('colour').value === 'chg') { $('colour').value = 'hill'; $('colour').dispatchEvent(new Event('change')); } cmpPaint(); toast('Comparison removed', 1200); };
+    } else { q('cmpFolder').onclick = e => { e.currentTarget.blur(); cmpGo('dir'); }; q('cmpFiles').onclick = e => { e.currentTarget.blur(); cmpGo('files'); }; }
+  };
+  cmpPaint(); bL.addEventListener('click', cmpPaint);
   const pV = pnl('view', bV, 'View');
   pV.appendChild($('colour').parentElement); pV.appendChild($('sunGrp'));
   for (const id of ['contours', 'vex', 'detail']) pV.appendChild($(id).closest('.group'));
@@ -6782,8 +6787,8 @@ const LAYOUT = (() => {
     const TIMES = [['night', 'Night'], ['dawn', 'Sunrise'], ['morning', 'Morning'], ['day', 'Daytime'], ['sunset', 'Sunset']];
     const WX = [['clear', 'Clear skies'], ['cloudy', 'Cloudy'], ['rain', 'Gentle rain'], ['storm', 'Downpour'], ['snow', 'Light snow'], ['blizzard', 'Snowstorm']];
     const card = h('div', { class: 'skyCard' }, `
-      <div class="skCol" data-c="t"><div class="k">Time of day</div><svg class="skIco" viewBox="0 0 48 48"></svg><div class="skNav"><button type="button" data-d="-1" aria-label="Earlier">‹</button><span class="skLbl"></span><button type="button" data-d="1" aria-label="Later">›</button></div></div>
-      <div class="skCol" data-c="w"><div class="k">Weather</div><svg class="skIco" viewBox="0 0 48 48"></svg><div class="skNav"><button type="button" data-d="-1" aria-label="Previous">‹</button><span class="skLbl"></span><button type="button" data-d="1" aria-label="Next">›</button></div></div>`);
+      <div class="skCol" data-c="t"><div class="k">Time of day</div><svg class="skIco" viewBox="0 0 48 48"></svg><div class="skNav"><button type="button" data-d="-1" aria-label="Earlier"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M8.5 3 4.5 7l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span class="skLbl"></span><button type="button" data-d="1" aria-label="Later"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M5.5 3l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+      <div class="skCol" data-c="w"><div class="k">Weather</div><svg class="skIco" viewBox="0 0 48 48"></svg><div class="skNav"><button type="button" data-d="-1" aria-label="Previous"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M8.5 3 4.5 7l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span class="skLbl"></span><button type="button" data-d="1" aria-label="Next"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M5.5 3l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>`);
     let ti = 3, wi = 0; const drain = true;                  // rain always shows the drainage (flow lines, ponds)
     const TC = { night: '#b9c4ff', dawn: '#ffb3a8', morning: '#ffd27a', day: '#ffdf5e', sunset: '#ff9a5c' }, WC = { clear: '#ffdf5e', cloudy: '#dfe6ec', rain: '#7cc4ff', storm: '#5aa0ff', snow: '#e8f4ff', blizzard: '#cfe6ff' };
     // the times come from the real sun for this site and date
@@ -6796,7 +6801,9 @@ const LAYOUT = (() => {
     }
     function minuteFor(k) { const s = sunTimes(); return { night: (s.set + 180) % 1440, dawn: s.rise + 10, morning: Math.min(s.noon - 60, s.rise + 120), day: s.noon, sunset: Math.max(s.rise + 60, s.set - 20) }[k]; }
     function setTime(i) {
-      ti = (i + TIMES.length) % TIMES.length; if (!TOD.on) $('todBtn').click();
+      ti = (i + TIMES.length) % TIMES.length;
+      if (TIMES[ti][0] === 'day') { if (TOD.on) $('todBtn').click(); paint(); return; }   // Daytime is the plain, even light (time of day off)
+      if (!TOD.on) $('todBtn').click();
       const mm = Math.round(minuteFor(TIMES[ti][0]) / 5) * 5; $('tod').value = mm; $('tod').dispatchEvent(new Event('input')); paint();
     }
     function setWx(i, quiet) {
@@ -6829,6 +6836,13 @@ const LAYOUT = (() => {
   }
   pW.remove(); bW.style.display = 'none';
   const pS = pnl('sites', bS, 'Sites'); pS.appendChild($('sitesSec'));
+  {   // fold the long lists away (sites, pins, instruments) and keep just the tabs and filters
+    const hd = pS.querySelector('h4'); hd.style.cssText = 'display:flex;align-items:center;justify-content:space-between';
+    const fb = h('button', { type: 'button', class: 'listFold', title: 'Hide the list', 'aria-label': 'Hide the list' }, '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 9l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Hide list</span>');
+    const setF = v => { pS.classList.toggle('listMin', v); fb.querySelector('span').textContent = v ? 'Show list' : 'Hide list'; fb.title = v ? 'Show the list' : 'Hide the list'; try { localStorage.setItem('sw.listMin', v ? '1' : ''); } catch (e) { } };
+    fb.onclick = e => { e.currentTarget.blur(); setF(!pS.classList.contains('listMin')); }; hd.appendChild(fb);
+    try { if (localStorage.getItem('sw.listMin')) setF(true); } catch (e) { }
+  }
   const pP = pnl('mp', bP, 'Multiplayer'); pP.appendChild($('mpSec'));
   pnl('photos', bPh, 'Photos');                                    // filled by PHOTOS
   pnl('crew', bC, 'Crew');                                         // filled by MYCREW
@@ -6871,7 +6885,12 @@ const LAYOUT = (() => {
   function head2d(v) { if (v) { head.classList.add('in2d'); document.body.appendChild(head); } else { head.classList.remove('in2d'); ov.appendChild(head); } }
   ov.appendChild($('mapWrap')); ov.appendChild(head); document.body.appendChild(ov);
   const tb0 = toggleBig;
-  toggleBig = on => { if (body.classList.contains('mp-guest')) return; const was = body.classList.contains('bigmap'); tb0(on); const o = body.classList.contains('bigmap'); bM.classList.toggle('open', o); if (o) close(); if (o && !was) setTimeout(() => { PIN.here(); LMAP.photos(); if (mapPref === 'lidar' && T && !MP.active && !LMAP.on) { LMAP.setOn(true); sw(); } }, 80); };
+  toggleBig = on => { if (body.classList.contains('mp-guest')) return; const was = body.classList.contains('bigmap'); tb0(on); const o = body.classList.contains('bigmap'); bM.classList.toggle('open', o); if (o) close(); if (o && !was && T) {   // open on the loaded area without a fly-in: keep your last view if the area is in it at a useful size
+      map.invalidateSize(false); const lb = L.latLngBounds([ll(T.x0, T.y0), ll(T.x1, T.y1)]), vb = map.getBounds();
+      const frac = ((lb.getEast() - lb.getWest()) * (lb.getNorth() - lb.getSouth())) / Math.max(1e-12, (vb.getEast() - vb.getWest()) * (vb.getNorth() - vb.getSouth()));
+      if (!vb.pad(-0.1).contains(lb.getCenter()) || frac < 0.04) map.fitBounds(lb.pad(0.9), { animate: false });
+    }
+    if (o && !was) setTimeout(() => { PIN.here(); LMAP.photos(); if (mapPref === 'lidar' && T && !MP.active && !LMAP.on) { LMAP.setOn(true); sw(); } }, 80); };
   let mapPref = 'sat'; try { mapPref = localStorage.getItem('sw.mapPref') === 'lidar' ? 'lidar' : 'sat'; } catch (e) { }
   function openMap(kind) {
     kind = kind || mapPref;                                    // the Map button reopens whichever map you used last
@@ -7230,7 +7249,7 @@ const MYCREW = (() => {
     <div class="crow2"><span class="clab">Character</span>${grid('meBody', [['m', 'Male'], ['f', 'Female']], ME.b, 2)}</div>
     <div class="crow2"><span class="clab">View <kbd>V</kbd></span>${grid('tpSeg', [[0, '1st person'], [1, '3rd person']], tp ? 1 : 0, 2)}</div>
     <div class="clab">Vehicles</div>
-    <div class="cveh"><span class="cgo" style="visibility:hidden"></span>${grid('meTow', [[1, 'Trailer with Argo'], [0, 'No trailer']], ME.tow ? 1 : 0, 2)}</div>
+    <div class="crow2"><span class="clab">Truck tows</span>${grid('meTow', [[1, 'Argo trailer'], [0, 'Nothing']], ME.tow ? 1 : 0, 2)}</div>
     ${[['truck', 'Truck'], ['argo', 'Argo'], ['heli', 'Heli']].map(([k, l]) => `<div class="cveh"><button type="button" class="cgo${k === 'heli' ? '' : ''}" data-go="${k}" title="${k === 'heli' ? 'Fly the helicopter' : 'Drive the ' + l}">${l}</button><div class="paintSw" data-k="${k}">${PAL[k].map(h => `<button type="button" data-h="${h}" style="background:${h}" aria-label="${l} paint ${h}" class="${h === ME.paint[k] ? 'on' : ''}"></button>`).join('')}</div></div>`).join('')}
     <div class="cnote">Saved in this browser.</div>`);
   const mark = (id, v) => document.querySelectorAll(`#${id} button`).forEach(b => b.classList.toggle('on', b.dataset.v === String(v)));
@@ -8633,7 +8652,7 @@ const SIM = (() => {
     for (const x of [-.15, .15]) r.add(frameTube([[x, .012, -.22], [x, .02, -.1], [x, .34, 0], [x, .02, .1], [x, .012, .22]], .012, mats.black));
     const hd = cyl(.014, .3, mats.black, 10); hd.rotation.z = Math.PI / 2; hd.position.set(0, .62, 0); r.add(hd);
     for (const x of [-.15, .15]) r.add(frameTube([[x, .34, 0], [x, .5, 0], [x, .62, 0]], .012, mats.black));
-    r.userData = { hub, out: new THREE.Vector3(0, .54, -.06) };          // cable leaves the top of the drum on the casing side: a straight run, nothing to tangle
+    r.userData = { hub, out: new THREE.Vector3(0, .5, -.12) };          // cable leaves the top of the drum on the casing side: a straight run, nothing to tangle
     return r;
   }
   function siProbe() {
@@ -8839,6 +8858,13 @@ const SIM = (() => {
     if (m.geometry !== UNIT) m.geometry.dispose(); m.geometry = new THREE.TubeGeometry(c, 18, m.userData.r, 5, false);
     m.position.set(0, 0, 0); m.quaternion.identity(); m.scale.set(1, 1, 1);
   }
+  // a cord hanging off something held up: it drops first, then eases across into the reel (cubic, gravity-ish)
+  function hang(m, a, b) {
+    const drop = Math.max(.05, a.y - b.y), hx = b.x - a.x, hz = b.z - a.z;
+    const c = new THREE.CubicBezierCurve3(a.clone(), new THREE.Vector3(a.x + hx * .12, a.y - drop * .55, a.z + hz * .12), new THREE.Vector3(b.x - hx * .38, b.y + drop * .04, b.z - hz * .38), b.clone());
+    if (m.geometry !== UNIT) m.geometry.dispose(); m.geometry = new THREE.TubeGeometry(c, 24, m.userData.r, 5, false);
+    m.position.set(0, 0, 0); m.quaternion.identity(); m.scale.set(1, 1, 1);
+  }
   const handIn = arm => g.worldToLocal(arm.localToWorld(HW.copy(HAND))).clone();
   const sm = (a, b, k) => a + (b - a) * Math.max(0, Math.min(1, k));
   function moveCrew(x, z, face) { const s = st; s.ch.root.position.set(x, gyAt(s.P, x, z), z); s.ch.root.rotation.y = face; }
@@ -8922,8 +8948,8 @@ const SIM = (() => {
     s.tab.visible = !ins && !feed;
     const hR = handIn(C.armR), hL = handIn(C.armL), from = pulled > 0 ? coilTop() : s.reel.localToWorld(A.copy(s.reel.userData.out)).sub(g.position);
     s.probe.visible = ins;
-    if (ins) { const mid = hR.clone().add(hL).multiplyScalar(.5), k = Math.min(1, -s.d / .5); s.probe.position.set(mid.x * k, s.top - s.d, mid.z * k); sag(s.line, from, mid, .08); seg(s.line2, mid, B.set(s.probe.position.x, s.top - s.d + .72, s.probe.position.z), s.line2.userData.r); }
-    else { sag(s.line, from, hR, .08); seg(s.line2, hR, B.set(0, s.top + .02, 0), s.line2.userData.r); }
+    if (ins) { const mid = hR.clone().add(hL).multiplyScalar(.5), k = Math.min(1, -s.d / .5); s.probe.position.set(mid.x * k, s.top - s.d, mid.z * k); hang(s.line, B.set(s.probe.position.x, s.top - s.d + .72, s.probe.position.z), from); s.line2.visible = false; }   // cord straight off the top of the probe, hanging down to the reel
+    else { hang(s.line, hR, from); seg(s.line2, hR, B.set(0, s.top + .02, 0), s.line2.userData.r); s.line2.visible = true; }
   }
   // SAA install, about a minute: reel on the sawhorse, feed it down, compression test, green cap, then the station
   // goes up in quick cartoon cuts (puff of smoke, crew somewhere else with a hammer, the part pops in)
@@ -9068,13 +9094,16 @@ addEventListener('mousemove', e => {
 //  per-tile affine transform from UTM to the screen, so grid convergence is honoured. Photos show as small dots.
 // ======================================================================
 const LMAP = (() => {
-  let on = false, loaded = null, building = false, pane = null, cv = null, ctx = null, phL = null, phFor = null;
+  let on = false, loaded = null, building = false, pane = null, cv = null, ctx = null, phL = null, phFor = null, zooming = false;
   const srcs = new Map();
   function mount() {
     if (pane) return;
     pane = map.createPane('lidarPane'); pane.style.zIndex = 250; pane.style.pointerEvents = 'none';
-    cv = document.createElement('canvas'); cv.id = 'lmapCv'; cv.style.position = 'absolute'; pane.appendChild(cv); ctx = cv.getContext('2d');
-    map.on('move zoom resize viewreset', redraw); map.on('moveend', () => on && gather());
+    cv = document.createElement('canvas'); cv.id = 'lmapCv'; cv.className = 'leaflet-zoom-animated'; cv.style.cssText = 'position:absolute;opacity:0;transition:opacity .25s'; pane.appendChild(cv); ctx = cv.getContext('2d');
+    // during a zoom the tiles scale with a CSS animation; scale the LiDAR canvas the same way, then redraw sharp at the end
+    map.on('zoomanim', e => { if (!on) return; zooming = true; const sc = map.getZoomScale(e.zoom, map.getZoom()), off = map._latLngToNewLayerPoint(map.containerPointToLatLng([0, 0]), e.zoom, e.center); L.DomUtil.setTransform(cv, off, sc); });
+    map.on('zoomend', () => { zooming = false; redraw(); });
+    map.on('move resize viewreset', () => { if (!zooming) redraw(); }); map.on('moveend', () => on && gather());
   }
   async function gather() {
     if (!T || building) return; building = true;
@@ -9121,7 +9150,8 @@ const LMAP = (() => {
   let mt = 0; const redraw = () => { if (!on) return; cancelAnimationFrame(mt); mt = requestAnimationFrame(draw); };
   function setOn(v) {
     if (v && !T) { toast('Load an area first', 1500); return; }
-    mount(); const was = on; on = v; cv.style.display = v ? '' : 'none'; document.body.classList.toggle('lidarMap', v); if (was !== v) drawCoverage();
+    mount(); on = v; cv.style.opacity = v ? '1' : '0'; document.body.classList.toggle('lidarMap', v);
+    if (v) map.removeLayer(covLayer); else if (!map.hasLayer(covLayer)) covLayer.addTo(map);   // the LiDAR itself shows the coverage: no outlines
     if (v) { draw(); gather().catch(e => console.warn('lidar map', e)); setTimeout(redraw, 300); }
   }
   return { setOn, photos, get on() { return on; }, get n() { return srcs.size; }, get busy() { return building; }, refresh: () => { loaded = null; if (on) gather(); } };
