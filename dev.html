@@ -496,6 +496,21 @@
   #ctrlDlg .crow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 0} #ctrlDlg .crow input[type=range]{flex:1;max-width:200px} #ctrlDlg .crow .v{width:44px;text-align:right;color:var(--mute)}
   #ctrlDlg .csub{margin:10px 0 4px;font-weight:600} #ctrlDlg .cgrid{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center}
   #ctrlDlg .kb{min-width:110px;font-variant-numeric:tabular-nums} #ctrlDlg .kb.wait{border-color:#4fd1c5;color:#4fd1c5} #ctrlDlg .cft{display:flex;justify-content:space-between;margin-top:12px}
+  .skyCard{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:linear-gradient(160deg,rgba(80,110,90,.18),rgba(20,30,28,.25));margin:4px 0 6px}
+  .skyCard.dark{background:linear-gradient(160deg,rgba(40,50,80,.25),rgba(10,14,24,.35))}
+  .skCol{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 10px 8px} .skCol + .skCol{border-left:1px solid var(--line)} .skCol > .k{align-self:flex-start;font-size:11px}
+  .skIco{width:58px;height:58px;color:#eef2f4;margin:2px 0 -2px}
+  .skNav{display:flex;align-items:center;justify-content:space-between;width:100%} .skNav button{width:28px;height:28px;padding:0;border-radius:50%;border:0;background:none;color:var(--mute);font-size:18px;line-height:1} .skNav button:hover{background:rgba(255,255,255,.1);color:#fff}
+  .skLbl{font-weight:600;font-size:14px;white-space:nowrap}
+  .skTog{display:flex;align-items:center;justify-content:space-between;width:100%;font-size:11px;color:var(--mute);cursor:pointer} .skTog input{display:none} .skTog i{width:26px;height:14px;border-radius:9px;background:rgba(255,255,255,.18);position:relative;transition:background .2s}
+  .skTog i::after{content:'';position:absolute;left:2px;top:2px;width:10px;height:10px;border-radius:50%;background:#fff;transition:left .2s} .skTog input:checked + i{background:#4fd1c5} .skTog input:checked + i::after{left:14px}
+  .skMore{margin-top:2px} .skMore summary{cursor:pointer;padding:4px 0}
+  #cmpWrap{position:absolute;inset:0;z-index:450;pointer-events:none} #cmpWrap.hidden{display:none} #cmpCv{position:absolute;inset:0}
+  #cmpLine{position:absolute;inset:0;overflow:visible} #cmpLine path{fill:none;stroke:#fff;stroke-width:2;filter:drop-shadow(0 0 2px rgba(0,0,0,.6))}
+  #cmpGrip{position:absolute;top:0;bottom:0;width:44px;margin-left:-22px;pointer-events:auto;cursor:ew-resize;display:flex;align-items:center;justify-content:center;touch-action:none}
+  .cmpKnob{width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.95);color:#1d2a31;display:grid;place-items:center;box-shadow:0 2px 10px rgba(0,0,0,.35);transition:transform .15s}
+  #cmpGrip[data-held="1"] .cmpKnob{transform:scale(1.12)}
+  .cmpTag{position:absolute;bottom:54px;left:14px;padding:3px 10px;border-radius:999px;background:rgba(14,20,25,.78);color:#fff;font:600 12px system-ui;transition:opacity .15s} .cmpTag.r{left:auto;right:14px} .cmpTag[data-off="1"]{opacity:0}
   #m2dOv{opacity:.75}
   /* cleanup pass: vehicle menu, map switch, tucked buttons, tile info inside the readout */
   #tWx,#tCrew,#map2dBtn{display:none!important} body.mp-guest #tCrew{display:inline-flex!important}
@@ -659,9 +674,9 @@
   <div class="sec" id="lidarSec">
     <h3>LiDAR tiles</h3>
     <div class="row">
-      <button class="primary" id="openFolder">Open folder…</button>
+      <button class="primary" id="openFolder">Open folder</button>
       <button id="reopen" class="hidden"></button>
-      <button id="openFiles" title="Open individual GeoTIFF files">Files…</button>
+      <button id="openFiles" title="Open individual GeoTIFF files">Files</button>
     </div>
     <div class="stat" id="idxStat">No folder indexed</div>
   </div>
@@ -729,7 +744,7 @@
   <div class="sec" id="sitesSec">
     <h3>Sites</h3>
     <div class="row">
-      <button id="openKmz">Load KMZ / KML…</button>
+      <button id="openKmz">Load KMZ / KML</button>
       <button id="clearKmz" class="hidden" title="Remove sites">Clear</button>
     </div>
     <div class="stat" id="kmzStat">No sites loaded</div>
@@ -1802,7 +1817,7 @@ function makeTexture(kind) {
     let r, g, b;
     if (kind === 'hill' || (kind === 'chg' && !CHd)) { const v = 75 + 180 * hs; r = v; g = v * 0.99; b = v * 0.96; }
     else if (kind === 'chg') {
-      // diverging over a pale hillshade: red = ground lost (cut, erosion, slumping out), blue = ground gained (fill, deposit, bulge)
+      // diverging over a pale hillshade: red = ground gained (fill, deposit, bulge), blue = ground lost (cut, erosion, slumping out)
       const d = CHd[i] * cSg, v = 70 + 170 * hs, ad = Math.abs(d);
       r = v; g = v * 0.99; b = v * 0.97;
       if (d === d && ad > cThr * 0.5) {
@@ -1930,11 +1945,11 @@ function buildMesh() {
 // Grid textures use uv channel 0, imagery uses channel 1 ('uv1'), so nothing is re-uploaded on a switch.
 let colourReq = 0;
 function setMap(tex) { if (mesh.material.map !== tex) { mesh.material.map = tex; mesh.material.needsUpdate = true; } kick(); }
-// diverging ramps (light → saturated), like a DEM-of-difference: red = lower now (lost), blue = higher now (gained)
-const CHG_LOSS = t => [250 - 70 * t, 205 - 185 * t, 170 - 150 * t], CHG_GAIN = t => [175 - 165 * t, 205 - 140 * t, 250 - 70 * t];
+// diverging ramps (light → saturated): red = higher now (gained), blue = lower now (lost)
+const CHG_GAIN = t => [250 - 70 * t, 205 - 185 * t, 170 - 150 * t], CHG_LOSS = t => [175 - 165 * t, 205 - 140 * t, 250 - 70 * t];
 // ======================================================================
 //  CHG: change detection. Pick a second LiDAR set (GeoTIFF tiles from another year); it is read for the loaded area,
-//  resampled onto the same grid and differenced: current minus comparison. Red = lost ground, blue = gained.
+//  resampled onto the same grid and differenced: newer minus older. Red = ground gained, blue = ground lost.
 //  Volumes count only cells past the threshold (default ±0.15 m, about LiDAR vertical noise).
 // ======================================================================
 const CHG = (() => {
@@ -2039,7 +2054,7 @@ const CHG = (() => {
     console.info('change: 98th percentile |Δ|', p98.toFixed(2), 'm');
     if (mism) toast(`Comparison CRS (EPSG ${ep}) is unknown here, so it can't be lined up — differences will be wrong`, 6000);
     else if (reproj.size) toast(`Comparison is in EPSG ${[...reproj.keys()].join(', ')}: reprojected to EPSG ${WORK_EPSG}`, 3000);
-    // which is newer? a year in the folder / file names decides the sign so red is always ground lost over time
+    // which is newer? a year in the folder / file names decides the sign so red is always ground gained over time
     const yr = t => { const m = String(t || '').match(/(?:^|\D)((?:19|20)\d{2})(?:\D|$)/); return m ? +m[1] : null; };
     const yA = yr(INDEX && INDEX.label) || yr((T.tiles || []).join(' ')), yB = yr(C.name) || yr(C.files.map(f => f.webkitRelativePath || f.name).join(' '));
     C.years = yA && yB && yA !== yB ? [yA, yB] : null;
@@ -2081,7 +2096,7 @@ const CHG = (() => {
   const fm = v => v >= 1e4 ? Math.round(v).toLocaleString() : v.toFixed(v < 10 ? 1 : 0);
   function legend() {
     if (!T || !T.CH) return `<div class="k" style="margin-bottom:4px">Change detection</div><div style="max-width:230px;font-size:12px">Pick the other year's LiDAR for this area to compare with what's loaded.</div>
-      <div class="row" style="gap:6px;margin-top:6px"><button type="button" id="chD">Choose folder…</button><button type="button" id="chF" class="lnk">or files</button></div>`;
+      <div class="row" style="gap:6px;margin-top:6px"><button type="button" id="chD">Choose folder</button><button type="button" id="chF" class="lnk">or files</button></div>`;
     const st = stats(), H = T.CH, L = C.lim, grad = [...[1, .66, .33].map(t => CHG_LOSS(t)), [235, 235, 230], ...[.33, .66, 1].map(t => CHG_GAIN(t))].map(c => `rgb(${c.map(Math.round)})`).join(',');
     const curN = esc((INDEX && INDEX.label) || 'Loaded LiDAR'), cmpN = esc(C.name);
     // which is newer: from the years in the names, else the swap button decides (sign > 0: loaded is newer)
@@ -2093,8 +2108,8 @@ const CHG = (() => {
       <div style="font-size:11px;line-height:1.35;margin-bottom:6px">${nm(newer)} ${sub(newer)}<br>${nm(older)} ${sub(older)}</div>
       <div style="width:210px;height:10px;border-radius:3px;background:linear-gradient(90deg,${grad})"></div>
       <div style="display:flex;justify-content:space-between;font-size:11px;width:210px" class="k"><span>−${L} m lost</span><span>0</span><span>+${L} m gained</span></div>
-      <div class="lr" style="font-size:12px"><i style="background:rgb(180,20,20)"></i>Lost ${fm(st.cut)} m³ over ${fm(st.ac)} m²</div>
-      <div class="lr" style="font-size:12px"><i style="background:rgb(10,65,180)"></i>Gained ${fm(st.fill)} m³ over ${fm(st.af)} m²</div>
+      <div class="lr" style="font-size:12px"><i style="background:rgb(10,65,180)"></i>Lost ${fm(st.cut)} m³ over ${fm(st.ac)} m²</div>
+      <div class="lr" style="font-size:12px"><i style="background:rgb(180,20,20)"></i>Gained ${fm(st.fill)} m³ over ${fm(st.af)} m²</div>
       <div class="k" style="font-size:11px">Net ${st.fill - st.cut >= 0 ? '+' : '−'}${fm(Math.abs(st.fill - st.cut))} m³ · both years cover ${(H.cover * 100).toFixed(0)}% of the loaded area${H.mism ? ' · <b style="color:#ff9c94">CRS differs</b>' : ''}</div>
       <div class="row" style="gap:6px;margin-top:6px;align-items:center;font-size:12px"><span class="k">Colour range ±</span><select id="chLim">${[0.5, 1, 1.5, 2, 3, 5, 10].map(v => `<option${v === L ? ' selected' : ''}>${v}</option>`).join('')}</select><span class="k">m</span></div>
       <details id="chFil" style="font-size:12px;margin-top:6px"${C.openF ? ' open' : ''}><summary style="cursor:pointer" class="k">Noise filters${filtOn ? ' · on' : ''}</summary>
@@ -2105,7 +2120,7 @@ const CHG = (() => {
         <label style="display:flex;gap:6px;align-items:center" title="Only for a known datum shift between the two flights"><input type="checkbox" id="chAl" ${C.align ? 'checked' : ''}>Remove overall offset (${H.med >= 0 ? '+' : '−'}${Math.abs(H.med).toFixed(2)} m)</label>
       </details>
       <details style="font-size:11px;margin-top:2px" class="k"><summary style="cursor:pointer">Projection</summary>${curN}: ${crs(WORK_EPSG)}<br>${cmpN}: ${H.ep ? H.ep.split(', ').map(crs).join('; ') : 'not in the file'}${H.ep && H.ep.split(', ').some(e => String(e) !== String(WORK_EPSG)) ? (H.mism ? '<br><b style="color:#ff9c94">Not lined up (unknown CRS)</b>' : '<br>Reprojected to match') : '<br>Same CRS'} · heights as stored</details>
-      <div class="row" style="gap:6px;margin-top:6px"><button type="button" id="chPr" title="Both years' elevations at one point">Probe a point</button>${C.years ? '' : `<button type="button" id="chSw" title="No year in the names: say which is newer">Swap newer ⇄</button>`}<button type="button" id="chD" class="lnk" title="Compare with a different set">Other set…</button></div>`;
+      <div class="row" style="gap:6px;margin-top:6px"><button type="button" id="chPr" title="Both years' elevations at one point">Probe a point</button>${C.years ? '' : `<button type="button" id="chSw" title="No year in the names: say which is newer">Swap newer ⇄</button>`}<button type="button" id="chD" class="lnk" title="Compare with a different set">Other set</button></div>`;
   }
 
   // Probe: raw elevations of both sets at one Easting/Northing, read from the native rasters (no averaging), next to
@@ -2195,6 +2210,7 @@ function SNOWMAT(m) {
 }
 async function applyColour(kind) {
   if (!mesh) return;
+  if (typeof CMPV !== 'undefined' && CMPV.on) setTimeout(() => CMPV.refresh(), 400);   // the compare slider shows the colouring too
   const req = ++colourReq, m = mesh;
   if (kind === 'img') {
     if (!(imgFor === T && imgTex && m.geometry.attributes.uv1)) {
@@ -2619,6 +2635,7 @@ try { const r0 = localStorage.getItem('sw.radius'); if (r0 && [...$('radius').op
 // expand / collapse
 function toggleBig(on) {
   document.body.classList.toggle('bigmap', on ?? !document.body.classList.contains('bigmap'));
+  if (!document.body.classList.contains('bigmap') && typeof CMPV !== 'undefined' && CMPV.on) CMPV.setOn(false);
   if (document.body.classList.contains('bigmap')) plc.unlock();
   $('bigBtn').textContent = document.body.classList.contains('bigmap') ? '✕' : '⤢';
   setTimeout(() => map.invalidateSize(), 50);
@@ -3069,7 +3086,7 @@ function updateReadout(now) {
       if (isFinite(tw)) wet = `<br>${d > 0 ? `Pond ${d.toFixed(2)} m deep · ` : ''}Drains ${a < 10000 ? Math.round(a).toLocaleString() + ' m²' : (a / 10000).toFixed(a < 1e5 ? 2 : 1) + ' ha'} · TWI ${tw.toFixed(1)}${a >= CHANNEL_M2 && !(d > 0) ? ' · channel' : ''}`;
     }
   }
-  $('rRest').innerHTML = `Elev ${z.toFixed(2)} m${(dc => isFinite(dc) ? ` · change <b style="color:${dc < 0 ? '#ff8a7a' : '#8fb4ff'}">${dc >= 0 ? '+' : '−'}${Math.abs(dc).toFixed(2)} m</b>` : '')(CHG.at(E, N))}<br>E ${E.toFixed(1)} · N ${N.toFixed(1)}`;
+  $('rRest').innerHTML = `Elev ${z.toFixed(2)} m${(dc => isFinite(dc) ? ` · change <b style="color:${dc < 0 ? '#8fb4ff' : '#ff8a7a'}">${dc >= 0 ? '+' : '−'}${Math.abs(dc).toFixed(2)} m</b>` : '')(CHG.at(E, N))}<br>E ${E.toFixed(1)} · N ${N.toFixed(1)}`;
   $('rMore').innerHTML = [dist && dist.slice(3), asp && asp.slice(3), isFinite(cv) ? `Curvature ${cv.toFixed(2)}` : '', wet && wet.slice(4)].filter(Boolean).join('<br>');;
 }
 
@@ -5855,7 +5872,7 @@ function sunPos(date, lat, lon) {
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const dirFrom = (az, alt, v) => v.set(Math.sin(az * D2R) * Math.cos(alt * D2R), Math.sin(alt * D2R), -Math.cos(az * D2R) * Math.cos(alt * D2R));
 
-let atmosHook = () => {}, atmosFog = () => {};   // set by WEATHER (overcast tint + rain haze)
+let atmosHook = () => {}, atmosFog = () => {}, CLOUDS = 0;   // set by WEATHER (overcast tint + rain haze)
 const TOD = (() => {
   const C = { day: new THREE.Color(0xbfd3df), dusk: new THREE.Color(0xe7a774), night: new THREE.Color(0x070b14),
               hDay: new THREE.Color(0xffffff), hNight: new THREE.Color(0x5a6f99), gDay: new THREE.Color(0x8a9488), gNight: new THREE.Color(0x10141c),
@@ -6281,7 +6298,7 @@ const WEATHER = (() => {
 
   // overcast: pull the sky toward a matching grey, dim the sun more than the sky light
   atmosHook = () => {
-    const k = on ? Math.pow(r, 0.7) * 0.85 : 0;
+    const k = Math.max(on ? Math.pow(r, 0.7) * 0.85 : 0, CLOUDS * 0.8);
     if (k) {
       const l = SKY.r * 0.3 + SKY.g * 0.59 + SKY.b * 0.11;
       grey.setRGB(l * 0.9, l * 0.95, l);
@@ -6313,6 +6330,12 @@ const WEATHER = (() => {
   $('rain').oninput = e => { const was = r; r = +e.target.value / 100; $('rainV').textContent = label(r); if (on) { lines.visible = r > 0.02; if (was <= 0.02 && r > 0.02) WATER.startRain(); WATER.setRain(r); TOD.reapply(); } };
   const drift = new THREE.Vector3();
   return {
+    sky(rr) {
+      if (rr > 0 && !T) return;
+      if (rr <= 0) { if (on) setOn(false, true); return; }
+      r = rr; $('rain').value = Math.round(r * 100); $('rainV').textContent = label(r);
+      on = true; lines.visible = true; $('rainBtn').classList.add('on'); $('rainGrp').classList.remove('hidden'); WATER.setRain(r); TOD.reapply();
+    },
     get on() { return on; },
     env() { return { on, r: Math.round(r * 100) / 100 }; },
     setEnv(e) {                                          // multiplayer: the host's rain
@@ -6655,7 +6678,7 @@ const LAYOUT = (() => {
   const pL = pnl('lidar', bL, 'LiDAR tiles'); pL.appendChild($('lidarSec'));
   pL.appendChild(h('div', { class: 'stat' }, 'Tiles are read in your browser and never leave your computer.'));
   // change detection lives here too: pick the other year's tiles for the loaded area
-  const cmp = h('div', { class: 'sec', id: 'cmpSec' }, `<h3>Compare</h3><div class="row"><button type="button" id="cmpFolder">Second LiDAR folder…</button><button type="button" id="cmpFiles">Files…</button></div><div class="stat">Load an area first. Red = ground lost, blue = gained.</div>`);
+  const cmp = h('div', { class: 'sec', id: 'cmpSec' }, `<h3>Compare</h3><div class="row"><button type="button" id="cmpFolder">Second LiDAR folder</button><button type="button" id="cmpFiles">Files</button></div><div class="stat">Load an area first. Red = ground gained, blue = lost.</div>`);
   pL.appendChild(cmp);
   const cmpGo = kind => { if (!T) return toast('Load an area first, then compare', 1800); LAYOUT.close?.(); $('colour').value = 'chg'; CHG.pick(kind); };
   $('cmpFolder').onclick = e => { e.currentTarget.blur(); cmpGo('dir'); }; $('cmpFiles').onclick = e => { e.currentTarget.blur(); cmpGo('files'); };
@@ -6667,8 +6690,78 @@ const LAYOUT = (() => {
   pW.appendChild(row('rainBtn', 'Water &amp; rain')); pW.appendChild($('rainGrp')); pW.appendChild(h('hr'));
   pW.appendChild(row('snowBtn', 'Snow')); pW.appendChild($('snowGrp')); pW.appendChild(h('hr'));
   pW.appendChild(row('todBtn', 'Day &amp; night')); pW.appendChild($('todGrp'));
-  pV.appendChild(h('hr')); pV.appendChild(h('h4', { style: 'margin-top:4px' }, 'Weather'));
-  [...pW.children].filter(c => c.tagName !== 'H4').forEach(c => pV.appendChild(c)); pW.remove(); bW.style.display = 'none';
+  pV.appendChild(h('hr')); pV.appendChild(h('h4', { style: 'margin-top:4px' }, 'Sky'));
+  // ---- "Sky" card (View panel): time of day and weather as two simple steppers, like a game menu ----
+  {
+    const DOT = '<defs><pattern id="skDots" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1.05" fill="currentColor"/></pattern></defs>';
+    const CLOUD = 'M14 36a9 9 0 0 1 1.5-17.9A12 12 0 0 1 38 20a8 8 0 0 1 .5 16z';
+    const ICO = {
+      night: `<path d="M31 10a15 15 0 1 0 9 26A12 12 0 0 1 31 10z" fill="url(#skDots)"/>`,
+      dawn: `<path d="M10 34a14 14 0 0 1 28 0z" fill="url(#skDots)"/><path d="M4 36h40" stroke="currentColor" stroke-width="1.2" stroke-dasharray="1 2.4" opacity=".7"/>`,
+      morning: `<circle cx="24" cy="27" r="10" fill="url(#skDots)"/><path d="M6 40h36" stroke="currentColor" stroke-width="1.2" stroke-dasharray="1 2.4" opacity=".5"/>`,
+      day: `<circle cx="24" cy="22" r="11" fill="url(#skDots)"/>`,
+      sunset: `<path d="M9 37a15 15 0 0 1 30 0z" fill="url(#skDots)" opacity=".85"/><path d="M4 38h40" stroke="currentColor" stroke-width="1.2" stroke-dasharray="1 2.4" opacity=".7"/>`,
+      clear: `<circle cx="24" cy="22" r="11" fill="url(#skDots)"/>`,
+      cloudy: `<path d="${CLOUD}" fill="url(#skDots)"/>`,
+      rain: `<path d="${CLOUD}" fill="url(#skDots)" transform="translate(0,-5)"/><path d="M17 37l-2 5M25 37l-2 5M33 37l-2 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="1.5 2"/>`,
+      storm: `<path d="${CLOUD}" fill="url(#skDots)" transform="translate(0,-6)"/><path d="M14 35l-3 8M21 35l-3 8M28 35l-3 8M35 35l-3 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>`,
+      snow: `<path d="${CLOUD}" fill="url(#skDots)" transform="translate(0,-5)"/><g fill="currentColor"><circle cx="17" cy="38" r="1.4"/><circle cx="25" cy="41" r="1.4"/><circle cx="33" cy="38" r="1.4"/></g>`,
+      blizzard: `<path d="${CLOUD}" fill="url(#skDots)" transform="translate(0,-6)"/><g fill="currentColor"><circle cx="13" cy="36" r="1.4"/><circle cx="20" cy="40" r="1.4"/><circle cx="27" cy="36" r="1.4"/><circle cx="34" cy="40" r="1.4"/><circle cx="17" cy="44" r="1.4"/><circle cx="30" cy="44" r="1.4"/></g>`,
+    };
+    const TIMES = [['night', 'Night'], ['dawn', 'Sunrise'], ['morning', 'Morning'], ['day', 'Daytime'], ['sunset', 'Sunset']];
+    const WX = [['clear', 'Clear skies'], ['cloudy', 'Cloudy'], ['rain', 'Gentle rain'], ['storm', 'Downpour'], ['snow', 'Light snow'], ['blizzard', 'Snowstorm']];
+    const card = h('div', { class: 'skyCard' }, `<svg width="0" height="0" style="position:absolute">${DOT}</svg>
+      <div class="skCol" data-c="t"><div class="k">Time of day</div><svg class="skIco" viewBox="0 0 48 48"></svg><div class="skNav"><button type="button" data-d="-1" aria-label="Earlier">‹</button><span class="skLbl"></span><button type="button" data-d="1" aria-label="Later">›</button></div>
+        <label class="skTog"><span>Follow the clock</span><input type="checkbox" data-o="follow"><i></i></label></div>
+      <div class="skCol" data-c="w"><div class="k">Weather</div><svg class="skIco" viewBox="0 0 48 48"></svg><div class="skNav"><button type="button" data-d="-1" aria-label="Previous">‹</button><span class="skLbl"></span><button type="button" data-d="1" aria-label="Next">›</button></div>
+        <label class="skTog"><span>Let it change</span><input type="checkbox" data-o="drift"><i></i></label></div>`);
+    let ti = 3, wi = 0, follow = false, drift = false, driftT = null, followT = null;
+    // the times come from the real sun for this site and date
+    function sunTimes() {
+      if (!T) return { rise: 420, set: 1080, noon: 750 };
+      const [lat, lon] = ll(T.cx, T.cy), [y, m, d] = ($('todDate').value || '').split('-').map(Number), base = y ? [y, m - 1, d] : [new Date().getFullYear(), new Date().getMonth(), new Date().getDate()];
+      let rise = null, set = null, noon = 720, best = -99;
+      for (let mm = 0; mm < 1440; mm += 10) { const a = sunPos(new Date(base[0], base[1], base[2], Math.floor(mm / 60), mm % 60), lat, lon).alt; if (a > best) { best = a; noon = mm; } if (a > 0 && rise == null) rise = mm; if (a > 0) set = mm; }
+      return { rise: rise ?? 480, set: set ?? 960, noon };
+    }
+    function minuteFor(k) { const s = sunTimes(); return { night: (s.set + 180) % 1440, dawn: s.rise + 10, morning: Math.min(s.noon - 60, s.rise + 120), day: s.noon, sunset: Math.max(s.rise + 60, s.set - 20) }[k]; }
+    function setTime(i) {
+      ti = (i + TIMES.length) % TIMES.length; if (!TOD.on) $('todBtn').click();
+      const mm = Math.round(minuteFor(TIMES[ti][0]) / 5) * 5; $('tod').value = mm; $('tod').dispatchEvent(new Event('input')); paint();
+    }
+    function setWx(i, quiet) {
+      wi = (i + WX.length) % WX.length; const k = WX[wi][0];
+      WEATHER.sky(k === 'rain' ? .3 : k === 'storm' ? .9 : 0);
+      CLOUDS = k === 'cloudy' ? .85 : k === 'snow' || k === 'blizzard' ? .5 : 0;
+      const snowOn = k === 'snow' || k === 'blizzard';
+      if ($('snowBtn').classList.contains('on') !== snowOn) $('snowBtn').click();
+      if (snowOn) { const f = $('snowFall'), c = $('snowCover'); f.value = k === 'snow' ? 20 : 85; c.value = k === 'snow' ? 30 : 95; f.dispatchEvent(new Event('input')); c.dispatchEvent(new Event('input')); }
+      TOD.reapply(); paint(); if (!quiet) kick();
+    }
+    function paint() {
+      const t = card.querySelector('[data-c=t]'), w = card.querySelector('[data-c=w]');
+      t.querySelector('.skIco').innerHTML = ICO[TIMES[ti][0]]; t.querySelector('.skLbl').textContent = TIMES[ti][1];
+      w.querySelector('.skIco').innerHTML = ICO[WX[wi][0]]; w.querySelector('.skLbl').textContent = WX[wi][1];
+      card.classList.toggle('dark', TIMES[ti][0] === 'night');
+    }
+    card.addEventListener('click', e => {
+      const b = e.target.closest('button[data-d]'); if (!b) return; b.blur();
+      const col = b.closest('.skCol').dataset.c, d = +b.dataset.d;
+      if (col === 't') { follow = false; card.querySelector('[data-o=follow]').checked = false; setTime(ti + d); } else setWx(wi + d);
+    });
+    card.addEventListener('change', e => {
+      const o = e.target.dataset.o; if (!o) return;
+      if (o === 'follow') { follow = e.target.checked; clearInterval(followT); if (follow) { if (!TOD.on) $('todBtn').click(); const tick2 = () => { const n = new Date(); $('tod').value = Math.round((n.getHours() * 60 + n.getMinutes()) / 5) * 5 % 1440; $('tod').dispatchEvent(new Event('input')); }; tick2(); followT = setInterval(tick2, 60000); } }
+      if (o === 'drift') { drift = e.target.checked; clearInterval(driftT); if (drift) driftT = setInterval(() => { const p = Math.random(); setWx(p < .35 ? 0 : p < .6 ? 1 : p < .8 ? 2 : p < .88 ? 3 : p < .96 ? 4 : 5, true); }, 90000); }
+    });
+    paint();
+    pV.appendChild(card);
+    // the old switches and sliders stay, folded away: flow lines and ponds, exact time and date, snow cover
+    const more = h('details', { class: 'skMore' }, '<summary class="k">More weather settings</summary>');
+    [...pW.children].filter(c => c.tagName !== 'H4').forEach(c => more.appendChild(c));
+    pV.appendChild(more);
+  }
+  pW.remove(); bW.style.display = 'none';
   const pS = pnl('sites', bS, 'Sites'); pS.appendChild($('sitesSec'));
   const pP = pnl('mp', bP, 'Multiplayer'); pP.appendChild($('mpSec'));
   pnl('photos', bPh, 'Photos');                                    // filled by PHOTOS
@@ -6716,15 +6809,17 @@ const LAYOUT = (() => {
   let mapPref = 'sat';
   function openMap(kind) {
     kind = kind || 'sat';                                      // the Map button always opens the satellite map; LiDAR is one click (or Tab) away
+    if (kind !== 'cmp' && CMPV.on) CMPV.setOn(false);
+    if (kind === 'cmp') { if (MAP2D.on) { const at = MAP2D.center(); MAP2D.exit(true); toggleBig(true); setTimeout(() => { map.setView(ll(at[0], at[1]), at[2]); CMPV.setOn(true); }, 90); } else { if (!body.classList.contains('bigmap')) toggleBig(true); setTimeout(() => CMPV.setOn(true), 90); } sw(); return; }
     if (kind === 'lidar' && T && !MP.active) { mapPref = 'lidar'; const c = body.classList.contains('bigmap') ? map.getCenter() : null; if (c) toggleBig(false); if (!MAP2D.on) MAP2D.enter(c ? utm(c.lat, c.lng) : null); }
     else { mapPref = T ? 'sat' : mapPref; const at = MAP2D.on ? MAP2D.center() : null; if (MAP2D.on) MAP2D.exit(true); if (!body.classList.contains('bigmap')) toggleBig(true); if (at) setTimeout(() => map.setView(ll(at[0], at[1]), at[2]), 80); }
     sw();
   }
   const mapOpen = () => body.classList.contains('bigmap') || MAP2D.on;
   bM.onclick = e => { e.currentTarget.blur(); if (MAP2D.on) MAP2D.exit(); else if (body.classList.contains('bigmap')) toggleBig(false); else openMap(); };
-  const swHtml = '<button type="button" data-k="sat">Satellite</button><button type="button" data-k="lidar">LiDAR</button>';
+  const swHtml = '<button type="button" data-k="sat">Satellite</button><button type="button" data-k="cmp" title="Slide between LiDAR and satellite">Compare</button><button type="button" data-k="lidar">LiDAR</button>';
   const sw1 = h('div', { class: 'mswitch', title: 'Satellite map or the LiDAR from above' }, swHtml); head.insertBefore(sw1, head.firstChild);
-  function sw() { const k = MAP2D.on ? 'lidar' : 'sat'; for (const b of document.querySelectorAll('.mswitch button')) { b.classList.toggle('on', b.dataset.k === k); if (b.dataset.k === 'lidar') b.disabled = !T || MP.active; } bM.classList.toggle('open', mapOpen()); }
+  function sw() { const k = MAP2D.on ? 'lidar' : CMPV.on ? 'cmp' : 'sat'; for (const b of document.querySelectorAll('.mswitch button')) { b.classList.toggle('on', b.dataset.k === k); if (b.dataset.k !== 'sat') b.disabled = !T || MP.active; } bM.classList.toggle('open', mapOpen()); }
   addEventListener('click', e => { const b = e.target.closest('.mswitch button'); if (!b || b.disabled) return; b.blur(); openMap(b.dataset.k); });
   setInterval(sw, 600);
   addEventListener('keydown', e => { if (e.key === 'Escape' && body.classList.contains('bigmap') && !e.target.closest('input')) toggleBig(false); });
@@ -7181,7 +7276,7 @@ const PINS = (() => {
   card.innerHTML = `<div class="hd"><b id="pcT"></b><span id="pcPos"></span><button id="pcX" title="Close (Esc)">✕</button></div>
     <div class="ty" id="pcTypes">${TYPES.map(t => `<button type="button" data-t="${t[0]}"><i style="background:${t[2]}"></i>${t[1]}</button>`).join('')}</div>
     <textarea id="pcNote" rows="2" placeholder="Description (what, size, trend)"></textarea>
-    <div class="ph"><img id="pcImg" alt=""><span id="pcPh">No photo</span><button type="button" id="pcNear">Nearest linked</button><button type="button" id="pcAtt">Attach…</button><button type="button" id="pcRm" title="Unlink photo">✕</button>
+    <div class="ph"><img id="pcImg" alt=""><span id="pcPh">No photo</span><button type="button" id="pcNear">Nearest linked</button><button type="button" id="pcAtt">Attach</button><button type="button" id="pcRm" title="Unlink photo">✕</button>
       <input type="file" id="pcFile" accept="image/*" capture="environment" hidden></div>
     <div class="ft"><button type="button" id="pcDel">Delete pin</button><button type="button" id="pcDone">Done</button></div>`;
   document.body.appendChild(card);
@@ -7318,7 +7413,7 @@ const PINS = (() => {
 const PHOTOS = (() => {
   const P = $('p_photos');
   P.insertAdjacentHTML('beforeend', `
-    <div class="row"><button class="primary" id="phOpen">Link photo folder…</button><button id="phShow" class="hidden">Hide bubbles</button></div>
+    <div class="row"><button class="primary" id="phOpen">Link photo folder</button><button id="phShow" class="hidden">Hide bubbles</button></div>
     <div class="stat" id="phStat">Geotagged JPEGs. Year and site subfolders are read. Stays on your device.</div>
     <div class="group hidden" id="phYearsG"><label>Years</label><div class="seg" role="group" aria-label="Years shown" id="phYears"></div></div>
     <div class="group" title="Photo altitudes can use a different height datum from the LiDAR. Shift them here if aerial bubbles sit too high or low."><label>Altitude shift</label>
@@ -8072,7 +8167,7 @@ const INSTR = (() => {
   const KEY = 'sw.instr', group = new THREE.Group(); scene.add(group);
   let st = [], name = '', filt = 'all', q = '';
   const sec = document.createElement('div'); sec.className = 'sec'; sec.id = 'instrSec';
-  sec.innerHTML = `<h3>Instruments</h3><div class="row"><button id="inLoad">Load CSV…</button><button id="inClr" class="hidden">Clear</button></div>
+  sec.innerHTML = `<h3>Instruments</h3><div class="row"><button id="inLoad">Load CSV</button><button id="inClr" class="hidden">Clear</button></div>
     <div class="stat" id="inStat">CSV: name, longitude, latitude, type.</div><div class="ichips" id="inChips"></div>
     <input type="search" id="inQ" placeholder="Search instruments…" class="hidden"><div id="inList"></div>`;
   ($('p_sites') || document.body).appendChild(sec);
@@ -8338,7 +8433,7 @@ const MAP2D = (() => {
   const OV = { g: null, idx: null, done: new Set(), run: false, anchor: null };
   OV.build = async () => {
     if (!INDEX || !T) return;
-    if (OV.idx !== INDEX) { if (OV.g) { OV.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { o.material.map && o.material.map.dispose(); o.material.dispose(); } }); scene.remove(OV.g); } OV.g = null; OV.idx = INDEX; OV.done = new Set(); }
+    if (OV.idx !== INDEX) { OVR.clear(); if (OV.g) { OV.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { o.material.map && o.material.map.dispose(); o.material.dispose(); } }); scene.remove(OV.g); } OV.g = null; OV.idx = INDEX; OV.done = new Set(); }
     if (!OV.g) { OV.g = new THREE.Group(); OV.g.renderOrder = -2; OV.anchor = [T.cx, T.cy, T.z0]; scene.add(OV.g); }
     OV.place(); OV.g.visible = true;
     if (OV.run) return; OV.run = true; const myI = INDEX;
@@ -8354,21 +8449,31 @@ const MAP2D = (() => {
     } finally { OV.run = false; $('m2dOv').textContent = ''; }
   };
   OV.place = () => { if (!OV.g || !T) return; const [ax, ay, az] = OV.anchor; OV.g.position.set(ax - T.cx, (az - T.z0) * vex, T.cy - ay); OV.g.scale.set(1, vex, 1); };
+  // a tile's smallest overview as a little hillshade picture (+ its heights); cached, shared by the 2D map and the compare slider
+  const OVR = new Map();
+  async function ovRaster(t) {
+    if (OVR.has(t)) return OVR.get(t);
+    const p = (async () => {
+      const tiff = await GeoTIFF.fromBlob(await t.getFile()), n = await tiff.getImageCount(), img = await tiff.getImage(n - 1), base = n > 1 ? await tiff.getImage(0) : img;
+      const nd = base.getGDALNoData(), S = 96, w = t.x1 - t.x0, h = t.y1 - t.y0, sw = Math.max(8, Math.round(S * Math.min(1, w / h))), sh = Math.max(8, Math.round(S * Math.min(1, h / w)));
+      const [d] = await img.readRasters({ width: sw, height: sh, resampleMethod: 'nearest', interleave: false });
+      const ok = v => v !== nd && v > -1000 && v === v, cx = w / sw, cy = h / sh;
+      const cv = document.createElement('canvas'); cv.width = sw; cv.height = sh; const ctx = cv.getContext('2d'), im = ctx.createImageData(sw, sh);
+      const L = [-Math.SQRT1_2 * Math.cos(Math.PI / 4), Math.SQRT1_2 * Math.cos(Math.PI / 4), Math.sin(Math.PI / 4)];   // light from the NW, 45° up
+      for (let r = 0; r < sh; r++) for (let c = 0; c < sw; c++) {
+        const i = r * sw + c, v = d[i]; if (!ok(v)) continue;
+        const g = (cc, rr) => { cc = Math.min(sw - 1, Math.max(0, cc)); rr = Math.min(sh - 1, Math.max(0, rr)); const x = d[rr * sw + cc]; return ok(x) ? x : v; };
+        const dx = (g(c + 1, r) - g(c - 1, r)) / (2 * cx), dy = (g(c, r - 1) - g(c, r + 1)) / (2 * cy), m = Math.hypot(dx, dy, 1);
+        const sh2 = Math.max(0, (-dx * L[0] - dy * L[1] + L[2]) / m), k = 70 + 165 * sh2;
+        im.data.set([k, k, k * 0.98, 255], i * 4);
+      }
+      ctx.putImageData(im, 0, 0);
+      return { cv, d, sw, sh, ok };
+    })();
+    OVR.set(t, p); p.catch(() => OVR.delete(t)); return p;
+  }
   OV.tile = async t => {
-    const tiff = await GeoTIFF.fromBlob(await t.getFile()), n = await tiff.getImageCount(), img = await tiff.getImage(n - 1), base = n > 1 ? await tiff.getImage(0) : img;
-    const nd = base.getGDALNoData(), S = 96, w = t.x1 - t.x0, h = t.y1 - t.y0, sw = Math.max(8, Math.round(S * Math.min(1, w / h))), sh = Math.max(8, Math.round(S * Math.min(1, h / w)));
-    const [d] = await img.readRasters({ width: sw, height: sh, resampleMethod: 'nearest', interleave: false });
-    const ok = v => v !== nd && v > -1000 && v === v, cx = w / sw, cy = h / sh;
-    const cv = document.createElement('canvas'); cv.width = sw; cv.height = sh; const ctx = cv.getContext('2d'), im = ctx.createImageData(sw, sh);
-    const L = [-Math.SQRT1_2 * Math.cos(Math.PI / 4), Math.SQRT1_2 * Math.cos(Math.PI / 4), Math.sin(Math.PI / 4)];   // light from the NW, 45° up
-    for (let r = 0; r < sh; r++) for (let c = 0; c < sw; c++) {
-      const i = r * sw + c, v = d[i]; if (!ok(v)) continue;
-      const g = (cc, rr) => { cc = Math.min(sw - 1, Math.max(0, cc)); rr = Math.min(sh - 1, Math.max(0, rr)); const x = d[rr * sw + cc]; return ok(x) ? x : v; };
-      const dx = (g(c + 1, r) - g(c - 1, r)) / (2 * cx), dy = (g(c, r - 1) - g(c, r + 1)) / (2 * cy), m = Math.hypot(dx, dy, 1);
-      const sh2 = Math.max(0, (-dx * L[0] - dy * L[1] + L[2]) / m), k = 70 + 165 * sh2;
-      im.data.set([k, k, k * 0.98, 255], i * 4);
-    }
-    ctx.putImageData(im, 0, 0);
+    const { cv, d, sw, sh, ok } = await ovRaster(t), w = t.x1 - t.x0, h = t.y1 - t.y0;
     const G = 32, geo = new THREE.PlaneGeometry(w, h, G, G); geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position, [ax, ay, az] = OV.anchor; let zs = 0, zn = 0;
     for (const v of d) if (ok(v)) { zs += v; zn++; } const zm = zn ? zs / zn : az;
@@ -8416,7 +8521,7 @@ const MAP2D = (() => {
   }
   // flat light in the map: the colour layer already carries its hillshade
   const hk = atmosHook; atmosHook = () => { hk(); if (on && L0) { L0.s = sun.intensity; L0.h = hemi.intensity; sun.intensity = 0; hemi.intensity = 2.2; scene.background = MAPBG; } };   // time of day changing under the map
-  return { frame, enter, exit, toggle, syncR, center, loadAt, panTo: (E, N) => { orbit.target.set(E - T.cx, orbit.target.y, T.cy - N); camera.position.x = orbit.target.x; camera.position.z = orbit.target.z + .001; kick(); }, get on() { return on; }, get busy() { return !!tw || wantBack; } };
+  return { frame, enter, exit, toggle, syncR, center, loadAt, ovRaster, panTo: (E, N) => { orbit.target.set(E - T.cx, orbit.target.y, T.cy - N); camera.position.x = orbit.target.x; camera.position.z = orbit.target.z + .001; kick(); }, get on() { return on; }, get busy() { return !!tw || wantBack; } };
 })();
 
 // ======================================================================
@@ -8607,7 +8712,7 @@ const SIM = (() => {
       const [rx, rz] = rotY(0, .4, th); s.reel.position.set(cx + rx, ch.root.position.y + .5, cz + rz);   // held in front, at the waist
       s.wat = 3.0; s.phase = 'lower';
     } else if (kind === 'si') {
-      s.reel = siReel(); s.reel.rotation.y = th + Math.PI / 2; g.add(s.reel); const [rx, rz] = rotY(-.2, 1.25, th); s.reel.position.set(cx + rx, gyAt(P, cx + rx, cz + rz), cz + rz);
+      s.reel = siReel(); s.reel.rotation.y = th; g.add(s.reel); const [rx, rz] = rotY(-.2, 1.25, th); s.reel.position.set(cx + rx, gyAt(P, cx + rx, cz + rz), cz + rz);
       s.probe = siProbe(); s.probe.rotation.y = Math.PI / 4; g.add(s.probe);
       const [qx, qz] = rotY(.6, .3, th); s.coil = new THREE.Group(); s.coil.position.set(cx + qx, gyAt(P, cx + qx, cz + qz), cz + qz); g.add(s.coil);
       s.tab = tablet(); ch.armL.add(s.tab); s.bottom = 5; s.d = -.5; s.phase = 'insert';
@@ -8741,13 +8846,14 @@ const SIM = (() => {
     else if (s.phase === 'survey') {
       if (!s.pull) { s.wt += dt; if (s.wt > .9 && s.d > .5 + 1e-6) { s.pull = 1; s.pullFrom = s.d; } }
       else { s.pull = Math.max(0, s.pull - dt / .8); s.d = Math.max(.5, s.pullFrom - .5 * Math.min(1, (1 - s.pull) * 1.3)); if (!s.pull) { s.d = Math.max(.5, +(s.pullFrom - .5).toFixed(1)); s.look = 1; s.wt = 0; tone(1800, .06); if (s.d <= .5 + 1e-6) { s.phase = 'out'; s.wt = 0; } } }
-    } else if (s.phase === 'out') { s.d = Math.max(-.5, s.d - dt * .6); if (s.d <= -.5) { s.phase = 'done'; s.wt = 0; } }
+    } else if (s.phase === 'out') { s.d = Math.max(-.5, s.d - dt * .6); if (s.d <= -.5) { s.wt = 0; if ((s.pass || 1) === 1) { s.phase = 'turn'; s.pass = 2; } else s.phase = 'done'; } }
+    else if (s.phase === 'turn') { s.wt += dt; s.probe.rotation.y = Math.PI / 4 + Math.PI * Math.min(1, s.wt / 1.4); if (s.wt > 1.8) { s.phase = 'insert'; s.wt = 0; } }   // second pass: probe turned 180°
     else if (s.phase === 'done') { s.wt += dt; if (s.wt > 1.2) return stop(); }
     s.look = Math.max(0, s.look - dt / 1.1);
     s.reel.userData.hub.rotation.x = -Math.min(Math.max(s.d, 0), s.bottom) * 2;
-    const pulled = ['survey', 'out', 'done'].includes(s.phase) ? s.bottom - Math.max(s.d, 0) : 0;
+    const pulled = s.pass === 2 || ['survey', 'out', 'done', 'turn'].includes(s.phase) ? s.bottom - Math.max(s.d, 0) : 0;   // the second pass goes back down off the coil
     if (Math.abs(pulled - s.coilBuilt) > .02) { buildCoil(pulled); s.coilBuilt = pulled; }
-    const ins = s.d < 0, w = Math.sin(s.t * 9);
+    const ins = s.d < 0 || s.phase === 'turn', w = Math.sin(s.t * 9);
     const pullU = s.pull ? Math.sin((1 - s.pull) * Math.PI) : 0;
     if (ins) { const k = -s.d / .5; C.armR.rotation.set(-1.0 - .75 * k, 0, .02); C.armL.rotation.set(-1.0 - .75 * k, 0, -.4); C.head.rotation.x = .4 - .3 * k; }   // both hands on the probe, lowering it in               // both hands on the probe
     else if (feed) { C.armR.rotation.set(-.85 + .3 * w, 0, .05); C.armL.rotation.set(-.85 - .3 * w, 0, -.35); C.head.rotation.x = .4; }   // hand over hand
@@ -8894,6 +9000,89 @@ addEventListener('mousemove', e => {
   camera.quaternion.setFromEuler(ey); plc.dispatchEvent({ type: 'change' }); kick();
 }, true);
 
+// ======================================================================
+//  CMPV: Compare on the satellite map: the LiDAR (as it's coloured now: hillshade, slope, change…) laid exactly over
+//  the satellite, with a line to drag across. Left of the line is LiDAR, right of it satellite. Drag slowly and it
+//  stays where you leave it; flick it and it glides to the edge. The two ends of the line follow on a spring, so a
+//  fast swing bends it and it wobbles straight, and the LiDAR is cut along the same curve. Away from the line the map
+//  pans as usual.
+//  The LiDAR pictures are drawn with a per-tile affine transform from UTM to the screen, so UTM grid convergence
+//  (the map's north vs grid north) is honoured, not just stretched into a lat/long box.
+// ======================================================================
+const CMPV = (() => {
+  let on = false, p = .5, bend = 0, raf = 0, drag = null, target = null, ends = { x: .5, v: 0 }, loaded = null, building = false;
+  const wrap = document.createElement('div'); wrap.id = 'cmpWrap'; wrap.className = 'hidden';
+  wrap.innerHTML = `<canvas id="cmpCv"></canvas><svg id="cmpLine"><path/></svg><span class="cmpTag">LiDAR</span><span class="cmpTag r">Satellite</span>
+    <span id="cmpGrip"><span class="cmpKnob"><svg width="16" height="10" viewBox="0 0 16 10"><path d="M5 1 1 5l4 4M11 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span>`;
+  const cv = wrap.querySelector('canvas'), ctx = cv.getContext('2d'), line = wrap.querySelector('#cmpLine'), grip = wrap.querySelector('#cmpGrip'), tags = wrap.querySelectorAll('.cmpTag');
+  function mount() { const c = map.getContainer(); if (wrap.parentElement !== c) c.appendChild(wrap); }
+  // the pictures: the loaded area as coloured now, plus nearby tiles' small hillshades
+  const srcs = new Map();
+  async function gather() {
+    if (!T || building) return; building = true;
+    try {
+      const kind = $('colour').value === 'img' ? 'hill' : $('colour').value, key = T.x0 + ',' + T.y0 + ',' + kind + ',' + (T.CH ? CHG.view() && T.CH.vk : '');
+      if (!loaded || loaded.key !== key) { const tx = makeTexture(kind); loaded = { key, cv: tx.image, x0: T.x0, y0: T.y0, x1: T.x1, y1: T.y1 }; tx.dispose(); }
+      draw();
+      const c = map.getCenter(), [E, N] = utm(c.lat, c.lng), R = PHONE ? 3000 : 6000;
+      const list = tilesIn(E - R, N - R, E + R, N + R).filter(t => !srcs.has(t)).sort((a, b) => Math.hypot((a.x0 + a.x1) / 2 - E, (a.y0 + a.y1) / 2 - N) - Math.hypot((b.x0 + b.x1) / 2 - E, (b.y0 + b.y1) / 2 - N)).slice(0, PHONE ? 30 : 100);
+      for (let i = 0; i < list.length && on; i++) { try { const r = await MAP2D.ovRaster(list[i]); srcs.set(list[i], { cv: r.cv, x0: list[i].x0, y0: list[i].y0, x1: list[i].x1, y1: list[i].y1 }); redraw(); } catch (e) { console.warn('compare tile', list[i].name, e); } if (i % 2) await tick(); }
+      draw();
+    } finally { building = false; }
+  }
+  function draw() {
+    if (!on) return; const r = map.getContainer().getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+    if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); cv.style.width = r.width + 'px'; cv.style.height = r.height + 'px'; }
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.imageSmoothingEnabled = true;
+    for (const s of srcs.values()) { ctx.setTransform(1, 0, 0, 1, 0, 0); blitDpr(s, r, dpr); }
+    if (loaded) { ctx.setTransform(1, 0, 0, 1, 0, 0); blitDpr(loaded, r, dpr); }
+    cut();
+  }
+  function blitDpr(s, r, dpr) {
+    const pt = (E, N) => { const q = map.latLngToContainerPoint(ll(E, N)); return { x: q.x * dpr, y: q.y * dpr }; }, a = pt(s.x0, s.y1), b = pt(s.x1, s.y1), c = pt(s.x0, s.y0), d = pt(s.x1, s.y0);
+    const W = r.width * dpr, H = r.height * dpr;
+    if (Math.max(a.x, b.x, c.x, d.x) < 0 || Math.min(a.x, b.x, c.x, d.x) > W || Math.max(a.y, b.y, c.y, d.y) < 0 || Math.min(a.y, b.y, c.y, d.y) > H) return;
+    const w = s.cv.width, h = s.cv.height;
+    ctx.setTransform((b.x - a.x) / w, (b.y - a.y) / w, (c.x - a.x) / h, (c.y - a.y) / h, a.x, a.y); ctx.drawImage(s.cv, 0, 0);
+  }
+  // the line, the knob and the cut, all from p (0..1 across the map) and the bend
+  function cut() {
+    const r = map.getContainer().getBoundingClientRect(), W = r.width, H = r.height, x = p * W, top = x - bend;
+    line.setAttribute('width', W); line.setAttribute('height', H); line.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    line.firstChild.setAttribute('d', `M ${top.toFixed(1)} 0 Q ${(x + bend).toFixed(1)} ${H / 2} ${top.toFixed(1)} ${H}`);
+    cv.style.clipPath = `path("M 0 0 L ${top.toFixed(1)} 0 Q ${(x + bend).toFixed(1)} ${H / 2} ${top.toFixed(1)} ${H} L 0 ${H} Z")`;
+    grip.style.left = x + 'px';
+    tags[0].dataset.off = p < .12 ? '1' : ''; tags[1].dataset.off = p > .88 ? '1' : '';
+  }
+  // one loop for the glide and the spring; it stops itself when everything is still
+  function loop() {
+    if (raf) return; let prev = performance.now();
+    const step = t => {
+      const dt = Math.min(.033, (t - prev) / 1000); prev = t;
+      if (target !== null) { p += (target - p) * (1 - Math.pow(.0004, dt)); if (Math.abs(target - p) < .0005) { p = target; target = null; } }
+      ends.v += ((p - ends.x) * 620 - ends.v * 44) * dt; ends.x += ends.v * dt;
+      const W = map.getContainer().clientWidth; bend = Math.max(-14, Math.min(14, (p - ends.x) * W * .5)); cut();
+      if (target === null && Math.abs(p - ends.x) < .0006 && Math.abs(ends.v) < .002) { ends.x = p; ends.v = 0; bend = 0; cut(); raf = 0; return; }
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+  }
+  const at = cx => { const r = map.getContainer().getBoundingClientRect(); return Math.max(0, Math.min(1, (cx - r.left) / r.width)); };
+  grip.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); try { grip.setPointerCapture(e.pointerId); } catch (_) { } drag = { v: 0, t: performance.now(), last: at(e.clientX) }; grip.dataset.held = '1'; map.dragging.disable(); });
+  grip.addEventListener('pointermove', e => { if (!drag) return; const v = at(e.clientX), now = performance.now(); drag.v = (v - drag.last) / Math.max(1, now - drag.t); drag.t = now; drag.last = v; target = null; p = v; cut(); loop(); });
+  const up = e => { if (!drag) return; const d = drag; drag = null; grip.dataset.held = ''; map.dragging.enable(); try { grip.releasePointerCapture(e.pointerId); } catch (_) { } if (Math.abs(d.v) > .0025) { target = d.v > 0 ? 1 : 0; loop(); } };
+  grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
+  ['mousedown', 'dblclick', 'click', 'wheel', 'touchstart'].forEach(ev => grip.addEventListener(ev, e => e.stopPropagation()));
+  addEventListener('keydown', e => { if (!on || e.target.closest?.('input,textarea,select')) return; if (e.key === '[') { target = Math.max(0, (target ?? p) - .1); loop(); } if (e.key === ']') { target = Math.min(1, (target ?? p) + .1); loop(); } });
+  let mt = 0; const redraw = () => { if (!on) return; cancelAnimationFrame(mt); mt = requestAnimationFrame(draw); };
+  function setOn(v) {
+    if (v && !T) { toast('Load an area first', 1500); return; }
+    on = v; mount(); wrap.classList.toggle('hidden', !v); document.body.classList.toggle('cmpOn', v);
+    if (v) { if (!map._cmpWired) { map._cmpWired = true; map.on('move zoom resize viewreset zoomend moveend', redraw); map.on('moveend', () => on && gather()); } p = .5; ends = { x: .5, v: 0 }; bend = 0; draw(); gather(); }
+  }
+  return { setOn, get on() { return on; }, get n() { return srcs.size; }, get busy() { return building; }, refresh: () => { loaded = null; if (on) gather(); } };
+})();
+
 // Sites panel: one tab per kind of thing — Sites (KMZ), Pins, Instruments, Routes — with counts
 (() => {
   const p = $('p_sites'); if (!p) return;
@@ -8939,7 +9128,7 @@ const START = (() => {
   return { open: false, leave() {} };
 })();
 
-window.__slopeWalk = { DCAM, TAPE, CHG, SIM, SNOW, WALKS, INSTR, MAP2D, applyColour: k => applyColour(k), busy: m => busy(m), CREW, TOW, MYCREW, PINS, ME, get truckModel() { return truckModel; }, get heliModel() { return heliModel; }, get driveKind() { return driveKind; }, orbit, PHOTOS, MP, AREA, JUMP, TP, get mode() { return mode; }, get truck() { return truck; }, get heli() { return heli; }, HELI, stepHeli, TRK, stepTruck, spawnTruck, groundY: (x, z) => groundY(x, z), setMode, renderer, pick, scene, cam: camera, parseGo, contourGroup, heightAt, get mesh() { return mesh; }, get T() { return T; }, get SITES() { return SITES; }, get INDEX() { return INDEX; }, indexEntries, goSite, loadArea, loadKmz };
+window.__slopeWalk = { DCAM, TAPE, CHG, SIM, CMPV, tilesIn: (...a) => tilesIn(...a), SNOW, WALKS, INSTR, MAP2D, applyColour: k => applyColour(k), busy: m => busy(m), CREW, TOW, MYCREW, PINS, ME, get truckModel() { return truckModel; }, get heliModel() { return heliModel; }, get driveKind() { return driveKind; }, orbit, PHOTOS, MP, AREA, JUMP, TP, get mode() { return mode; }, get truck() { return truck; }, get heli() { return heli; }, HELI, stepHeli, TRK, stepTruck, spawnTruck, groundY: (x, z) => groundY(x, z), setMode, renderer, pick, scene, cam: camera, parseGo, contourGroup, heightAt, get mesh() { return mesh; }, get T() { return T; }, get SITES() { return SITES; }, get INDEX() { return INDEX; }, indexEntries, goSite, loadArea, loadKmz };
 </script>
 </body>
 </html>
