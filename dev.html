@@ -202,12 +202,13 @@
   .stick.on{display:block}
   .stickHint{position:absolute;bottom:calc(26px + env(safe-area-inset-bottom));color:#ffffffaa;font-size:12px;text-shadow:0 1px 3px #000;pointer-events:none}
   #tbtns{position:absolute;right:calc(12px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(3,auto);gap:10px;justify-items:center;align-items:end;pointer-events:none}
-  .tb{pointer-events:auto;width:58px;height:58px;border-radius:50%;border:2px solid #ffffff40;background:#161d22cc;color:#fff;font-size:22px;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none;-webkit-tap-highlight-color:transparent;padding:0}
-  .tb small{font-size:9px;color:#cfd8de;margin-top:2px;font-weight:600;letter-spacing:.02em}
-  .tb.big{width:76px;height:76px;font-size:28px}
-  .tb.down{background:#e0a43a;border-color:#e0a43a;color:#1a1205}
-  .tb.down small{color:#1a1205}
-  .tb.on{border-color:#e0a43a}
+  .tb{pointer-events:auto;width:60px;height:60px;border-radius:50%;border:1px solid rgba(255,255,255,.22);background:radial-gradient(circle at 35% 28%,rgba(255,255,255,.16),rgba(16,22,27,.74) 62%);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 6px 18px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.18);color:#fff;font-size:22px;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none;-webkit-tap-highlight-color:transparent;padding:0;transition:transform .08s,background .12s,box-shadow .12s}
+  .tb .i{width:24px;height:24px} .tb small{font-size:9px;color:#d8e2e6;margin-top:2px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+  .tb.big{width:82px;height:82px;box-shadow:0 0 0 5px rgba(255,255,255,.07),0 8px 22px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.2)} .tb.big .i{width:32px;height:32px}
+  .tb.down{background:radial-gradient(circle at 35% 28%,#a6f5ec,#2fb3a6 72%);border-color:#7fe6da;color:#05221f;transform:scale(.92);box-shadow:0 0 0 6px rgba(79,209,197,.22),0 4px 12px rgba(0,0,0,.35)}
+  .tb.down small{color:#05221f}
+  .tb.on{border-color:#4fd1c5;box-shadow:0 0 0 3px rgba(79,209,197,.25),0 6px 18px rgba(0,0,0,.35)}
+  body.mv-walk #tbtns{grid-template-columns:auto auto;gap:14px} body.mv-walk .tb:not(.big){margin-bottom:58px}
   /* heli: right thumb flies the second stick, so the buttons sit in a row top-left, under the bar */
   body.mv-heli #tbtns{right:auto;bottom:auto;left:calc(10px + env(safe-area-inset-left));top:calc(60px + env(safe-area-inset-top));grid-template-columns:repeat(5,auto)}
   body.mv-heli .tb{width:48px;height:48px;font-size:19px}
@@ -488,7 +489,7 @@
   #m2d{top:auto!important;bottom:16px} #mapHead.in2d{position:fixed;top:62px;left:14px;right:14px;z-index:32}
   #barFold{padding:0 9px;min-width:0} .seg .vbtn{white-space:nowrap}
   #snowGrp .snRow{flex-direction:column;align-items:flex-start;gap:3px} .snSeg button{padding:4px 9px}
-  body.barMin #top > *:not(.brand){display:none!important} body.barMin #top{right:auto} body.barMin #top .brand{cursor:pointer} body.barMin #top .brand::after{content:'›';margin-left:6px;opacity:.7}
+  body.barMin #top > *:not(#barOpen){display:none!important} body.barMin #top{right:auto;padding:0;opacity:1!important;background:none!important;border-color:transparent!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important} #barOpen{display:none} body.barMin #barOpen{display:inline-flex!important;align-items:center;gap:6px;padding:0 13px 0 11px;height:38px;border-radius:999px;background:rgba(18,25,30,.82);box-shadow:0 4px 14px rgba(0,0,0,.3)}
   #ctrlDlg{position:fixed;inset:0;z-index:90;display:grid;place-items:center;background:rgba(5,8,10,.45)} #ctrlDlg.hidden{display:none}
   #ctrlDlg .cbox{width:min(560px,94vw);max-height:86vh;overflow:auto;background:rgba(16,22,27,.97);border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:14px 16px;color:#e6ecef;font-size:13px}
   #ctrlDlg .chd{display:flex;align-items:center;gap:10px} #ctrlDlg .chd .x{margin-left:auto} #ctrlDlg .ctabs{display:flex;gap:6px;margin:10px 0}
@@ -497,7 +498,9 @@
   #ctrlDlg .csub{margin:10px 0 4px;font-weight:600} #ctrlDlg .cgrid{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center}
   #ctrlDlg .kb{min-width:110px;font-variant-numeric:tabular-nums} #ctrlDlg .kb.wait{border-color:#4fd1c5;color:#4fd1c5} #ctrlDlg .cft{display:flex;justify-content:space-between;margin-top:12px}
   .skyCard{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:linear-gradient(160deg,rgba(80,110,90,.18),rgba(20,30,28,.25));margin:4px 0 6px}
-  .skyCard.dark{background:linear-gradient(160deg,rgba(40,50,80,.25),rgba(10,14,24,.35))}
+  .skyCard{transition:background .5s} .skyCard[data-t=night]{background:linear-gradient(160deg,rgba(70,80,160,.32),rgba(10,14,30,.45))} .skyCard[data-t=dawn]{background:linear-gradient(160deg,rgba(240,140,150,.28),rgba(60,50,90,.3))}
+  .skyCard[data-t=morning]{background:linear-gradient(160deg,rgba(255,200,120,.22),rgba(70,130,180,.22))} .skyCard[data-t=day]{background:linear-gradient(160deg,rgba(90,170,240,.3),rgba(30,70,110,.25))} .skyCard[data-t=sunset]{background:linear-gradient(160deg,rgba(255,130,70,.32),rgba(110,50,90,.3))}
+  .skIco{transition:color .4s;filter:drop-shadow(0 0 6px color-mix(in srgb,currentColor 45%,transparent))}
   .skCol{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 10px 8px} .skCol + .skCol{border-left:1px solid var(--line)} .skCol > .k{align-self:flex-start;font-size:11px}
   .skIco{width:58px;height:58px;color:#eef2f4;margin:2px 0 -2px}
   .skNav{display:flex;align-items:center;justify-content:space-between;width:100%} .skNav button{width:28px;height:28px;padding:0;border-radius:50%;border:0;background:none;color:var(--mute);font-size:18px;line-height:1} .skNav button:hover{background:rgba(255,255,255,.1);color:#fff}
@@ -505,12 +508,7 @@
   .skTog{display:flex;align-items:center;justify-content:space-between;width:100%;font-size:11px;color:var(--mute);cursor:pointer} .skTog input{display:none} .skTog i{width:26px;height:14px;border-radius:9px;background:rgba(255,255,255,.18);position:relative;transition:background .2s}
   .skTog i::after{content:'';position:absolute;left:2px;top:2px;width:10px;height:10px;border-radius:50%;background:#fff;transition:left .2s} .skTog input:checked + i{background:#4fd1c5} .skTog input:checked + i::after{left:14px}
   .skMore{margin-top:2px} .skMore summary{cursor:pointer;padding:4px 0}
-  #cmpWrap{position:absolute;inset:0;z-index:450;pointer-events:none} #cmpWrap.hidden{display:none} #cmpCv{position:absolute;inset:0}
-  #cmpLine{position:absolute;inset:0;overflow:visible} #cmpLine path{fill:none;stroke:#fff;stroke-width:2;filter:drop-shadow(0 0 2px rgba(0,0,0,.6))}
-  #cmpGrip{position:absolute;top:0;bottom:0;width:44px;margin-left:-22px;pointer-events:auto;cursor:ew-resize;display:flex;align-items:center;justify-content:center;touch-action:none}
-  .cmpKnob{width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.95);color:#1d2a31;display:grid;place-items:center;box-shadow:0 2px 10px rgba(0,0,0,.35);transition:transform .15s}
-  #cmpGrip[data-held="1"] .cmpKnob{transform:scale(1.12)}
-  .cmpTag{position:absolute;bottom:54px;left:14px;padding:3px 10px;border-radius:999px;background:rgba(14,20,25,.78);color:#fff;font:600 12px system-ui;transition:opacity .15s} .cmpTag.r{left:auto;right:14px} .cmpTag[data-off="1"]{opacity:0}
+  body.lidarMap #mapWrap .leaflet-tile-pane{opacity:0} body.lidarMap #mapWrap .leaflet-container{background:#1b2025}
   #m2dOv{opacity:.75}
   /* cleanup pass: vehicle menu, map switch, tucked buttons, tile info inside the readout */
   #tWx,#tCrew,#map2dBtn{display:none!important} body.mp-guest #tCrew{display:inline-flex!important}
@@ -2210,7 +2208,7 @@ function SNOWMAT(m) {
 }
 async function applyColour(kind) {
   if (!mesh) return;
-  if (typeof CMPV !== 'undefined' && CMPV.on) setTimeout(() => CMPV.refresh(), 400);   // the compare slider shows the colouring too
+  if (typeof LMAP !== 'undefined' && LMAP.on) setTimeout(() => LMAP.refresh(), 400);   // the LiDAR map shows the colouring too
   const req = ++colourReq, m = mesh;
   if (kind === 'img') {
     if (!(imgFor === T && imgTex && m.geometry.attributes.uv1)) {
@@ -2521,7 +2519,7 @@ const sqLatLngs = (E, N, R) => [ll(E - R, N - R), ll(E + R, N - R), ll(E + R, N 
 function drawCoverage() {
   covLayer.clearLayers();
   if (!INDEX) return;
-  const fill = { stroke: false, fillColor: '#4fd1c5', fillOpacity: 0.16, interactive: false };
+  const fill = { stroke: false, fillColor: '#4fd1c5', fillOpacity: typeof LMAP !== 'undefined' && LMAP.on ? 0 : 0.16, interactive: false };   // no tint over the LiDAR map
   const key = (x, y) => Math.round(x) + ',' + Math.round(y);
   const have = new Set(INDEX.tiles.map(t => key(t.x0, t.y0)));
   const segs = [];
@@ -2635,7 +2633,7 @@ try { const r0 = localStorage.getItem('sw.radius'); if (r0 && [...$('radius').op
 // expand / collapse
 function toggleBig(on) {
   document.body.classList.toggle('bigmap', on ?? !document.body.classList.contains('bigmap'));
-  if (!document.body.classList.contains('bigmap') && typeof CMPV !== 'undefined' && CMPV.on) CMPV.setOn(false);
+  if (!document.body.classList.contains('bigmap') && typeof LMAP !== 'undefined' && LMAP.on) LMAP.setOn(false);
   if (document.body.classList.contains('bigmap')) plc.unlock();
   $('bigBtn').textContent = document.body.classList.contains('bigmap') ? '✕' : '⤢';
   setTimeout(() => map.invalidateSize(), 50);
@@ -4915,10 +4913,10 @@ function padOrbit(p, dt) {
 //   Left half: floating joystick (move · steer · heli collective+yaw). Right half: drag to look (heli: second joystick = cyclic).
 //   Orbit: the layer is off so OrbitControls gets one-finger rotate / two-finger zoom+pan; double-tap terrain = walk there.
 const TP = { lx: 0, ly: 0, rx: 0, ry: 0, lt: 0, rt: 0, hold: new Set(), queued: new Set(), active: false };
-const SVGI = {argo: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M6 7v4M18 7v4M3 11h18l-1 3H4z"/><rect x="3" y="15" width="18" height="5" rx="2.5"/><circle cx="7" cy="17.5" r=".6"/><circle cx="12" cy="17.5" r=".6"/><circle cx="17" cy="17.5" r=".6"/></svg>',orbit: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="9.5" ry="4.5" transform="rotate(-25 12 12)"/></svg>',truck: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 15V8h10v7M12 10h5l3 3v2H12"/><circle cx="6.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/></svg>',heli: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18M12 5v3M6 11c0-1.7 2.7-3 6-3s5 1.5 5 4-2 4-5 4H8M17 12h4l1-2M9 16l-1 3M15 16l1 3M6 19h12"/></svg>',walk: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4.5" r="2"/><path d="M11 8.5l-3 3 2 2M11 8.5l3 2 3 1M11 8.5l-1 6-3 6M10 14.5l4 2 1 4.5"/></svg>',jump: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V6M7 10l5-5 5 5M6 21h12"/></svg>',sprint: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6l6 6-6 6M13 6l6 6-6 6"/></svg>',out: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/></svg>',gas: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5M6 11l6-6 6 6"/></svg>',brake: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>',down: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg>',up: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V8M7 13l5-5 5 5M5 4h14"/></svg>',pin: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.4"/></svg>',chat: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>',eye: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>',gather: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l5 5M20 4l-5 5M4 20l5-5M20 20l-5-5"/><circle cx="12" cy="12" r="2.6"/></svg>',qr: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/></svg>',lock: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',unlock: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg>',screen: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',leave: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></svg>',full: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',unfull: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',cam: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4l2-2h6l2 2h4v12H3z"/><circle cx="12" cy="13" r="3.5"/></svg>',patrol: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18c3-8 13-4 16-12"/><circle cx="4" cy="18" r="1.6"/><circle cx="20" cy="6" r="1.6"/></svg>',reset: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12a7 7 0 1 0 2-5M5 4v4h4"/></svg>',read: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-10 4 6 2-3 6 7z"/></svg>',fly: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l7-2 4-7 2 1-2 6 6 1 1 2-7 1-4 5H8l2-5-6-1z"/></svg>'};
+const SVGI = {boost: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 2.5 5.5 13.5h6l-1 8 8-11h-6z"/></svg>', argo: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M6 7v4M18 7v4M3 11h18l-1 3H4z"/><rect x="3" y="15" width="18" height="5" rx="2.5"/><circle cx="7" cy="17.5" r=".6"/><circle cx="12" cy="17.5" r=".6"/><circle cx="17" cy="17.5" r=".6"/></svg>',orbit: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="9.5" ry="4.5" transform="rotate(-25 12 12)"/></svg>',truck: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 15V8h10v7M12 10h5l3 3v2H12"/><circle cx="6.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/></svg>',heli: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18M12 5v3M6 11c0-1.7 2.7-3 6-3s5 1.5 5 4-2 4-5 4H8M17 12h4l1-2M9 16l-1 3M15 16l1 3M6 19h12"/></svg>',walk: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4.5" r="2"/><path d="M11 8.5l-3 3 2 2M11 8.5l3 2 3 1M11 8.5l-1 6-3 6M10 14.5l4 2 1 4.5"/></svg>',jump: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15.5V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4.5 20.5c2.2-1.4 4.7-2 7.5-2s5.3.6 7.5 2"/></svg>',sprint: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6l6 6-6 6M13 6l6 6-6 6"/></svg>',out: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/></svg>',gas: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5M6 11l6-6 6 6"/></svg>',brake: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>',down: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg>',up: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V8M7 13l5-5 5 5M5 4h14"/></svg>',pin: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.4"/></svg>',chat: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>',eye: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>',gather: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l5 5M20 4l-5 5M4 20l5-5M20 20l-5-5"/><circle cx="12" cy="12" r="2.6"/></svg>',qr: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/></svg>',lock: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',unlock: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg>',screen: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',leave: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></svg>',full: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',unfull: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',cam: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4l2-2h6l2 2h4v12H3z"/><circle cx="12" cy="13" r="3.5"/></svg>',patrol: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18c3-8 13-4 16-12"/><circle cx="4" cy="18" r="1.6"/><circle cx="20" cy="6" r="1.6"/></svg>',reset: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12a7 7 0 1 0 2-5M5 4v4h4"/></svg>',read: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-10 4 6 2-3 6 7z"/></svg>',fly: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l7-2 4-7 2 1-2 6 6 1 1 2-7 1-4 5H8l2-5-6-1z"/></svg>'};
 const TBTN = {   // [icon, label, action, extra class]   action: {press: button} one-shot · {hold: button | 'lt' | 'rt'}
   orbit: [[SVGI.walk, 'Walk', { press: 0 }]],
-  walk:  [[SVGI.sprint, 'Sprint', { hold: 'lt' }], ['', '', null], [SVGI.jump, 'Jump', { press: 0 }, 'big']],
+  walk:  [[SVGI.boost, 'Sprint', { hold: 'lt' }], [SVGI.jump, 'Jump', { press: 0 }, 'big']],
   fly:   [[SVGI.sprint, 'Fast', { hold: 'lt' }], [SVGI.walk, 'Walk', { press: 10 }], [SVGI.up, 'Up', { hold: 12 }], ['', '', null], ['', '', null], [SVGI.down, 'Down', { hold: 13 }]],
   drive: [],                                     // left stick: up = go, down = brake / reverse, sideways = steer
   heli:  [],
@@ -6330,11 +6328,13 @@ const WEATHER = (() => {
   $('rain').oninput = e => { const was = r; r = +e.target.value / 100; $('rainV').textContent = label(r); if (on) { lines.visible = r > 0.02; if (was <= 0.02 && r > 0.02) WATER.startRain(); WATER.setRain(r); TOD.reapply(); } };
   const drift = new THREE.Vector3();
   return {
-    sky(rr) {
+    sky(rr, drain) {                                     // the Sky card: rain amount, and whether the drainage (flow lines, ponds) shows with it
       if (rr > 0 && !T) return;
       if (rr <= 0) { if (on) setOn(false, true); return; }
-      r = rr; $('rain').value = Math.round(r * 100); $('rainV').textContent = label(r);
-      on = true; lines.visible = true; $('rainBtn').classList.add('on'); $('rainGrp').classList.remove('hidden'); WATER.setRain(r); TOD.reapply();
+      const was = on && r > 0.02; r = rr; $('rain').value = Math.round(r * 100); $('rainV').textContent = label(r);
+      on = true; lines.visible = true; $('rainBtn').classList.add('on'); $('rainGrp').classList.remove('hidden'); WATER.setRain(r);
+      if (drain) { if (!was) WATER.startRain(); WATER.ensureOn(); } else WATER.off();
+      TOD.reapply();
     },
     get on() { return on; },
     env() { return { on, r: Math.round(r * 100) / 100 }; },
@@ -6658,10 +6658,11 @@ const LAYOUT = (() => {
   const bC = btn('tCrew', 'crew', 'Crew', 'Your character, gear, camera and vehicles');
   const bP = btn('tMp', 'people', 'Multiplayer');
   top.appendChild(h('div', { class: 'sp' }));
-  const fold = h('button', { type: 'button', id: 'barFold', class: 'gb', title: 'Fold the bar away (click the logo to bring it back)' }, '‹');
+  const fold = h('button', { type: 'button', id: 'barFold', class: 'gb', title: 'Fold the bar away' }, '‹');
   const setFold = v => { body.classList.toggle('barMin', v); try { localStorage.setItem('sw.barMin', v ? '1' : '0'); } catch (e) { } };
   fold.onclick = e => { e.currentTarget.blur(); setFold(true); };
-  top.querySelector('.brand').onclick = () => { if (body.classList.contains('barMin')) setFold(false); };
+  const unfold = h('button', { type: 'button', id: 'barOpen', class: 'gb', title: 'Show the bar', 'aria-label': 'Show the bar' }, '<svg width="16" height="12" viewBox="0 0 16 12" aria-hidden="true"><path d="M1 1h14M1 6h14M1 11h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>›</span>');
+  unfold.onclick = e => { e.currentTarget.blur(); setFold(false); }; top.insertBefore(unfold, top.firstChild);
   try { if (localStorage.getItem('sw.barMin') === '1') setFold(true); } catch (e) { }
   for (const id of ['pinBtn', 'pingBtn', 'sayBtn']) { const b = $(id); b.classList.add('gb'); top.appendChild(b); }
   const bF = btn('tFull', 'gear', 'Full screen', 'Full screen');
@@ -6710,12 +6711,13 @@ const LAYOUT = (() => {
     };
     const TIMES = [['night', 'Night'], ['dawn', 'Sunrise'], ['morning', 'Morning'], ['day', 'Daytime'], ['sunset', 'Sunset']];
     const WX = [['clear', 'Clear skies'], ['cloudy', 'Cloudy'], ['rain', 'Gentle rain'], ['storm', 'Downpour'], ['snow', 'Light snow'], ['blizzard', 'Snowstorm']];
-    const card = h('div', { class: 'skyCard' }, `<svg width="0" height="0" style="position:absolute">${DOT}</svg>
+    const card = h('div', { class: 'skyCard' }, `
       <div class="skCol" data-c="t"><div class="k">Time of day</div><svg class="skIco" viewBox="0 0 48 48"></svg><div class="skNav"><button type="button" data-d="-1" aria-label="Earlier">‹</button><span class="skLbl"></span><button type="button" data-d="1" aria-label="Later">›</button></div>
         <label class="skTog"><span>Follow the clock</span><input type="checkbox" data-o="follow"><i></i></label></div>
       <div class="skCol" data-c="w"><div class="k">Weather</div><svg class="skIco" viewBox="0 0 48 48"></svg><div class="skNav"><button type="button" data-d="-1" aria-label="Previous">‹</button><span class="skLbl"></span><button type="button" data-d="1" aria-label="Next">›</button></div>
-        <label class="skTog"><span>Let it change</span><input type="checkbox" data-o="drift"><i></i></label></div>`);
-    let ti = 3, wi = 0, follow = false, drift = false, driftT = null, followT = null;
+        <label class="skTog" title="Flow lines and ponds while it rains"><span>Show drainage</span><input type="checkbox" data-o="drain" checked><i></i></label></div>`);
+    let ti = 3, wi = 0, follow = false, drain = true, followT = null;
+    const TC = { night: '#b9c4ff', dawn: '#ffb3a8', morning: '#ffd27a', day: '#ffdf5e', sunset: '#ff9a5c' }, WC = { clear: '#ffdf5e', cloudy: '#dfe6ec', rain: '#7cc4ff', storm: '#5aa0ff', snow: '#e8f4ff', blizzard: '#cfe6ff' };
     // the times come from the real sun for this site and date
     function sunTimes() {
       if (!T) return { rise: 420, set: 1080, noon: 750 };
@@ -6731,7 +6733,7 @@ const LAYOUT = (() => {
     }
     function setWx(i, quiet) {
       wi = (i + WX.length) % WX.length; const k = WX[wi][0];
-      WEATHER.sky(k === 'rain' ? .3 : k === 'storm' ? .9 : 0);
+      WEATHER.sky(k === 'rain' ? .3 : k === 'storm' ? .9 : 0, drain);
       CLOUDS = k === 'cloudy' ? .85 : k === 'snow' || k === 'blizzard' ? .5 : 0;
       const snowOn = k === 'snow' || k === 'blizzard';
       if ($('snowBtn').classList.contains('on') !== snowOn) $('snowBtn').click();
@@ -6740,9 +6742,10 @@ const LAYOUT = (() => {
     }
     function paint() {
       const t = card.querySelector('[data-c=t]'), w = card.querySelector('[data-c=w]');
-      t.querySelector('.skIco').innerHTML = ICO[TIMES[ti][0]]; t.querySelector('.skLbl').textContent = TIMES[ti][1];
-      w.querySelector('.skIco').innerHTML = ICO[WX[wi][0]]; w.querySelector('.skLbl').textContent = WX[wi][1];
-      card.classList.toggle('dark', TIMES[ti][0] === 'night');
+      const dots = (id, k) => DOT.replace('skDots', id) + ICO[k].replaceAll('#skDots', '#' + id);   // each icon has its own dot pattern, so the dots take that icon's colour
+      t.querySelector('.skIco').innerHTML = dots('skDotsT', TIMES[ti][0]); t.querySelector('.skLbl').textContent = TIMES[ti][1];
+      w.querySelector('.skIco').innerHTML = dots('skDotsW', WX[wi][0]); w.querySelector('.skLbl').textContent = WX[wi][1];
+      card.dataset.t = TIMES[ti][0]; t.querySelector('.skIco').style.color = TC[TIMES[ti][0]]; w.querySelector('.skIco').style.color = WC[WX[wi][0]];
     }
     card.addEventListener('click', e => {
       const b = e.target.closest('button[data-d]'); if (!b) return; b.blur();
@@ -6752,7 +6755,7 @@ const LAYOUT = (() => {
     card.addEventListener('change', e => {
       const o = e.target.dataset.o; if (!o) return;
       if (o === 'follow') { follow = e.target.checked; clearInterval(followT); if (follow) { if (!TOD.on) $('todBtn').click(); const tick2 = () => { const n = new Date(); $('tod').value = Math.round((n.getHours() * 60 + n.getMinutes()) / 5) * 5 % 1440; $('tod').dispatchEvent(new Event('input')); }; tick2(); followT = setInterval(tick2, 60000); } }
-      if (o === 'drift') { drift = e.target.checked; clearInterval(driftT); if (drift) driftT = setInterval(() => { const p = Math.random(); setWx(p < .35 ? 0 : p < .6 ? 1 : p < .8 ? 2 : p < .88 ? 3 : p < .96 ? 4 : 5, true); }, 90000); }
+      if (o === 'drain') { drain = e.target.checked; setWx(wi, true); }
     });
     paint();
     pV.appendChild(card);
@@ -6805,21 +6808,23 @@ const LAYOUT = (() => {
   function head2d(v) { if (v) { head.classList.add('in2d'); document.body.appendChild(head); } else { head.classList.remove('in2d'); ov.appendChild(head); } }
   ov.appendChild($('mapWrap')); ov.appendChild(head); document.body.appendChild(ov);
   const tb0 = toggleBig;
-  toggleBig = on => { if (body.classList.contains('mp-guest')) return; const was = body.classList.contains('bigmap'); tb0(on); const o = body.classList.contains('bigmap'); bM.classList.toggle('open', o); if (o) close(); if (o && !was) setTimeout(() => PIN.here(), 80); };
+  toggleBig = on => { if (body.classList.contains('mp-guest')) return; const was = body.classList.contains('bigmap'); tb0(on); const o = body.classList.contains('bigmap'); bM.classList.toggle('open', o); if (o) close(); if (o && !was) setTimeout(() => { PIN.here(); LMAP.photos(); }, 80); };
   let mapPref = 'sat';
   function openMap(kind) {
     kind = kind || 'sat';                                      // the Map button always opens the satellite map; LiDAR is one click (or Tab) away
-    if (kind !== 'cmp' && CMPV.on) CMPV.setOn(false);
-    if (kind === 'cmp') { if (MAP2D.on) { const at = MAP2D.center(); MAP2D.exit(true); toggleBig(true); setTimeout(() => { map.setView(ll(at[0], at[1]), at[2]); CMPV.setOn(true); }, 90); } else { if (!body.classList.contains('bigmap')) toggleBig(true); setTimeout(() => CMPV.setOn(true), 90); } sw(); return; }
-    if (kind === 'lidar' && T && !MP.active) { mapPref = 'lidar'; const c = body.classList.contains('bigmap') ? map.getCenter() : null; if (c) toggleBig(false); if (!MAP2D.on) MAP2D.enter(c ? utm(c.lat, c.lng) : null); }
-    else { mapPref = T ? 'sat' : mapPref; const at = MAP2D.on ? MAP2D.center() : null; if (MAP2D.on) MAP2D.exit(true); if (!body.classList.contains('bigmap')) toggleBig(true); if (at) setTimeout(() => map.setView(ll(at[0], at[1]), at[2]), 80); }
+    if (MAP2D.on) MAP2D.exit(true);
+    if (!body.classList.contains('bigmap')) toggleBig(true);
+    LMAP.photos();
+    const lid = kind === 'lidar' && T && !MP.active;
+    mapPref = lid ? 'lidar' : 'sat';
+    if (lid !== LMAP.on) setTimeout(() => LMAP.setOn(lid), body.classList.contains('bigmap') ? 0 : 90);   // same window, same view: only the layer changes
     sw();
   }
   const mapOpen = () => body.classList.contains('bigmap') || MAP2D.on;
   bM.onclick = e => { e.currentTarget.blur(); if (MAP2D.on) MAP2D.exit(); else if (body.classList.contains('bigmap')) toggleBig(false); else openMap(); };
-  const swHtml = '<button type="button" data-k="sat">Satellite</button><button type="button" data-k="cmp" title="Slide between LiDAR and satellite">Compare</button><button type="button" data-k="lidar">LiDAR</button>';
+  const swHtml = '<button type="button" data-k="sat">Satellite</button><button type="button" data-k="lidar">LiDAR</button>';
   const sw1 = h('div', { class: 'mswitch', title: 'Satellite map or the LiDAR from above' }, swHtml); head.insertBefore(sw1, head.firstChild);
-  function sw() { const k = MAP2D.on ? 'lidar' : CMPV.on ? 'cmp' : 'sat'; for (const b of document.querySelectorAll('.mswitch button')) { b.classList.toggle('on', b.dataset.k === k); if (b.dataset.k !== 'sat') b.disabled = !T || MP.active; } bM.classList.toggle('open', mapOpen()); }
+  function sw() { const k = LMAP.on ? 'lidar' : 'sat'; for (const b of document.querySelectorAll('.mswitch button')) { b.classList.toggle('on', b.dataset.k === k); if (b.dataset.k !== 'sat') b.disabled = !T || MP.active; } bM.classList.toggle('open', mapOpen()); }
   addEventListener('click', e => { const b = e.target.closest('.mswitch button'); if (!b || b.disabled) return; b.blur(); openMap(b.dataset.k); });
   setInterval(sw, 600);
   addEventListener('keydown', e => { if (e.key === 'Escape' && body.classList.contains('bigmap') && !e.target.closest('input')) toggleBig(false); });
@@ -7431,12 +7436,11 @@ const PHOTOS = (() => {
   const segSet = () => document.querySelectorAll('#phStyle button').forEach(b => b.classList.toggle('on', b.dataset.s === style));
   segSet(); $('phStyle').onclick = e => { const b = e.target.closest('button'); if (!b) return; style = b.dataset.s; segSet(); try { localStorage.setItem('sw.phStyle', style); } catch (err) {} };
   const group = new THREE.Group(); scene.add(group);
-  // ground pin: a white ring with a blue dot, always facing you (a flat disc would sink into steep ground)
+  // ground knot where the string meets the ground: a soft shadow with a small white bead (always faces you, so it can't sink into slopes)
   const pinMat = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
     const gr = g.createRadialGradient(32, 32, 8, 32, 32, 31); gr.addColorStop(0, 'rgba(0,0,0,.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-    g.fillStyle = '#f4f8fa'; g.beginPath(); g.arc(32, 32, 15, 0, 7); g.fill(); g.fillStyle = '#3aa0e0'; g.beginPath(); g.arc(32, 32, 7, 0, 7); g.fill();
+    g.fillStyle = '#f4f8fa'; g.beginPath(); g.arc(32, 32, 6, 0, 7); g.fill();
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }); })();
-  const wedgeMat = new THREE.MeshBasicMaterial({ color: 0xcfe6f5, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'], compass = d => DIRS[Math.round(((d % 360) + 360) % 360 / 45) % 8];
 
   // ---------- EXIF (GPS + date + orientation) from the first 256 KB ----------
@@ -7549,7 +7553,6 @@ const PHOTOS = (() => {
     if (r.sp) { group.remove(r.sp); r.sp.material.map.dispose(); r.sp.material.dispose(); r.sp = null; }
     if (r.line) { group.remove(r.line); r.line.geometry.dispose(); r.line.material.dispose(); r.line = null; }
     if (r.pin) { group.remove(r.pin); r.pin = null; }                                     // shared material
-    if (r.wedge) { group.remove(r.wedge); r.wedge.geometry.dispose(); r.wedge = null; }
     if (r.lab) { group.remove(r.lab); r.lab.material.map.dispose(); r.lab.material.dispose(); r.lab = null; r.labFor = null; } } }
   async function place() {
     const my = ++gen, L = list;
@@ -7618,17 +7621,6 @@ const PHOTOS = (() => {
     r.v.x += (n ? dx * n : Math.cos(r.ph)) * k; r.v.y += (n ? dy * n : 0) * k * 0.4 + up * k; r.v.z += (n ? dz * n : Math.sin(r.ph)) * k;
     r.wob = Math.min(0.09, r.wob + k * 0.002); return true;
   }
-  // a fan on the ground at the pin, pointing where the camera faced; it follows the terrain so it doesn't sink into slopes
-  function wedge(r, ox, oz) {
-    const h0 = r.dir * Math.PI / 180, half = 0.5, L = 9, A = 8, pos = [];
-    const pt = (rad, a) => { const x = ox + Math.sin(h0 + a) * rad, z = oz - Math.cos(h0 + a) * rad, g = groundY(x, z); return isFinite(g) ? [x, g * vex + 0.25, z] : null; };
-    for (let j = 0; j < A; j++) { const a0 = -half + 2 * half * j / A, a1 = -half + 2 * half * (j + 1) / A;
-      for (const [r0, r1] of [[0, L / 2], [L / 2, L]]) { const p00 = pt(r0, a0), p01 = pt(r0, a1), p10 = pt(r1, a0), p11 = pt(r1, a1); if (!p00 || !p01 || !p10 || !p11) continue;
-        pos.push(...p00, ...p10, ...p11, ...p00, ...p11, ...p01); } }
-    if (!pos.length) return null;
-    const gm = new THREE.BufferGeometry(); gm.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    const m = new THREE.Mesh(gm, wedgeMat); m.renderOrder = 3; return m;
-  }
   function textSprite(txt) {
     const c = document.createElement('canvas'); c.width = 200; c.height = 64; const g = c.getContext('2d');
     g.fillStyle = 'rgba(15,20,24,.7)'; g.beginPath(); g.roundRect(4, 6, 192, 52, 26); g.fill(); g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 2; g.stroke();
@@ -7658,7 +7650,7 @@ const PHOTOS = (() => {
       if (!r.base) r.base = baseY(r); if (!r.base) continue;
       home.set(r.E - T.cx, (r.base.z - T.z0) * vex, T.cy - r.N);
       const d = cam.distanceTo(r.sp.position);
-      const size = Math.max(Math.min(4.5, d * 0.12), d * 0.035); r.size = size;   // grows with distance so far ones stay readable; shrinks up close so one can't fill the view
+      const size = Math.max(2.6, Math.min(4.5, d * 0.12), d * 0.035); r.size = size;   // grows with distance so far ones stay readable; never smaller than 2.6 m up close (you nudge it away before it fills the view)
       // buoyant drift: a slow wandering target around home
       const wx = Math.sin(t * 0.23 + r.ph) + 0.5 * Math.sin(t * 0.51 + r.ph * 2.1), wz = Math.cos(t * 0.19 + r.ph * 1.3) + 0.5 * Math.sin(t * 0.43 + r.ph);
       const tx = wx * size * 0.12, tz = wz * size * 0.12, ty = Math.sin(t * 0.9 + r.ph) * size * 0.07 + size * 0.5;
@@ -7697,14 +7689,12 @@ const PHOTOS = (() => {
         r.line.material = r.aerial ? new THREE.LineDashedMaterial({ color: 0xf4f8fa, transparent: true, depthWrite: false, dashSize: 2.2, gapSize: 1.8 }) : new THREE.LineBasicMaterial({ color: 0xf4f8fa, transparent: true, depthWrite: false }); }
       if (r.aerial) r.line.computeLineDistances();
       r.line.material.opacity = 0.8 * fade; r.line.visible = fade > 0.02;
-      const ps = Math.max(0.9, size * 0.16); r.pin.scale.set(ps, ps, 1); r.pin.position.set(gx0, gY + ps * 0.35, gz0); r.pin.visible = d < 900;
+      const ps = Math.max(0.6, size * 0.12); r.pin.scale.set(ps, ps, 1); r.pin.position.set(gx0, gY + ps * 0.35, gz0); r.pin.visible = d < 400;
       if (r.aerial) {
         const tag = Math.round(r.agl) + ' m up';
         if (r.labFor !== tag) { if (r.lab) { group.remove(r.lab); r.lab.material.map.dispose(); r.lab.material.dispose(); } r.lab = textSprite(tag); r.labFor = tag; group.add(r.lab); }
         const lw = size * 0.7; r.lab.scale.set(lw, lw * 0.32, 1); r.lab.position.set(gx0, gY + (topY - gY) * 0.45, gz0); r.lab.material.opacity = fade; r.lab.visible = fade > 0.02;
       } else if (r.lab) { group.remove(r.lab); r.lab.material.map.dispose(); r.lab.material.dispose(); r.lab = null; r.labFor = null; }
-      if (!r.wedge && isFinite(r.dir) && !r.aerial) { r.wedge = wedge(r, gx0, gz0); if (r.wedge) group.add(r.wedge); }
-      if (r.wedge) r.wedge.visible = d < 500;
     }
     activeT = near ? t + 2 : activeT;
     // walk / fly: aim at a bubble with the crosshair
@@ -8370,7 +8360,7 @@ const MAP2D = (() => {
       kick();
     }, S.fov);
   }
-  const toggle = () => on ? exit() : enter();
+  const toggle = () => { if (on) return exit(true); const b = document.body.classList.contains('bigmap'); if (b && LMAP.on) toggleBig(false); else LAYOUT.openMap('lidar'); };
   btn.onclick = e => { e.currentTarget.blur(); toggle(); };
   addEventListener('keydown', e => { if (e.key !== 'Tab' || e.target.closest?.('input,textarea,select') || e.altKey || e.ctrlKey) return; e.preventDefault(); toggle(); });
   document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { if (on) restore(); }, true));   // picking a game mode leaves the map
@@ -9001,23 +8991,20 @@ addEventListener('mousemove', e => {
 }, true);
 
 // ======================================================================
-//  CMPV: Compare on the satellite map: the LiDAR (as it's coloured now: hillshade, slope, change…) laid exactly over
-//  the satellite, with a line to drag across. Left of the line is LiDAR, right of it satellite. Drag slowly and it
-//  stays where you leave it; flick it and it glides to the edge. The two ends of the line follow on a spring, so a
-//  fast swing bends it and it wobbles straight, and the LiDAR is cut along the same curve. Away from the line the map
-//  pans as usual.
-//  The LiDAR pictures are drawn with a per-tile affine transform from UTM to the screen, so UTM grid convergence
-//  (the map's north vs grid north) is honoured, not just stretched into a lat/long box.
+//  LMAP: the LiDAR map is a layer on the same Leaflet map as the satellite, so switching between them keeps the
+//  exact view (no zooming in and out) and both share the header, the pin + Go card and the peel corner.
+//  The loaded area is drawn as coloured now; nearby tiles get their small hillshades. Each picture is drawn with a
+//  per-tile affine transform from UTM to the screen, so grid convergence is honoured. Photos show as small dots.
 // ======================================================================
-const CMPV = (() => {
-  let on = false, p = .5, bend = 0, raf = 0, drag = null, target = null, ends = { x: .5, v: 0 }, loaded = null, building = false;
-  const wrap = document.createElement('div'); wrap.id = 'cmpWrap'; wrap.className = 'hidden';
-  wrap.innerHTML = `<canvas id="cmpCv"></canvas><svg id="cmpLine"><path/></svg><span class="cmpTag">LiDAR</span><span class="cmpTag r">Satellite</span>
-    <span id="cmpGrip"><span class="cmpKnob"><svg width="16" height="10" viewBox="0 0 16 10"><path d="M5 1 1 5l4 4M11 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span>`;
-  const cv = wrap.querySelector('canvas'), ctx = cv.getContext('2d'), line = wrap.querySelector('#cmpLine'), grip = wrap.querySelector('#cmpGrip'), tags = wrap.querySelectorAll('.cmpTag');
-  function mount() { const c = map.getContainer(); if (wrap.parentElement !== c) c.appendChild(wrap); }
-  // the pictures: the loaded area as coloured now, plus nearby tiles' small hillshades
+const LMAP = (() => {
+  let on = false, loaded = null, building = false, pane = null, cv = null, ctx = null, phL = null, phFor = null;
   const srcs = new Map();
+  function mount() {
+    if (pane) return;
+    pane = map.createPane('lidarPane'); pane.style.zIndex = 250; pane.style.pointerEvents = 'none';
+    cv = document.createElement('canvas'); cv.id = 'lmapCv'; cv.style.position = 'absolute'; pane.appendChild(cv); ctx = cv.getContext('2d');
+    map.on('move zoom resize viewreset', redraw); map.on('moveend', () => on && gather());
+  }
   async function gather() {
     if (!T || building) return; building = true;
     try {
@@ -9026,61 +9013,47 @@ const CMPV = (() => {
       draw();
       const c = map.getCenter(), [E, N] = utm(c.lat, c.lng), R = PHONE ? 3000 : 6000;
       const list = tilesIn(E - R, N - R, E + R, N + R).filter(t => !srcs.has(t)).sort((a, b) => Math.hypot((a.x0 + a.x1) / 2 - E, (a.y0 + a.y1) / 2 - N) - Math.hypot((b.x0 + b.x1) / 2 - E, (b.y0 + b.y1) / 2 - N)).slice(0, PHONE ? 30 : 100);
-      for (let i = 0; i < list.length && on; i++) { try { const r = await MAP2D.ovRaster(list[i]); srcs.set(list[i], { cv: r.cv, x0: list[i].x0, y0: list[i].y0, x1: list[i].x1, y1: list[i].y1 }); redraw(); } catch (e) { console.warn('compare tile', list[i].name, e); } if (i % 2) await tick(); }
+      for (let i = 0; i < list.length && on; i++) { try { const r = await MAP2D.ovRaster(list[i]); srcs.set(list[i], { cv: r.cv, x0: list[i].x0, y0: list[i].y0, x1: list[i].x1, y1: list[i].y1 }); redraw(); } catch (e) { console.warn('lidar map tile', list[i].name, e); } if (i % 2) await tick(); }
       draw();
     } finally { building = false; }
   }
   function draw() {
-    if (!on) return; const r = map.getContainer().getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
-    if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); cv.style.width = r.width + 'px'; cv.style.height = r.height + 'px'; }
+    if (!on || !cv) return; const sz = map.getSize(), dpr = Math.min(2, devicePixelRatio || 1);
+    L.DomUtil.setPosition(cv, map.containerPointToLayerPoint([0, 0]));          // the pane moves with the map; keep the canvas over the view
+    if (cv.width !== Math.round(sz.x * dpr) || cv.height !== Math.round(sz.y * dpr)) { cv.width = Math.round(sz.x * dpr); cv.height = Math.round(sz.y * dpr); cv.style.width = sz.x + 'px'; cv.style.height = sz.y + 'px'; }
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.imageSmoothingEnabled = true;
-    for (const s of srcs.values()) { ctx.setTransform(1, 0, 0, 1, 0, 0); blitDpr(s, r, dpr); }
-    if (loaded) { ctx.setTransform(1, 0, 0, 1, 0, 0); blitDpr(loaded, r, dpr); }
-    cut();
+    for (const s of srcs.values()) blit(s, sz, dpr);
+    if (loaded) blit(loaded, sz, dpr);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
-  function blitDpr(s, r, dpr) {
+  function blit(s, sz, dpr) {
     const pt = (E, N) => { const q = map.latLngToContainerPoint(ll(E, N)); return { x: q.x * dpr, y: q.y * dpr }; }, a = pt(s.x0, s.y1), b = pt(s.x1, s.y1), c = pt(s.x0, s.y0), d = pt(s.x1, s.y0);
-    const W = r.width * dpr, H = r.height * dpr;
+    const W = sz.x * dpr, H = sz.y * dpr;
     if (Math.max(a.x, b.x, c.x, d.x) < 0 || Math.min(a.x, b.x, c.x, d.x) > W || Math.max(a.y, b.y, c.y, d.y) < 0 || Math.min(a.y, b.y, c.y, d.y) > H) return;
     const w = s.cv.width, h = s.cv.height;
     ctx.setTransform((b.x - a.x) / w, (b.y - a.y) / w, (c.x - a.x) / h, (c.y - a.y) / h, a.x, a.y); ctx.drawImage(s.cv, 0, 0);
   }
-  // the line, the knob and the cut, all from p (0..1 across the map) and the bend
-  function cut() {
-    const r = map.getContainer().getBoundingClientRect(), W = r.width, H = r.height, x = p * W, top = x - bend;
-    line.setAttribute('width', W); line.setAttribute('height', H); line.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    line.firstChild.setAttribute('d', `M ${top.toFixed(1)} 0 Q ${(x + bend).toFixed(1)} ${H / 2} ${top.toFixed(1)} ${H}`);
-    cv.style.clipPath = `path("M 0 0 L ${top.toFixed(1)} 0 Q ${(x + bend).toFixed(1)} ${H / 2} ${top.toFixed(1)} ${H} L 0 ${H} Z")`;
-    grip.style.left = x + 'px';
-    tags[0].dataset.off = p < .12 ? '1' : ''; tags[1].dataset.off = p > .88 ? '1' : '';
+  // photos: a small white-ringed dot each; hover names it, click opens it (or flies there if it's off the loaded area)
+  function photos() {
+    const L0 = (typeof PHOTOS !== 'undefined' && PHOTOS.list) || [];
+    if (phFor === L0 && phL && phL._n === L0.length) return;
+    if (phL) { map.removeLayer(phL); phL = null; }
+    phFor = L0; if (!L0.length) return;
+    phL = L.layerGroup(); phL._n = L0.length;
+    L0.forEach((r, i) => { if (!isFinite(r.lat) || !isFinite(r.lon)) return;
+      L.circleMarker([r.lat, r.lon], { radius: 4.5, weight: 2, color: '#fff', fillColor: '#ff9f6b', fillOpacity: 1, pane: 'markerPane' })
+        .bindTooltip(esc(r.name), { direction: 'top', offset: [0, -6] })
+        .on('click', () => { if (r.in) { toggleBig(false); setTimeout(() => PHOTOS.open(i), 120); } else if (typeof flyToLL === 'function') { toggleBig(false); flyToLL(r.lat, r.lon, r.name); } })
+        .addTo(phL); });
+    phL.addTo(map);
   }
-  // one loop for the glide and the spring; it stops itself when everything is still
-  function loop() {
-    if (raf) return; let prev = performance.now();
-    const step = t => {
-      const dt = Math.min(.033, (t - prev) / 1000); prev = t;
-      if (target !== null) { p += (target - p) * (1 - Math.pow(.0004, dt)); if (Math.abs(target - p) < .0005) { p = target; target = null; } }
-      ends.v += ((p - ends.x) * 620 - ends.v * 44) * dt; ends.x += ends.v * dt;
-      const W = map.getContainer().clientWidth; bend = Math.max(-14, Math.min(14, (p - ends.x) * W * .5)); cut();
-      if (target === null && Math.abs(p - ends.x) < .0006 && Math.abs(ends.v) < .002) { ends.x = p; ends.v = 0; bend = 0; cut(); raf = 0; return; }
-      raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-  }
-  const at = cx => { const r = map.getContainer().getBoundingClientRect(); return Math.max(0, Math.min(1, (cx - r.left) / r.width)); };
-  grip.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); try { grip.setPointerCapture(e.pointerId); } catch (_) { } drag = { v: 0, t: performance.now(), last: at(e.clientX) }; grip.dataset.held = '1'; map.dragging.disable(); });
-  grip.addEventListener('pointermove', e => { if (!drag) return; const v = at(e.clientX), now = performance.now(); drag.v = (v - drag.last) / Math.max(1, now - drag.t); drag.t = now; drag.last = v; target = null; p = v; cut(); loop(); });
-  const up = e => { if (!drag) return; const d = drag; drag = null; grip.dataset.held = ''; map.dragging.enable(); try { grip.releasePointerCapture(e.pointerId); } catch (_) { } if (Math.abs(d.v) > .0025) { target = d.v > 0 ? 1 : 0; loop(); } };
-  grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
-  ['mousedown', 'dblclick', 'click', 'wheel', 'touchstart'].forEach(ev => grip.addEventListener(ev, e => e.stopPropagation()));
-  addEventListener('keydown', e => { if (!on || e.target.closest?.('input,textarea,select')) return; if (e.key === '[') { target = Math.max(0, (target ?? p) - .1); loop(); } if (e.key === ']') { target = Math.min(1, (target ?? p) + .1); loop(); } });
   let mt = 0; const redraw = () => { if (!on) return; cancelAnimationFrame(mt); mt = requestAnimationFrame(draw); };
   function setOn(v) {
     if (v && !T) { toast('Load an area first', 1500); return; }
-    on = v; mount(); wrap.classList.toggle('hidden', !v); document.body.classList.toggle('cmpOn', v);
-    if (v) { if (!map._cmpWired) { map._cmpWired = true; map.on('move zoom resize viewreset zoomend moveend', redraw); map.on('moveend', () => on && gather()); } p = .5; ends = { x: .5, v: 0 }; bend = 0; draw(); gather(); }
+    mount(); const was = on; on = v; cv.style.display = v ? '' : 'none'; document.body.classList.toggle('lidarMap', v); if (was !== v) drawCoverage();
+    if (v) { draw(); gather(); }
   }
-  return { setOn, get on() { return on; }, get n() { return srcs.size; }, get busy() { return building; }, refresh: () => { loaded = null; if (on) gather(); } };
+  return { setOn, photos, get on() { return on; }, get n() { return srcs.size; }, get busy() { return building; }, refresh: () => { loaded = null; if (on) gather(); } };
 })();
 
 // Sites panel: one tab per kind of thing — Sites (KMZ), Pins, Instruments, Routes — with counts
@@ -9128,7 +9101,7 @@ const START = (() => {
   return { open: false, leave() {} };
 })();
 
-window.__slopeWalk = { DCAM, TAPE, CHG, SIM, CMPV, tilesIn: (...a) => tilesIn(...a), SNOW, WALKS, INSTR, MAP2D, applyColour: k => applyColour(k), busy: m => busy(m), CREW, TOW, MYCREW, PINS, ME, get truckModel() { return truckModel; }, get heliModel() { return heliModel; }, get driveKind() { return driveKind; }, orbit, PHOTOS, MP, AREA, JUMP, TP, get mode() { return mode; }, get truck() { return truck; }, get heli() { return heli; }, HELI, stepHeli, TRK, stepTruck, spawnTruck, groundY: (x, z) => groundY(x, z), setMode, renderer, pick, scene, cam: camera, parseGo, contourGroup, heightAt, get mesh() { return mesh; }, get T() { return T; }, get SITES() { return SITES; }, get INDEX() { return INDEX; }, indexEntries, goSite, loadArea, loadKmz };
+window.__slopeWalk = { DCAM, TAPE, CHG, SIM, LMAP, tilesIn: (...a) => tilesIn(...a), SNOW, WALKS, INSTR, MAP2D, applyColour: k => applyColour(k), busy: m => busy(m), CREW, TOW, MYCREW, PINS, ME, get truckModel() { return truckModel; }, get heliModel() { return heliModel; }, get driveKind() { return driveKind; }, orbit, PHOTOS, MP, AREA, JUMP, TP, get mode() { return mode; }, get truck() { return truck; }, get heli() { return heli; }, HELI, stepHeli, TRK, stepTruck, spawnTruck, groundY: (x, z) => groundY(x, z), setMode, renderer, pick, scene, cam: camera, parseGo, contourGroup, heightAt, get mesh() { return mesh; }, get T() { return T; }, get SITES() { return SITES; }, get INDEX() { return INDEX; }, indexEntries, goSite, loadArea, loadKmz };
 </script>
 </body>
 </html>
