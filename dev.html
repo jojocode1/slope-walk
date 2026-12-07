@@ -6185,7 +6185,7 @@ const WATER = (() => {
     for (let i = 0; i < N; i++) {
       if (dr.A[i] < thr || dr.dir[i] >= 8 || dr.D[i] > 0) continue;
       const d = dr.dir[i], r0 = (i / nx) | 0, c0 = i - r0 * nx, r1 = r0 + DY[d], c1 = c0 + DX[d], j = r1 * nx + c1;
-      if (dr.dir[j] === 255) continue;
+      if (r1 < 0 || r1 >= ny || c1 < 0 || c1 >= nx || dr.dir[j] === 255) continue;     // flows off the grid edge
       const w0 = width(dr.A[i]) / 2, w1 = width(dr.A[j]) / 2;
       const dxw = X(c1) - X(c0), dzw = Z(r1) - Z(r0), dl = Math.hypot(dxw, dzw), ux = dxw / dl, uz = dzw / dl, px = -uz, pz = ux;
       const s0 = strength(dr.A[i]), s1 = strength(dr.A[j]), L0 = Ld[i], L1 = Ld[j] >= 0 ? Ld[j] : L0 - len(d);
@@ -6193,10 +6193,12 @@ const WATER = (() => {
       const pts = [[c0 - DX[d] * w0 / cell, r0 - DY[d] * w0 / cell, w0, s0, L0 + w0, a0],
                    [(c0 + c1) / 2, (r0 + r1) / 2, (w0 + w1) / 2, (s0 + s1) / 2, (L0 + L1) / 2, a0],
                    [c1 + DX[d] * w1 / cell, r1 + DY[d] * w1 / cell, w1, s1, L1 - w1, a0]];   // one area per segment: no half-lit joints
-      const base = v;
+      const ys = pts.map(q => surfY(t, q[0], q[1]) + 0.05);
+      if (!ys.every(Number.isFinite) || !(w0 > 0) || !(w1 > 0)) continue;              // touches nodata: skip (a NaN vertex breaks culling and bounds)
+      const base = v; let pk = 0;
       for (const [fc, fr, w, st, L, a] of pts) {
         const cx = t.x0 + (fc + 0.5) * cell - t.cx, cz = -(t.y1 - (fr + 0.5) * cell - t.cy);
-        const y = surfY(t, fc, fr) + 0.05;
+        const y = ys[pk++];
         for (const side of [-1, 1]) {
           const o = v * 3;
           pos[o] = cx + px * w * side; pos[o + 1] = y; pos[o + 2] = cz + pz * w * side;
