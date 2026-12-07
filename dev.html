@@ -208,7 +208,7 @@
   .tb.down{background:radial-gradient(circle at 35% 28%,#a6f5ec,#2fb3a6 72%);border-color:#7fe6da;color:#05221f;transform:scale(.92);box-shadow:0 0 0 6px rgba(79,209,197,.22),0 4px 12px rgba(0,0,0,.35)}
   .tb.down small{color:#05221f}
   .tb.on{border-color:#4fd1c5;box-shadow:0 0 0 3px rgba(79,209,197,.25),0 6px 18px rgba(0,0,0,.35)}
-  body.mv-walk #tbtns{grid-template-columns:auto auto;gap:14px} body.mv-walk .tb:not(.big){margin-bottom:58px}
+  body.mv-walk #tbtns{grid-template-columns:auto auto auto;gap:12px} body.mv-walk .tb.sp{margin-bottom:58px} .tb.sm{width:46px;height:46px} .tb.sm .i{width:19px;height:19px}
   /* heli: right thumb flies the second stick, so the buttons sit in a row top-left, under the bar */
   body.mv-heli #tbtns{right:auto;bottom:auto;left:calc(10px + env(safe-area-inset-left));top:calc(60px + env(safe-area-inset-top));grid-template-columns:repeat(5,auto)}
   body.mv-heli .tb{width:48px;height:48px;font-size:19px}
@@ -458,6 +458,9 @@
   #rampBtn .k{font-size:11px;opacity:.7;margin-left:6px;border:1px solid currentColor;border-radius:4px;padding:0 4px}
   .clab{display:flex;align-items:center;gap:8px;margin:12px 0 6px;font-size:12px;color:var(--mute)}
   .clab:first-of-type{margin-top:2px}
+  .crow2{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 6px} .crow2 .clab{margin:0;white-space:nowrap} .crow2 .cgrid{flex:0 0 auto;width:180px}
+  #p_crew{width:min(300px,calc(100vw - 20px))} #p_crew .cgrid button{padding:6px 6px!important;font-size:12px} #p_crew .cveh{padding:3px 0} #p_crew .paintSw button{width:22px;height:22px}
+  html.phone #p_crew{left:auto!important;right:10px;width:300px;max-height:calc(100% - 84px)}
   .clab kbd{font:600 10px system-ui,sans-serif;padding:1px 6px;border-radius:5px;border:1px solid rgba(255,255,255,.18);color:#cfd8dc}
   .cgrid{display:grid;gap:4px;padding:3px;border-radius:14px;background:rgba(0,0,0,.28)}
   .pnl .cgrid button{border-radius:11px!important;padding:8px 6px!important;white-space:nowrap;min-width:0;background:transparent!important;border:1px solid transparent!important;box-shadow:none!important}
@@ -498,16 +501,13 @@
   #ctrlDlg .csub{margin:10px 0 4px;font-weight:600} #ctrlDlg .cgrid{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center}
   #ctrlDlg .kb{min-width:110px;font-variant-numeric:tabular-nums} #ctrlDlg .kb.wait{border-color:#4fd1c5;color:#4fd1c5} #ctrlDlg .cft{display:flex;justify-content:space-between;margin-top:12px}
   .skyCard{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:linear-gradient(160deg,rgba(80,110,90,.18),rgba(20,30,28,.25));margin:4px 0 6px}
-  .skyCard{transition:background .5s} .skyCard[data-t=night]{background:linear-gradient(160deg,rgba(70,80,160,.32),rgba(10,14,30,.45))} .skyCard[data-t=dawn]{background:linear-gradient(160deg,rgba(240,140,150,.28),rgba(60,50,90,.3))}
-  .skyCard[data-t=morning]{background:linear-gradient(160deg,rgba(255,200,120,.22),rgba(70,130,180,.22))} .skyCard[data-t=day]{background:linear-gradient(160deg,rgba(90,170,240,.3),rgba(30,70,110,.25))} .skyCard[data-t=sunset]{background:linear-gradient(160deg,rgba(255,130,70,.32),rgba(110,50,90,.3))}
+  .skCol{transition:background .5s} .skCol[data-t=night]{background:linear-gradient(160deg,rgba(70,80,160,.32),rgba(10,14,30,.45))} .skCol[data-t=dawn]{background:linear-gradient(160deg,rgba(240,140,150,.28),rgba(60,50,90,.3))}
+  .skCol[data-t=morning]{background:linear-gradient(160deg,rgba(255,200,120,.22),rgba(70,130,180,.22))} .skCol[data-t=day]{background:linear-gradient(160deg,rgba(90,170,240,.3),rgba(30,70,110,.25))} .skCol[data-t=sunset]{background:linear-gradient(160deg,rgba(255,130,70,.32),rgba(110,50,90,.3))}
   .skIco{transition:color .4s;filter:drop-shadow(0 0 6px color-mix(in srgb,currentColor 45%,transparent))}
   .skCol{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 10px 8px} .skCol + .skCol{border-left:1px solid var(--line)} .skCol > .k{align-self:flex-start;font-size:11px}
   .skIco{width:58px;height:58px;color:#eef2f4;margin:2px 0 -2px}
   .skNav{display:flex;align-items:center;justify-content:space-between;width:100%} .skNav button{width:28px;height:28px;padding:0;border-radius:50%;border:0;background:none;color:var(--mute);font-size:18px;line-height:1} .skNav button:hover{background:rgba(255,255,255,.1);color:#fff}
   .skLbl{font-weight:600;font-size:14px;white-space:nowrap}
-  .skTog{display:flex;align-items:center;justify-content:space-between;width:100%;font-size:11px;color:var(--mute);cursor:pointer} .skTog input{display:none} .skTog i{width:26px;height:14px;border-radius:9px;background:rgba(255,255,255,.18);position:relative;transition:background .2s}
-  .skTog i::after{content:'';position:absolute;left:2px;top:2px;width:10px;height:10px;border-radius:50%;background:#fff;transition:left .2s} .skTog input:checked + i{background:#4fd1c5} .skTog input:checked + i::after{left:14px}
-  .skMore{margin-top:2px} .skMore summary{cursor:pointer;padding:4px 0}
   body.lidarMap #mapWrap .leaflet-tile-pane{opacity:0} body.lidarMap #mapWrap .leaflet-container{background:#1b2025}
   #m2dOv{opacity:.75}
   /* cleanup pass: vehicle menu, map switch, tucked buttons, tile info inside the readout */
@@ -608,6 +608,7 @@
   .pingLbl svg.i{width:14px;height:14px}
   #mpPing{display:none!important}
   body.mp-guest #mpLeave{grid-column:1/-1;justify-content:center!important}
+  body.mp #tapeBtn,body.mp #pinBtn,body.mp #tSites,body.mp #tPhotos,body.mp #tapeBox{display:none!important}   /* rooms: no tape, pins, sites or photos */
   body.mp-guest #tMap,body.mp-guest #mini,body.mp-guest #mapOv{display:none!important}
   html.phone #read,body.mp-guest #read{display:none!important}
 
@@ -630,6 +631,7 @@
   #peel:active{cursor:grabbing}
   #peelFlap{position:absolute;inset:0;z-index:650;pointer-events:none;display:none;background:linear-gradient(var(--fa,135deg),#2b3439,#151b1f 60%,#0d1114)}
   #mapOv.peeling #peelFlap{display:block}
+  #mapOv.peeling #mapWrap{border-radius:22px!important;overflow:hidden!important} html.phone #mapOv.peeling #mapWrap{border-radius:18px!important}
   #mapOv.peeling{overflow:visible;background:transparent!important;border-color:transparent!important;box-shadow:none!important}
   /* ===== guests: a small bar that sits back until you touch it ===== */
   body.mp-guest #top{right:auto;gap:6px;opacity:.55;transition:opacity .3s}
@@ -2918,7 +2920,7 @@ function setMode(m, at, reset) {
   onModeUI(m);
   JUMP.vy = 0; JUMP.air = false;
   markModes(m);
-  $('help').innerHTML = (PAD.idx != null ? HELP_PAD : HELP)[m];
+  $('help').innerHTML = (PAD.idx != null ? HELP_PAD : HELP)[m].replace(document.body.classList.contains('mp') ? ' · <b>F</b> pin · <b>T</b> tape' : '\u0000', '');   // rooms have no pins or tape
   $('cross').style.display = m === 'walk' || m === 'fly' ? 'block' : 'none';
   $('patrolGrp').classList.toggle('hidden', m !== 'heli');
   $('readTitle').textContent = m === 'orbit' ? 'Cursor' : m === 'drive' ? (driveKind === 'argo' ? 'Argo' : 'Truck') : m === 'heli' ? 'Helicopter' : 'Crosshair';
@@ -4858,7 +4860,7 @@ function padButtons(p) {
     else if (mode === 'walk') { if (!JUMP.air) { JUMP.air = true; JUMP.vy = JUMP_V; } }
     else snap();
   }
-  if (p.pressed(2) && (mode === 'walk' || mode === 'fly')) PINS.dropMine();          // X: drop a pin
+  if (p.pressed(2) && (mode === 'walk' || mode === 'fly') && !document.body.classList.contains('mp')) PINS.dropMine();          // X: drop a pin
   if (p.pressed(0) && mode === 'fly') snap();
   if (p.pressed(1) && mode !== 'orbit') setMode('orbit');                          // B
   if (p.pressed(2) && mode === 'orbit') {                                          // X: cycle colour (walk / fly: pin)
@@ -4913,10 +4915,10 @@ function padOrbit(p, dt) {
 //   Left half: floating joystick (move · steer · heli collective+yaw). Right half: drag to look (heli: second joystick = cyclic).
 //   Orbit: the layer is off so OrbitControls gets one-finger rotate / two-finger zoom+pan; double-tap terrain = walk there.
 const TP = { lx: 0, ly: 0, rx: 0, ry: 0, lt: 0, rt: 0, hold: new Set(), queued: new Set(), active: false };
-const SVGI = {boost: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 2.5 5.5 13.5h6l-1 8 8-11h-6z"/></svg>', argo: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M6 7v4M18 7v4M3 11h18l-1 3H4z"/><rect x="3" y="15" width="18" height="5" rx="2.5"/><circle cx="7" cy="17.5" r=".6"/><circle cx="12" cy="17.5" r=".6"/><circle cx="17" cy="17.5" r=".6"/></svg>',orbit: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="9.5" ry="4.5" transform="rotate(-25 12 12)"/></svg>',truck: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 15V8h10v7M12 10h5l3 3v2H12"/><circle cx="6.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/></svg>',heli: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18M12 5v3M6 11c0-1.7 2.7-3 6-3s5 1.5 5 4-2 4-5 4H8M17 12h4l1-2M9 16l-1 3M15 16l1 3M6 19h12"/></svg>',walk: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4.5" r="2"/><path d="M11 8.5l-3 3 2 2M11 8.5l3 2 3 1M11 8.5l-1 6-3 6M10 14.5l4 2 1 4.5"/></svg>',jump: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15.5V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4.5 20.5c2.2-1.4 4.7-2 7.5-2s5.3.6 7.5 2"/></svg>',sprint: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6l6 6-6 6M13 6l6 6-6 6"/></svg>',out: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/></svg>',gas: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5M6 11l6-6 6 6"/></svg>',brake: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>',down: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg>',up: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V8M7 13l5-5 5 5M5 4h14"/></svg>',pin: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.4"/></svg>',chat: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>',eye: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>',gather: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l5 5M20 4l-5 5M4 20l5-5M20 20l-5-5"/><circle cx="12" cy="12" r="2.6"/></svg>',qr: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/></svg>',lock: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',unlock: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg>',screen: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',leave: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></svg>',full: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',unfull: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',cam: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4l2-2h6l2 2h4v12H3z"/><circle cx="12" cy="13" r="3.5"/></svg>',patrol: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18c3-8 13-4 16-12"/><circle cx="4" cy="18" r="1.6"/><circle cx="20" cy="6" r="1.6"/></svg>',reset: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12a7 7 0 1 0 2-5M5 4v4h4"/></svg>',read: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-10 4 6 2-3 6 7z"/></svg>',fly: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l7-2 4-7 2 1-2 6 6 1 1 2-7 1-4 5H8l2-5-6-1z"/></svg>'};
+const SVGI = {boost: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 2.5 5.5 13.5h6l-1 8 8-11h-6z"/></svg>', argo: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M6 7v4M18 7v4M3 11h18l-1 3H4z"/><rect x="3" y="15" width="18" height="5" rx="2.5"/><circle cx="7" cy="17.5" r=".6"/><circle cx="12" cy="17.5" r=".6"/><circle cx="17" cy="17.5" r=".6"/></svg>',orbit: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="9.5" ry="4.5" transform="rotate(-25 12 12)"/></svg>',truck: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 15V8h10v7M12 10h5l3 3v2H12"/><circle cx="6.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/></svg>',heli: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18M12 5v3M6 11c0-1.7 2.7-3 6-3s5 1.5 5 4-2 4-5 4H8M17 12h4l1-2M9 16l-1 3M15 16l1 3M6 19h12"/></svg>',walk: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4.5" r="2"/><path d="M11 8.5l-3 3 2 2M11 8.5l3 2 3 1M11 8.5l-1 6-3 6M10 14.5l4 2 1 4.5"/></svg>',jump: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15.5V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4.5 20.5c2.2-1.4 4.7-2 7.5-2s5.3.6 7.5 2"/></svg>',sprint: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6l6 6-6 6M13 6l6 6-6 6"/></svg>',out: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/></svg>',gas: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5M6 11l6-6 6 6"/></svg>',brake: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>',down: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg>',up: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V8M7 13l5-5 5 5M5 4h14"/></svg>',pin: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.4"/></svg>',chat: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>',eye: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>',gather: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l5 5M20 4l-5 5M4 20l5-5M20 20l-5-5"/><circle cx="12" cy="12" r="2.6"/></svg>',qr: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/></svg>',lock: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',unlock: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg>',screen: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',leave: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></svg>',full: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',unfull: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',cam: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4l2-2h6l2 2h4v12H3z"/><circle cx="12" cy="13" r="3.5"/></svg>',patrol: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18c3-8 13-4 16-12"/><circle cx="4" cy="18" r="1.6"/><circle cx="20" cy="6" r="1.6"/></svg>',reset: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12a7 7 0 1 0 2-5M5 4v4h4"/></svg>',read: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-10 4 6 2-3 6 7z"/></svg>',fly: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2.5 10.5 13.5"/><path d="M21.5 2.5 14.5 21.5l-4-8-8-4z"/></svg>'};
 const TBTN = {   // [icon, label, action, extra class]   action: {press: button} one-shot · {hold: button | 'lt' | 'rt'}
   orbit: [[SVGI.walk, 'Walk', { press: 0 }]],
-  walk:  [[SVGI.boost, 'Sprint', { hold: 'lt' }], [SVGI.jump, 'Jump', { press: 0 }, 'big']],
+  walk:  [[SVGI.eye, 'View', { fn: () => window.TPCAM?.toggle() }, 'sm'], [SVGI.boost, 'Sprint', { hold: 'lt' }, 'sp'], [SVGI.jump, 'Jump', { press: 0 }, 'big']],
   fly:   [[SVGI.sprint, 'Fast', { hold: 'lt' }], [SVGI.walk, 'Walk', { press: 10 }], [SVGI.up, 'Up', { hold: 12 }], ['', '', null], ['', '', null], [SVGI.down, 'Down', { hold: 13 }]],
   drive: [],                                     // left stick: up = go, down = brake / reverse, sideways = steer
   heli:  [],
@@ -4958,7 +4960,7 @@ const TOUCHUI = (() => {
       b.addEventListener('pointerdown', e => {
         e.preventDefault(); e.stopPropagation(); b.setPointerCapture(e.pointerId);
         b.classList.add('down'); navigator.vibrate?.(8);
-        if (act.hold != null) TP.hold.add(key); else TP.queued.add(key);
+        if (act.fn) act.fn(); else if (act.hold != null) TP.hold.add(key); else TP.queued.add(key);
         kick();
       });
       const up = e => { b.classList.remove('down'); if (act.hold != null) TP.hold.delete(key); };
@@ -5011,6 +5013,10 @@ const TOUCHUI = (() => {
     const last = looks.get(e.pointerId); if (!last) return;
     const dx = e.clientX - last[0], dy = e.clientY - last[1];
     looks.set(e.pointerId, [e.clientX, e.clientY]);
+    if (looks.size === 2 && (mode === 'walk' || mode === 'fly') && window.TPCAM?.on()) {        // pinch: third-person distance
+      const [a, b] = [...looks.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (pinch0 > 0) window.TPCAM.zoom(pinch0 / Math.max(d, 1)); pinch0 = d; return;
+    }
     if (looks.size === 2 && (mode === 'drive' || mode === 'heli')) {               // pinch: chase distance
       const [a, b] = [...looks.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
       if (pinch0 > 0) DCAM.dist = Math.min(mode === 'heli' ? 200 : 80, Math.max(6, DCAM.dist * pinch0 / Math.max(d, 1)));
@@ -6712,11 +6718,9 @@ const LAYOUT = (() => {
     const TIMES = [['night', 'Night'], ['dawn', 'Sunrise'], ['morning', 'Morning'], ['day', 'Daytime'], ['sunset', 'Sunset']];
     const WX = [['clear', 'Clear skies'], ['cloudy', 'Cloudy'], ['rain', 'Gentle rain'], ['storm', 'Downpour'], ['snow', 'Light snow'], ['blizzard', 'Snowstorm']];
     const card = h('div', { class: 'skyCard' }, `
-      <div class="skCol" data-c="t"><div class="k">Time of day</div><svg class="skIco" viewBox="0 0 48 48"></svg><div class="skNav"><button type="button" data-d="-1" aria-label="Earlier">‹</button><span class="skLbl"></span><button type="button" data-d="1" aria-label="Later">›</button></div>
-        <label class="skTog"><span>Follow the clock</span><input type="checkbox" data-o="follow"><i></i></label></div>
-      <div class="skCol" data-c="w"><div class="k">Weather</div><svg class="skIco" viewBox="0 0 48 48"></svg><div class="skNav"><button type="button" data-d="-1" aria-label="Previous">‹</button><span class="skLbl"></span><button type="button" data-d="1" aria-label="Next">›</button></div>
-        <label class="skTog" title="Flow lines and ponds while it rains"><span>Show drainage</span><input type="checkbox" data-o="drain" checked><i></i></label></div>`);
-    let ti = 3, wi = 0, follow = false, drain = true, followT = null;
+      <div class="skCol" data-c="t"><div class="k">Time of day</div><svg class="skIco" viewBox="0 0 48 48"></svg><div class="skNav"><button type="button" data-d="-1" aria-label="Earlier">‹</button><span class="skLbl"></span><button type="button" data-d="1" aria-label="Later">›</button></div></div>
+      <div class="skCol" data-c="w"><div class="k">Weather</div><svg class="skIco" viewBox="0 0 48 48"></svg><div class="skNav"><button type="button" data-d="-1" aria-label="Previous">‹</button><span class="skLbl"></span><button type="button" data-d="1" aria-label="Next">›</button></div></div>`);
+    let ti = 3, wi = 0; const drain = true;                  // rain always shows the drainage (flow lines, ponds)
     const TC = { night: '#b9c4ff', dawn: '#ffb3a8', morning: '#ffd27a', day: '#ffdf5e', sunset: '#ff9a5c' }, WC = { clear: '#ffdf5e', cloudy: '#dfe6ec', rain: '#7cc4ff', storm: '#5aa0ff', snow: '#e8f4ff', blizzard: '#cfe6ff' };
     // the times come from the real sun for this site and date
     function sunTimes() {
@@ -6745,22 +6749,17 @@ const LAYOUT = (() => {
       const dots = (id, k) => DOT.replace('skDots', id) + ICO[k].replaceAll('#skDots', '#' + id);   // each icon has its own dot pattern, so the dots take that icon's colour
       t.querySelector('.skIco').innerHTML = dots('skDotsT', TIMES[ti][0]); t.querySelector('.skLbl').textContent = TIMES[ti][1];
       w.querySelector('.skIco').innerHTML = dots('skDotsW', WX[wi][0]); w.querySelector('.skLbl').textContent = WX[wi][1];
-      card.dataset.t = TIMES[ti][0]; t.querySelector('.skIco').style.color = TC[TIMES[ti][0]]; w.querySelector('.skIco').style.color = WC[WX[wi][0]];
+      t.dataset.t = TIMES[ti][0]; t.querySelector('.skIco').style.color = TC[TIMES[ti][0]]; w.querySelector('.skIco').style.color = WC[WX[wi][0]];
     }
     card.addEventListener('click', e => {
       const b = e.target.closest('button[data-d]'); if (!b) return; b.blur();
       const col = b.closest('.skCol').dataset.c, d = +b.dataset.d;
-      if (col === 't') { follow = false; card.querySelector('[data-o=follow]').checked = false; setTime(ti + d); } else setWx(wi + d);
-    });
-    card.addEventListener('change', e => {
-      const o = e.target.dataset.o; if (!o) return;
-      if (o === 'follow') { follow = e.target.checked; clearInterval(followT); if (follow) { if (!TOD.on) $('todBtn').click(); const tick2 = () => { const n = new Date(); $('tod').value = Math.round((n.getHours() * 60 + n.getMinutes()) / 5) * 5 % 1440; $('tod').dispatchEvent(new Event('input')); }; tick2(); followT = setInterval(tick2, 60000); } }
-      if (o === 'drain') { drain = e.target.checked; setWx(wi, true); }
+      if (col === 't') setTime(ti + d); else setWx(wi + d);
     });
     paint();
     pV.appendChild(card);
     // the old switches and sliders stay, folded away: flow lines and ponds, exact time and date, snow cover
-    const more = h('details', { class: 'skMore' }, '<summary class="k">More weather settings</summary>');
+    const more = h('div', { class: 'hidden' });       // the old switches stay in the page (the card drives them) but out of sight
     [...pW.children].filter(c => c.tagName !== 'H4').forEach(c => more.appendChild(c));
     pV.appendChild(more);
   }
@@ -6808,15 +6807,15 @@ const LAYOUT = (() => {
   function head2d(v) { if (v) { head.classList.add('in2d'); document.body.appendChild(head); } else { head.classList.remove('in2d'); ov.appendChild(head); } }
   ov.appendChild($('mapWrap')); ov.appendChild(head); document.body.appendChild(ov);
   const tb0 = toggleBig;
-  toggleBig = on => { if (body.classList.contains('mp-guest')) return; const was = body.classList.contains('bigmap'); tb0(on); const o = body.classList.contains('bigmap'); bM.classList.toggle('open', o); if (o) close(); if (o && !was) setTimeout(() => { PIN.here(); LMAP.photos(); }, 80); };
-  let mapPref = 'sat';
+  toggleBig = on => { if (body.classList.contains('mp-guest')) return; const was = body.classList.contains('bigmap'); tb0(on); const o = body.classList.contains('bigmap'); bM.classList.toggle('open', o); if (o) close(); if (o && !was) setTimeout(() => { PIN.here(); LMAP.photos(); if (mapPref === 'lidar' && T && !MP.active && !LMAP.on) { LMAP.setOn(true); sw(); } }, 80); };
+  let mapPref = 'sat'; try { mapPref = localStorage.getItem('sw.mapPref') === 'lidar' ? 'lidar' : 'sat'; } catch (e) { }
   function openMap(kind) {
-    kind = kind || 'sat';                                      // the Map button always opens the satellite map; LiDAR is one click (or Tab) away
+    kind = kind || mapPref;                                    // the Map button reopens whichever map you used last
     if (MAP2D.on) MAP2D.exit(true);
     if (!body.classList.contains('bigmap')) toggleBig(true);
     LMAP.photos();
     const lid = kind === 'lidar' && T && !MP.active;
-    mapPref = lid ? 'lidar' : 'sat';
+    if (kind === 'sat' || lid) mapPref = lid ? 'lidar' : 'sat'; try { localStorage.setItem('sw.mapPref', mapPref); } catch (e) { }
     if (lid !== LMAP.on) setTimeout(() => LMAP.setOn(lid), body.classList.contains('bigmap') ? 0 : 90);   // same window, same view: only the layer changes
     sw();
   }
@@ -7164,8 +7163,8 @@ const MYCREW = (() => {
   const grid = (id, opts, cur, cols) => `<div class="cgrid" id="${id}" role="group" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${String(v) === String(cur) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   const pc = $('p_crew');
   pc.insertAdjacentHTML('beforeend', `
-    <div class="clab">Character</div>${grid('meBody', [['m', 'Male'], ['f', 'Female']], ME.b, 2)}
-    <div class="clab">Camera on foot <kbd>V</kbd></div>${grid('tpSeg', [[0, 'First person'], [1, 'Third person']], tp ? 1 : 0, 2)}
+    <div class="crow2"><span class="clab">Character</span>${grid('meBody', [['m', 'Male'], ['f', 'Female']], ME.b, 2)}</div>
+    <div class="crow2"><span class="clab">View <kbd>V</kbd></span>${grid('tpSeg', [[0, '1st person'], [1, '3rd person']], tp ? 1 : 0, 2)}</div>
     <div class="clab">Vehicles</div>
     <div class="cveh"><span class="cgo" style="visibility:hidden"></span>${grid('meTow', [[1, 'Trailer with Argo'], [0, 'No trailer']], ME.tow ? 1 : 0, 2)}</div>
     ${[['truck', 'Truck'], ['argo', 'Argo'], ['heli', 'Heli']].map(([k, l]) => `<div class="cveh"><button type="button" class="cgo${k === 'heli' ? '' : ''}" data-go="${k}" title="${k === 'heli' ? 'Fly the helicopter' : 'Drive the ' + l}">${l}</button><div class="paintSw" data-k="${k}">${PAL[k].map(h => `<button type="button" data-h="${h}" style="background:${h}" aria-label="${l} paint ${h}" class="${h === ME.paint[k] ? 'on' : ''}"></button>`).join('')}</div></div>`).join('')}
@@ -7194,6 +7193,7 @@ const MYCREW = (() => {
   }
   // ---- third person: wheel zoom, right-drag to orbit around me (eases back behind when I move) ----
   let tpDist = 4.2, tpYaw = 0, tpPitch = 0, tpDrag = null, tpInput = 0;
+  window.TPCAM = { on: () => tp, toggle: () => setTP(!tp), zoom: k => { tpDist = Math.min(30, Math.max(1.6, tpDist * k)); tpInput = performance.now(); kick(); } };   // touch: View button and pinch
   const cv = renderer.domElement, onFootTP = () => tp && (mode === 'walk' || mode === 'fly') && !!T;
   cv.addEventListener('wheel', e => { if (!onFootTP()) return; e.preventDefault(); tpDist = Math.min(30, Math.max(1.6, tpDist * (e.deltaY > 0 ? 1.12 : 1 / 1.12))); tpInput = performance.now(); kick(); }, { passive: false });
   cv.addEventListener('contextmenu', e => { if (onFootTP()) e.preventDefault(); });
@@ -7373,7 +7373,7 @@ const PINS = (() => {
   $('pinCsv').onclick = e => { e.currentTarget.blur(); save(new Blob([csv()], { type: 'text/csv;charset=utf-8' }), `slope-walk-inspection_${stamp()}.csv`); };
   $('pinKmz').onclick = async e => { e.currentTarget.blur(); save(await kmz(), `slope-walk-inspection_${stamp()}.kmz`); };
   $('pinBtn').onclick = e => { e.currentTarget.blur(); dropMine(); };
-  addEventListener('keydown', e => { if (e.code !== 'KeyF' || e.repeat || e.target.closest?.('input,textarea,select') || !T) return; dropMine(); });
+  addEventListener('keydown', e => { if (e.code !== 'KeyF' || e.repeat || e.target.closest?.('input,textarea,select') || !T || document.body.classList.contains('mp')) return; dropMine(); });
   // ---- hover a pin (mouse in orbit, the crosshair on foot) to see it; click (or Enter) to edit ----
   const hov = document.createElement('div'); hov.id = 'pinHover'; hov.className = 'hidden'; document.body.appendChild(hov);
   let hot = null, hotT = 0, downAt = null; const pv = new THREE.Vector3();
@@ -7688,8 +7688,8 @@ const PHOTOS = (() => {
       if (r.aerial !== r.wasAerial) { r.wasAerial = r.aerial; r.line.material.dispose();
         r.line.material = r.aerial ? new THREE.LineDashedMaterial({ color: 0xf4f8fa, transparent: true, depthWrite: false, dashSize: 2.2, gapSize: 1.8 }) : new THREE.LineBasicMaterial({ color: 0xf4f8fa, transparent: true, depthWrite: false }); }
       if (r.aerial) r.line.computeLineDistances();
-      r.line.material.opacity = 0.8 * fade; r.line.visible = fade > 0.02;
-      const ps = Math.max(0.6, size * 0.12); r.pin.scale.set(ps, ps, 1); r.pin.position.set(gx0, gY + ps * 0.35, gz0); r.pin.visible = d < 400;
+      r.line.material.opacity = 0.8 * fade; r.line.visible = r.aerial && fade > 0.02;   // ground photos float free; only aerial ones get a drop line
+      const ps = Math.max(0.6, size * 0.12); r.pin.scale.set(ps, ps, 1); r.pin.position.set(gx0, gY + ps * 0.35, gz0); r.pin.visible = r.aerial && d < 400;
       if (r.aerial) {
         const tag = Math.round(r.agl) + ' m up';
         if (r.labFor !== tag) { if (r.lab) { group.remove(r.lab); r.lab.material.map.dispose(); r.lab.material.dispose(); } r.lab = textSprite(tag); r.labFor = tag; group.add(r.lab); }
@@ -7951,7 +7951,7 @@ const TAPE = (() => {
   $('tpDone').onclick = e => { e.currentTarget.blur(); on ? stop() : close(); };
   addEventListener('keydown', e => {
     if (e.target.closest?.('input,textarea,select') || e.repeat) return;
-    if (e.code === 'KeyT') { if (!on) start(); else add(walking() ? here() : live); }
+    if (e.code === 'KeyT') { if (document.body.classList.contains('mp')) return; if (!on) start(); else add(walking() ? here() : live); }
     else if (e.key === 'Escape' && on) stop();
     else if (e.key === 'Backspace' && on && pts.length) { pts.pop(); dirty = true; kick(); }
   });
@@ -8607,7 +8607,7 @@ const SIM = (() => {
   }
   function sawhorse() {                                     // two sawhorses, a steel pole across them, the SAA box reel on the pole
     const s = new THREE.Group();
-    for (const x of [-.75, .75]) { const h = horse(); h.position.x = x; h.rotation.y = Math.PI / 2; s.add(h); }
+    for (const x of [-.75, .75]) { const h = horse(); h.position.x = x; s.add(h); }   // beams run across the pole, so the pole rests on both
     const hub = new THREE.Group(); hub.position.y = .82; s.add(hub);
     const pole = cyl(.025, 1.9, GALVM, 10); pole.rotation.z = Math.PI / 2; s.add(pole); pole.position.y = .82;
     const PLY = M(0xd2b48c);
@@ -8862,7 +8862,7 @@ const SIM = (() => {
     s.ham.visible = false; C.upper.rotation.x = 0;
     if (t < 4) { if (t > 1.2 && !s.capRing.visible) { s.capRing.visible = true; tone(600, .05); } C.armR.rotation.set(-.9, 0, .05); C.armL.rotation.set(-.9, 0, -.3); C.head.rotation.x = .4; s.line.visible = s.line2.visible = false; }
     else if (t < 26) {                                     // feed the SAA off the top of the reel, down the casing, hand over hand
-      const w = Math.sin(t * 7); s.horse.userData.hub.rotation.x = -(t - 4) * .9;
+      const w = Math.sin(t * 7); s.horse.userData.hub.rotation.x = (t - 4) * .9;   // top of the reel turns toward the casing as the SAA pays off
       C.armR.rotation.set(-.95 + .3 * w, 0, .05); C.armL.rotation.set(-.95 - .3 * w, 0, -.3); C.head.rotation.x = .45;
       const hR = handIn(C.armR); s.line.visible = s.line2.visible = true; seg(s.line, hsP, hR, s.line.userData.r); seg(s.line2, hR, B.set(0, s.top + .03, 0), s.line2.userData.r);
     } else if (t < 32) {                                   // compression: push down on the extension tube, a few presses
@@ -9009,7 +9009,7 @@ const LMAP = (() => {
     if (!T || building) return; building = true;
     try {
       const kind = $('colour').value === 'img' ? 'hill' : $('colour').value, key = T.x0 + ',' + T.y0 + ',' + kind + ',' + (T.CH ? CHG.view() && T.CH.vk : '');
-      if (!loaded || loaded.key !== key) { const tx = makeTexture(kind); loaded = { key, cv: tx.image, x0: T.x0, y0: T.y0, x1: T.x1, y1: T.y1 }; tx.dispose(); }
+      if (!loaded || loaded.key !== key) { let tx; try { tx = makeTexture(kind); } catch (e) { console.warn('lidar map colour', kind, e); tx = makeTexture('hill'); } loaded = { key, cv: tx.image, x0: T.x0, y0: T.y0, x1: T.x1, y1: T.y1 }; tx.dispose(); }
       draw();
       const c = map.getCenter(), [E, N] = utm(c.lat, c.lng), R = PHONE ? 3000 : 6000;
       const list = tilesIn(E - R, N - R, E + R, N + R).filter(t => !srcs.has(t)).sort((a, b) => Math.hypot((a.x0 + a.x1) / 2 - E, (a.y0 + a.y1) / 2 - N) - Math.hypot((b.x0 + b.x1) / 2 - E, (b.y0 + b.y1) / 2 - N)).slice(0, PHONE ? 30 : 100);
@@ -9051,7 +9051,7 @@ const LMAP = (() => {
   function setOn(v) {
     if (v && !T) { toast('Load an area first', 1500); return; }
     mount(); const was = on; on = v; cv.style.display = v ? '' : 'none'; document.body.classList.toggle('lidarMap', v); if (was !== v) drawCoverage();
-    if (v) { draw(); gather(); }
+    if (v) { draw(); gather().catch(e => console.warn('lidar map', e)); setTimeout(redraw, 300); }
   }
   return { setOn, photos, get on() { return on; }, get n() { return srcs.size; }, get busy() { return building; }, refresh: () => { loaded = null; if (on) gather(); } };
 })();
