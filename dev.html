@@ -522,7 +522,7 @@
   .seg .vbtn{position:relative}
   #vmenu{position:fixed;z-index:60;display:flex;flex-direction:column;gap:2px;padding:5px;border-radius:12px;background:rgba(14,20,25,.95);border:1px solid rgba(255,255,255,.16)}
   #vmenu button{text-align:left;border:0;background:none;color:#eef2f4;padding:6px 14px;border-radius:8px;font:inherit;cursor:pointer} #vmenu button:hover,#vmenu button.on{background:rgba(79,209,197,.22)}
-  .mswitch{display:inline-flex;border:1px solid rgba(255,255,255,.18);border-radius:999px;overflow:hidden} .mswitch button{border:0;background:none;color:#cfd8dc;padding:4px 11px;font:inherit;cursor:pointer;border-radius:0} .mswitch button.on{background:#4fd1c5;color:#0d1418;font-weight:600} .mswitch button:disabled{opacity:.4;cursor:default}
+  .mswitch button.dim{opacity:.45} .mswitch{display:inline-flex;border:1px solid rgba(255,255,255,.18);border-radius:999px;overflow:hidden} .mswitch button{border:0;background:none;color:#cfd8dc;padding:4px 11px;font:inherit;cursor:pointer;border-radius:0} .mswitch button.on{background:#4fd1c5;color:#0d1418;font-weight:600} .mswitch button:disabled{opacity:.4;cursor:default}
   #m2d .x{margin-left:4px}
   #m2d .mswitch button{border:0;border-radius:0;background:none;padding:4px 11px} #m2d .mswitch button.on,#mapHead .mswitch button.on{background:#4fd1c5;color:#0d1418;font-weight:600}
   #mapHead .mswitch{background:rgba(14,20,25,.85);align-self:center}
@@ -6892,14 +6892,15 @@ const LAYOUT = (() => {
       const frac = ((lb.getEast() - lb.getWest()) * (lb.getNorth() - lb.getSouth())) / Math.max(1e-12, (vb.getEast() - vb.getWest()) * (vb.getNorth() - vb.getSouth()));
       if (!vb.pad(-0.1).contains(lb.getCenter()) || frac < 0.04) map.fitBounds(lb.pad(0.9), { animate: false });
     }
-    if (o && !was) setTimeout(() => { PIN.here(); LMAP.photos(); if (mapPref === 'lidar' && T && !MP.active && !LMAP.on) { LMAP.setOn(true); sw(); } }, 80); };
+    if (o && !was) setTimeout(() => { PIN.here(); LMAP.photos(); if (mapPref === 'lidar' && INDEX && !MP.active && !LMAP.on) { LMAP.setOn(true); sw(); } }, 80); };
   let mapPref = 'sat'; try { mapPref = localStorage.getItem('sw.mapPref') === 'lidar' ? 'lidar' : 'sat'; } catch (e) { }
   function openMap(kind) {
     kind = kind || mapPref;                                    // the Map button reopens whichever map you used last
     if (MAP2D.on) MAP2D.exit(true);
     if (!body.classList.contains('bigmap')) toggleBig(true);
     LMAP.photos();
-    const lid = kind === 'lidar' && T && !MP.active;
+    const lid = kind === 'lidar' && INDEX && !MP.active;
+    if (kind === 'lidar' && !lid) toast(MP.active ? 'The LiDAR map is off in a room' : 'Open a LiDAR folder first', 1600);
     if (kind === 'sat' || lid) mapPref = lid ? 'lidar' : 'sat'; try { localStorage.setItem('sw.mapPref', mapPref); } catch (e) { }
     if (lid !== LMAP.on) setTimeout(() => LMAP.setOn(lid), body.classList.contains('bigmap') ? 0 : 90);   // same window, same view: only the layer changes
     sw();
@@ -6908,7 +6909,7 @@ const LAYOUT = (() => {
   bM.onclick = e => { e.currentTarget.blur(); if (MAP2D.on) MAP2D.exit(); else if (body.classList.contains('bigmap')) toggleBig(false); else openMap(); };
   const swHtml = '<button type="button" data-k="sat">Satellite</button><button type="button" data-k="lidar">LiDAR</button>';
   const sw1 = h('div', { class: 'mswitch', title: 'Satellite map or the LiDAR from above' }, swHtml); head.insertBefore(sw1, head.firstChild);
-  function sw() { const k = LMAP.on ? 'lidar' : 'sat'; for (const b of document.querySelectorAll('.mswitch button')) { b.classList.toggle('on', b.dataset.k === k); if (b.dataset.k !== 'sat') b.disabled = !T || MP.active; } bM.classList.toggle('open', mapOpen()); }
+  function sw() { const k = LMAP.on ? 'lidar' : 'sat'; for (const b of document.querySelectorAll('.mswitch button')) { b.classList.toggle('on', b.dataset.k === k); if (b.dataset.k !== 'sat') { const off = !INDEX || MP.active; b.classList.toggle('dim', off); b.title = off ? (MP.active ? 'Off in a room' : 'Open a LiDAR folder first') : 'LiDAR hillshade'; } } bM.classList.toggle('open', mapOpen()); }
   addEventListener('click', e => { const b = e.target.closest('.mswitch button'); if (!b || b.disabled) return; b.blur(); openMap(b.dataset.k); });
   setInterval(sw, 600);
   addEventListener('keydown', e => { if (e.key === 'Escape' && body.classList.contains('bigmap') && !e.target.closest('input')) toggleBig(false); });
@@ -9096,7 +9097,7 @@ addEventListener('mousemove', e => {
 //  per-tile affine transform from UTM to the screen, so grid convergence is honoured. Photos show as small dots.
 // ======================================================================
 const LMAP = (() => {
-  let on = false, loaded = null, building = false, pane = null, cv = null, ctx = null, phL = null, phFor = null, zooming = false;
+  let on = false, loaded = null, building = false, pane = null, cv = null, ctx = null, phL = null, phFor = null, zooming = false, idxFor = null;
   const srcs = new Map();
   function mount() {
     if (pane) return;
@@ -9104,17 +9105,21 @@ const LMAP = (() => {
     cv = document.createElement('canvas'); cv.id = 'lmapCv'; cv.className = 'leaflet-zoom-animated'; cv.style.cssText = 'position:absolute;opacity:0;transition:opacity .25s'; pane.appendChild(cv); ctx = cv.getContext('2d');
     // during a zoom the tiles scale with a CSS animation; scale the LiDAR canvas the same way, then redraw sharp at the end
     map.on('zoomanim', e => { if (!on) return; zooming = true; const sc = map.getZoomScale(e.zoom, map.getZoom()), off = map._latLngToNewLayerPoint(map.containerPointToLatLng([0, 0]), e.zoom, e.center); L.DomUtil.setTransform(cv, off, sc); });
-    map.on('zoomend', () => { zooming = false; redraw(); });
+    map.on('zoomend', () => { zooming = false; redraw(); if (on) covVis(); });
     map.on('move resize viewreset', () => { if (!zooming) redraw(); }); map.on('moveend', () => on && gather());
   }
   async function gather() {
-    if (!T || building) return; building = true;
+    if (!INDEX || building) return; building = true;
+    if (idxFor !== INDEX) { srcs.clear(); idxFor = INDEX; }   // a new folder: forget the old tiles      // works from the tile index alone; a loaded area is drawn on top, in its colours
     try {
-      const kind = $('colour').value === 'img' ? 'hill' : $('colour').value, key = T.x0 + ',' + T.y0 + ',' + kind + ',' + (T.CH ? CHG.view() && T.CH.vk : '');
-      if (!loaded || loaded.key !== key) { let tx; try { tx = makeTexture(kind); } catch (e) { console.warn('lidar map colour', kind, e); tx = makeTexture('hill'); } loaded = { key, cv: tx.image, x0: T.x0, y0: T.y0, x1: T.x1, y1: T.y1 }; tx.dispose(); }
+      const kind = $('colour').value === 'img' ? 'hill' : $('colour').value, key = T ? T.x0 + ',' + T.y0 + ',' + kind + ',' + (T.CH ? CHG.view() && T.CH.vk : '') : '';
+      if (!T) loaded = null;
+      else if (!loaded || loaded.key !== key) { let tx; try { tx = makeTexture(kind); } catch (e) { console.warn('lidar map colour', kind, e); tx = makeTexture('hill'); } loaded = { key, cv: tx.image, x0: T.x0, y0: T.y0, x1: T.x1, y1: T.y1 }; tx.dispose(); }
       draw();
-      const c = map.getCenter(), [E, N] = utm(c.lat, c.lng), R = PHONE ? 3000 : 6000;
-      const list = tilesIn(E - R, N - R, E + R, N + R).filter(t => !srcs.has(t)).sort((a, b) => Math.hypot((a.x0 + a.x1) / 2 - E, (a.y0 + a.y1) / 2 - N) - Math.hypot((b.x0 + b.x1) / 2 - E, (b.y0 + b.y1) / 2 - N)).slice(0, PHONE ? 30 : 100);
+      const c = map.getCenter(), [E, N] = utm(c.lat, c.lng), vb = map.getBounds(), cs = [vb.getNorthWest(), vb.getNorthEast(), vb.getSouthWest(), vb.getSouthEast()].map(q => utm(q.lat, q.lng));
+      const xs = cs.map(q => q[0]), ys = cs.map(q => q[1]);   // tiles on screen, nearest the centre first
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      const list = tilesIn(x0, y0, x1, y1).filter(t => !srcs.has(t)).sort((a, b) => Math.hypot((a.x0 + a.x1) / 2 - E, (a.y0 + a.y1) / 2 - N) - Math.hypot((b.x0 + b.x1) / 2 - E, (b.y0 + b.y1) / 2 - N)).slice(0, PHONE ? 60 : 160);
       for (let i = 0; i < list.length && on; i++) { try { const r = await MAP2D.ovRaster(list[i]); srcs.set(list[i], { cv: r.cv, x0: list[i].x0, y0: list[i].y0, x1: list[i].x1, y1: list[i].y1 }); redraw(); } catch (e) { console.warn('lidar map tile', list[i].name, e); } if (i % 2) await tick(); }
       draw();
     } finally { building = false; }
@@ -9150,10 +9155,11 @@ const LMAP = (() => {
     phL.addTo(map);
   }
   let mt = 0; const redraw = () => { if (!on) return; cancelAnimationFrame(mt); mt = requestAnimationFrame(draw); };
+  function covVis() { const want = !on || map.getZoom() < 11; if (want && !map.hasLayer(covLayer)) covLayer.addTo(map); else if (!want && map.hasLayer(covLayer)) map.removeLayer(covLayer); }
   function setOn(v) {
-    if (v && !T) { toast('Load an area first', 1500); return; }
+    if (v && !INDEX) { toast('Open a LiDAR folder first', 1600); return; }
     mount(); on = v; cv.style.opacity = v ? '1' : '0'; document.body.classList.toggle('lidarMap', v);
-    if (v) map.removeLayer(covLayer); else if (!map.hasLayer(covLayer)) covLayer.addTo(map);   // the LiDAR itself shows the coverage: no outlines
+    covVis();   // the LiDAR itself shows the coverage up close: outlines only when zoomed out too far to see it
     if (v) { draw(); gather().catch(e => console.warn('lidar map', e)); setTimeout(redraw, 300); }
   }
   return { setOn, photos, get on() { return on; }, get n() { return srcs.size; }, get busy() { return building; }, refresh: () => { loaded = null; if (on) gather(); } };
