@@ -9,6 +9,6 @@
   "preview_urls": false,
   "vars": {
     // pages allowed to open rooms (comma-separated); localhost is for testing
-    "ALLOWED_ORIGINS": "https://jojocode1.github.io,http://localhost:8765"
+    "ALLOWED_ORIGINS": "https://chromamaps.github.io,https://jojocode1.github.io,http://localhost:8765"
   }
 }

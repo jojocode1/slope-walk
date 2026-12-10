@@ -2,7 +2,7 @@
 
 Single-page web app for walking, driving and flying over LiDAR DEM slopes (geohazard inspection practice).
 
-**Open it:** https://jojocode1.github.io/slope-walk/
+**Open it:** https://chromamaps.github.io/slope-walk/
 
 - **Laptop (Chrome / Edge):** open a LiDAR GeoTIFF folder, load a KMZ of sites, click a site.
 - **Phone:** tap **Open area file…** and pick a `.swarea` exported from a laptop (side panel → Area package → Export area).
