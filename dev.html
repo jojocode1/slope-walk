@@ -858,6 +858,11 @@
   <div id="fxRow"></div>
   <div id="sunSlot"></div>
   <div id="phoneRow" class="group hidden"><button id="infoBtn">Info panel</button><button id="fsBtn">Full screen</button></div>
+  <div class="group" id="streamGrp" title="Explore mode: smoothly stream terrain chunks in a background worker as you drive or fly instead of pausing to reload. Automatically pauses for Change Detection and Wetness.">
+    <label>Streaming terrain</label>
+    <select id="streamMode" autocomplete="off"><option value="0" selected>Off (fixed area)</option><option value="1">On (explore)</option></select>
+  </div>
+  <div id="streamNote" class="stat hidden" style="margin:-2px 0 4px 2px;font-size:11px;color:#ffd27a"></div>
   <div class="group" title="Walk / Fly / Drive / Heli: when you get near the edge of the loaded area and the folder has LiDAR beyond it, load the next area (current Area size) centred on you. The truck and helicopter come with you.">
     <label>Auto-load next area</label>
     <select id="autoLoad" autocomplete="off"><option value="1" selected>On</option><option value="0">Off</option></select>
@@ -927,6 +932,256 @@
 <input type="file" id="fileIn" multiple accept=".tif,.tiff,image/tiff" class="hidden">
 <input type="file" id="dirIn" webkitdirectory class="hidden">
 <input type="file" id="kmzIn" accept=".kmz,.kml" class="hidden">
+
+<script type="text/plain" id="streamSrc">
+// Slope Walk streaming terrain chunk worker (Milestone 2)
+// Decodes GeoTIFF windows, mosaics a padded (N+3)x(N+3) height grid (1-cell border overlap for seamless heights & normals),
+// computes central-difference gradients, curvature (when active), hillshade/colour RGBA texture, and Three.js mesh buffers.
+let geoReady = false, geoErr = null;
+try {
+  importScripts('https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.js');
+  geoReady = typeof GeoTIFF !== 'undefined';
+} catch (err) { geoErr = String(err.message || err); }
+
+const SLOPE_RGB = [[102, 168, 92], [176, 198, 86], [234, 198, 72], [232, 134, 62], [204, 64, 58]];
+const ELEV_RAMP = [[0, [56, 114, 152]], [0.25, [92, 154, 118]], [0.5, [196, 188, 122]], [0.75, [174, 128, 92]], [1, [238, 236, 234]]];
+const ELEV_LUT = Array.from({ length: 256 }, (_, k) => {
+  const t = k / 255; let a = ELEV_RAMP[0], b = ELEV_RAMP[ELEV_RAMP.length - 1];
+  for (let j = 0; j < ELEV_RAMP.length - 1; j++) if (t >= ELEV_RAMP[j][0] && t <= ELEV_RAMP[j + 1][0]) { a = ELEV_RAMP[j]; b = ELEV_RAMP[j + 1]; break; }
+  const f = (t - a[0]) / (b[0] - a[0] || 1); return a[1].map((v, q) => v + (b[1][q] - v) * f);
+});
+
+// Worker-side LRU cache of whole decoded tiles so adjacent chunks hitting the same 1 km tile do zero re-decode
+const wCache = new Map();
+let wBudget = 256 * 2 ** 20, wBytes = 0;
+function cacheTrim() { for (const [k, e] of wCache) { if (wBytes <= wBudget) break; wCache.delete(k); wBytes -= e.bytes; } }
+function cacheGet(k) { const e = wCache.get(k); if (!e) return null; wCache.delete(k); wCache.set(k, e); return e; }
+function cachePut(k, e) {
+  if (wBudget <= 0 || e.bytes > wBudget / 3) return;
+  const o = wCache.get(k); if (o) { wCache.delete(k); wBytes -= o.bytes; }
+  wCache.set(k, e); wBytes += e.bytes; cacheTrim();
+}
+
+async function readWorkerTile(spec, win, wantCell) {
+  if (spec.cached && spec.data) return spec;
+  const hit = cacheGet(spec.cacheKey);
+  if (hit) return { ...hit, fromCache: true };
+  if (!geoReady) throw new Error('GeoTIFF worker unavailable: ' + (geoErr || 'offline'));
+  const tiff = await GeoTIFF.fromBlob(spec.file);
+  const base = await tiff.getImage();
+  const [ox, oy] = base.getOrigin();
+  const [rx0] = base.getResolution();
+  const baseRes = Math.abs(rx0);
+  const nd = base.getGDALNoData();
+  let img = base, res = baseRes, lvl = 0;
+  const n = await tiff.getImageCount();
+  for (let i = 1; i < n; i++) {
+    const ov = await tiff.getImage(i);
+    const r = baseRes * base.getWidth() / ov.getWidth();
+    if (r <= wantCell * 1.01 && r > res) { img = ov; res = r; lvl = i; }
+  }
+  const W = img.getWidth(), H = img.getHeight();
+  const c0 = Math.max(0, Math.floor((win[0] - ox) / res)), c1 = Math.min(W, Math.ceil((win[2] - ox) / res));
+  const r0 = Math.max(0, Math.floor((oy - win[3]) / res)), r1 = Math.min(H, Math.ceil((oy - win[1]) / res));
+  if (c1 <= c0 || r1 <= r0) return null;
+  const bpp = img.getBytesPerPixel ? img.getBytesPerPixel() : 4;
+  const fullKey = spec.baseKey + '|' + lvl;
+  const hit2 = cacheGet(fullKey);
+  if (hit2) return { ...hit2, fromCache: true };
+  if (wBudget > 0 && W * H * bpp <= wBudget / 3) {
+    const [data] = await img.readRasters({ interleave: false });
+    const rec = { data, w: W, h: H, x0: ox, x1: ox + W * res, y1: oy, y0: oy - H * res, rx: res, ry: res, nd, bytes: data.byteLength, fullKey };
+    cachePut(fullKey, rec);
+    return { ...rec, fromCache: false };
+  }
+  const [data] = await img.readRasters({ window: [c0, r0, c1, r1], interleave: false });
+  return { data, w: c1 - c0, h: r1 - r0, x0: ox + c0 * res, x1: ox + c1 * res, y1: oy - r0 * res, y0: oy - r1 * res, rx: res, ry: res, nd, fromCache: false };
+}
+
+function smoothGrid(H, nx, ny, rad) {
+  if (rad < 1) return H;
+  const tmp = new Float32Array(nx * ny), out = new Float32Array(nx * ny);
+  let src = H;
+  for (let pass = 0; pass < 2; pass++) {
+    for (let r = 0; r < ny; r++) {
+      let sum = 0, cnt = 0; const o = r * nx;
+      for (let c = -rad; c < nx; c++) {
+        const add = c + rad; if (add < nx) { const v = src[o + add]; if (v === v) { sum += v; cnt++; } }
+        const rem = c - rad - 1; if (rem >= 0) { const v = src[o + rem]; if (v === v) { sum -= v; cnt--; } }
+        if (c >= 0) tmp[o + c] = cnt ? sum / cnt : NaN;
+      }
+    }
+    for (let c = 0; c < nx; c++) {
+      let sum = 0, cnt = 0;
+      for (let r = -rad; r < ny; r++) {
+        const add = r + rad; if (add < ny) { const v = tmp[add * nx + c]; if (v === v) { sum += v; cnt++; } }
+        const rem = r - rad - 1; if (rem >= 0) { const v = tmp[rem * nx + c]; if (v === v) { sum -= v; cnt--; } }
+        if (r >= 0) out[r * nx + c] = cnt ? sum / cnt : NaN;
+      }
+    }
+    src = out;
+  }
+  for (let i = 0; i < out.length; i++) if (H[i] !== H[i]) out[i] = NaN;
+  return out;
+}
+
+self.onmessage = async e => {
+  const m = e.data;
+  if (m.op === 'clear') { wCache.clear(); wBytes = 0; return; }
+  if (m.op === 'budget') { wBudget = Math.max(0, (m.mb || 0) * 2 ** 20); cacheTrim(); return; }
+  if (m.op !== 'chunk') return;
+  const { id, key, ix, iy, x0, y0, size, cell, step, z0, zmin, zmax, kind, sun, curvScale, tiles } = m;
+  try {
+    const N = Math.round(size / cell), nx = N + 3, ny = N + 3;
+    const y1 = y0 + size;
+    const padWin = [x0 - cell * 1.5, y0 - cell * 1.5, x0 + size + cell * 1.5, y1 + cell * 1.5];
+    const parts = [];
+    for (const ts of tiles) {
+      try { const p = await readWorkerTile(ts, padWin, cell); if (p) parts.push(p); } catch (err) { /* skip bad tile */ }
+    }
+    if (!parts.length) { self.postMessage({ id, key, empty: true }); return; }
+
+    // Mosaic into padded (N+3)x(N+3) grid: cell (c,r) sits at E = x0 + (c-1)*cell, N = y1 - (r-1)*cell
+    // Interior [1..N+1] covers [x0..x0+size] x [y0..y1] inclusively, sharing edge vertices identically with neighbours.
+    const H = new Float32Array(nx * ny).fill(NaN);
+    for (const t of parts) {
+      const ndv = t.nd == null ? null : Number(t.nd);
+      const c0 = Math.max(0, Math.floor((t.x0 - x0) / cell) + 1), c1 = Math.min(nx, Math.ceil((t.x1 - x0) / cell) + 2);
+      const r0 = Math.max(0, Math.floor((y1 - t.y1) / cell) + 1), r1 = Math.min(ny, Math.ceil((y1 - t.y0) / cell) + 2);
+      for (let r = r0; r < r1; r++) {
+        const Np = y1 - (r - 1) * cell;
+        const tr = Math.floor((t.y1 - Np) / t.ry);
+        if (tr < 0 || tr >= t.h) continue;
+        const rowOff = tr * t.w;
+        for (let c = c0; c < c1; c++) {
+          const Ep = x0 + (c - 1) * cell;
+          const tc = Math.floor((Ep - t.x0) / t.rx);
+          if (tc < 0 || tc >= t.w) continue;
+          const v = t.data[rowOff + tc];
+          if (v === ndv || !(v > -1000)) continue;
+          H[r * nx + c] = v;
+        }
+      }
+    }
+
+    let valid = 0, czmin = Infinity, czmax = -Infinity;
+    for (let r = 1; r <= N + 1; r++) {
+      for (let c = 1; c <= N + 1; c++) {
+        const v = H[r * nx + c];
+        if (v === v) { valid++; if (v < czmin) czmin = v; if (v > czmax) czmax = v; }
+      }
+    }
+    if (!valid) { self.postMessage({ id, key, empty: true }); return; }
+
+    // Central-difference gradients across entire padded grid (exact across chunk edges thanks to the 1-cell halo)
+    const GX = new Float32Array(nx * ny), GY = new Float32Array(nx * ny);
+    const inv2 = 1 / (2 * cell);
+    for (let r = 0; r < ny; r++) {
+      const ru = r > 0 ? r - 1 : r, rd = r < ny - 1 ? r + 1 : r;
+      for (let c = 0; c < nx; c++) {
+        const i = r * nx + c, z = H[i];
+        if (z !== z) { GX[i] = NaN; GY[i] = NaN; continue; }
+        let zl = H[r * nx + (c > 0 ? c - 1 : c)], zr = H[r * nx + (c < nx - 1 ? c + 1 : c)];
+        let zu = H[ru * nx + c], zd = H[rd * nx + c];
+        if (zl !== zl) zl = z; if (zr !== zr) zr = z; if (zu !== zu) zu = z; if (zd !== zd) zd = z;
+        GX[i] = (zr - zl) * inv2; GY[i] = (zu - zd) * inv2;
+      }
+    }
+
+    // Build chunk mesh buffers (local coords centred at chunk centre so Float32 precision stays sub-mm anywhere)
+    const vx = Math.floor(N / step) + 1, vy = Math.floor(N / step) + 1;
+    const cx = x0 + size * 0.5, cy = y0 + size * 0.5;
+    const pos = new Float32Array(vx * vy * 3), norm = new Float32Array(vx * vy * 3), uv = new Float32Array(vx * vy * 2), ok = new Uint8Array(vx * vy);
+    const texW = N + 1, texH = N + 1;
+    for (let j = 0; j < vy; j++) {
+      const v = Math.min(N, j * step), r = v + 1;
+      for (let i = 0; i < vx; i++) {
+        const u = Math.min(N, i * step), c = u + 1, k = j * vx + i, gi = r * nx + c;
+        const z = H[gi];
+        pos[k * 3] = (x0 + u * cell) - cx;
+        pos[k * 3 + 1] = z === z ? z - z0 : 0;
+        pos[k * 3 + 2] = -((y1 - v * cell) - cy);
+        const gx = GX[gi], gy = GY[gi];
+        if (gx === gx && gy === gy) {
+          const inv = 1 / Math.sqrt(gx * gx + gy * gy + 1);
+          norm[k * 3] = -gx * inv; norm[k * 3 + 1] = inv; norm[k * 3 + 2] = gy * inv;
+        } else { norm[k * 3] = 0; norm[k * 3 + 1] = 1; norm[k * 3 + 2] = 0; }
+        uv[k * 2] = (u + 0.5) / texW; uv[k * 2 + 1] = (v + 0.5) / texH;
+        ok[k] = z === z ? 1 : 0;
+      }
+    }
+    const idx = new Uint32Array((vx - 1) * (vy - 1) * 6); let ni = 0;
+    for (let j = 0; j < vy - 1; j++) for (let i = 0; i < vx - 1; i++) {
+      const a = j * vx + i, b = a + 1, c = a + vx, d = c + 1;
+      if (ok[a] && ok[b] && ok[c] && ok[d]) { idx[ni++] = a; idx[ni++] = c; idx[ni++] = b; idx[ni++] = b; idx[ni++] = c; idx[ni++] = d; }
+    }
+    const idxOut = idx.slice(0, ni);
+
+    // Optional curvature on padded grid
+    let C = null, cLim = 5;
+    if (kind === 'curv') {
+      const rad = Math.max(0, Math.round((curvScale || 5) / cell / 2.2));
+      const S = smoothGrid(H, nx, ny, rad);
+      C = new Float32Array(nx * ny).fill(NaN);
+      const stepC = Math.max(1, Math.round((curvScale || 5) / cell / 3)), d2 = (stepC * cell) ** 2;
+      for (let r = stepC; r < ny - stepC; r++) for (let c = stepC; c < nx - stepC; c++) {
+        const i = r * nx + c, z = S[i]; if (z !== z) continue;
+        const a = S[i - stepC], b = S[i + stepC], u = S[i - stepC * nx], d = S[i + stepC * nx];
+        if (a !== a || b !== b || u !== u || d !== d) continue;
+        C[i] = -100 * (a + b + u + d - 4 * z) / d2;
+      }
+      cLim = m.curvLim || 5;
+    }
+
+    // Hillshade & RGBA texture for interior (N+1)x(N+1)
+    const rgba = new Uint8ClampedArray(texW * texH * 4);
+    const alt = (sun.alt || 45) * Math.PI / 180, sa = Math.sin(alt), ca = Math.cos(alt);
+    const dirs = sun.multi ? [225, 270, 315, 360] : [sun.az || 315];
+    const Ls = dirs.map(a => { const rad = a * Math.PI / 180; return [Math.sin(rad) * ca, Math.cos(rad) * ca, sa]; });
+    const t10 = Math.tan(10 * Math.PI / 180) ** 2, t20 = Math.tan(20 * Math.PI / 180) ** 2, t30 = Math.tan(30 * Math.PI / 180) ** 2, t45 = 1;
+    const span = Math.max(1e-6, (zmax - zmin) || (czmax - czmin) || 1);
+    const kEff = kind === 'img' ? 'hill' : kind;
+
+    for (let v = 0; v < texH; v++) {
+      const r = v + 1;
+      for (let u = 0; u < texW; u++) {
+        const c = u + 1, gi = r * nx + c, o = (v * texW + u) * 4;
+        const z = H[gi];
+        if (z !== z) { rgba[o + 3] = 0; continue; }
+        const gx = GX[gi], gy = GY[gi], inv = 1 / Math.sqrt(gx * gx + gy * gy + 1);
+        const snx = -gx * inv, sny = -gy * inv, snz = inv;
+        let hs = 0;
+        for (let l = 0; l < Ls.length; l++) { const dot = snx * Ls[l][0] + sny * Ls[l][1] + snz * Ls[l][2]; hs += dot > 0 ? dot : 0; }
+        hs /= Ls.length;
+        if (sun.multi) hs = (hs - 0.35) * 1.6 + 0.35;
+        hs = hs <= 0 ? 0 : hs >= 1 ? 1 : hs;
+        let rr, gg, bb;
+        if (kEff === 'hill') { const vv = 75 + 180 * hs; rr = vv; gg = vv * 0.99; bb = vv * 0.96; }
+        else if (kEff === 'elev') {
+          const lut = ELEV_LUT[Math.max(0, Math.min(255, ((z - zmin) / span * 255) | 0))], k = 0.6 + 0.55 * hs;
+          rr = lut[0] * k; gg = lut[1] * k; bb = lut[2] * k;
+        } else if (kEff === 'curv' && C) {
+          const cv = C[gi], t = cv === cv ? Math.max(-1, Math.min(1, cv / cLim)) : 0, k = 0.62 + 0.5 * hs;
+          const col = t >= 0 ? [236 - 30 * t, 228 - 150 * t, 214 - 170 * t] : [236 + 180 * t, 228 + 90 * t, 214 + 10 * t];
+          rr = col[0] * k; gg = col[1] * k; bb = col[2] * k;
+        } else {
+          const g2 = gx * gx + gy * gy;
+          const cls = g2 < t10 ? 0 : g2 < t20 ? 1 : g2 < t30 ? 2 : g2 < t45 ? 3 : 4;
+          const col = SLOPE_RGB[cls], k = 0.7 + 0.45 * hs;
+          rr = col[0] * k; gg = col[1] * k; bb = col[2] * k;
+        }
+        rgba[o] = rr > 255 ? 255 : rr; rgba[o + 1] = gg > 255 ? 255 : gg; rgba[o + 2] = bb > 255 ? 255 : bb; rgba[o + 3] = 255;
+      }
+    }
+
+    const xfer = [H.buffer, GX.buffer, GY.buffer, pos.buffer, norm.buffer, uv.buffer, idxOut.buffer, rgba.buffer];
+    if (C) xfer.push(C.buffer);
+    self.postMessage({ id, key, ix, iy, x0, y0, size, cell, N, nx, ny, vx, vy, step, cx, cy, valid, czmin, czmax, kind: kEff, H, GX, GY, C, pos, norm, uv, idx: idxOut, rgba }, xfer);
+  } catch (err) {
+    self.postMessage({ id, key, error: String(err.message || err) });
+  }
+};
+</script>
 
 <script type="text/plain" id="drainSrc">
 // Slope Walk drainage worker (v12a)
@@ -1365,11 +1620,22 @@ const TILECACHE = (() => {
   const trim = () => { for (const [k, e] of map) { if (bytes <= budget) break; map.delete(k); bytes -= e.bytes; } };
   return {
     get budget() { return budget; },
-    setBudgetMB(mb) { budget = mb * 2 ** 20; trim(); try { localStorage.setItem('sw.tileCache', String(mb)); } catch (e) {} },
+    setBudgetMB(mb) { budget = mb * 2 ** 20; trim(); try { localStorage.setItem('sw.tileCache', String(mb)); } catch (e) {} if (typeof STREAM !== 'undefined') STREAM.syncCacheBudget(mb); },
     fits(b) { return budget > 0 && b <= budget / 3; },   // one tile may use at most a third of the cache
     get(k) { const e = map.get(k); if (!e) { misses++; return null; } map.delete(k); map.set(k, e); hits++; return e; },
+    findTile(baseKey, wantCell) {
+      let best = null;
+      const pref = baseKey + '|';
+      for (const [k, e] of map) {
+        if (!k.startsWith(pref) || !e.w) continue;
+        if (e.rx <= wantCell * 1.05 && (!best || e.rx > best.rx)) best = { key: k, entry: e };
+      }
+      if (!best) return null;
+      map.delete(best.key); map.set(best.key, best.entry); hits++;
+      return best.entry;
+    },
     put(k, e) { if (!this.fits(e.bytes)) return; const o = map.get(k); if (o) { map.delete(k); bytes -= o.bytes; } map.set(k, e); bytes += e.bytes; trim(); },
-    clear() { map.clear(); bytes = 0; },
+    clear() { map.clear(); bytes = 0; if (typeof STREAM !== 'undefined') STREAM.clearCache(); },
     resetStats() { hits = 0; misses = 0; },
     get stats() { return { n: map.size, mb: bytes / 2 ** 20, hits, misses }; },
   };
@@ -1411,7 +1677,7 @@ async function readTileWindow(file, name, win, wantCell, path) {
   const bpp = img.getBytesPerPixel ? img.getBytesPerPixel() : 4;
   if (TILECACHE.fits(W * H * bpp)) {
     const [data] = await img.readRasters({ interleave: false });
-    TILECACHE.put(key, { data, bytes: data.byteLength });
+    TILECACHE.put(key, { data, bytes: data.byteLength, w: W, h: H, x0: ox, x1: ox + W * res, y1: oy, y0: oy - H * res, rx: res, ry: res, nd });
     return whole(data, false);
   }
   const [data] = await img.readRasters({ window: [c0, r0, c1, r1], interleave: false });
@@ -1466,6 +1732,7 @@ async function loadArea(E, N, R, focus, keep) {
     drawMini();
     showLoadedOnMap();
     TOD.refresh(); WATER.refresh(); MP.onTerrain();
+    if (typeof STREAM !== 'undefined') STREAM.onTerrainLoaded();
     return true;
   } catch (err) { console.error(err); toast('Could not load: ' + err.message, 7000); return false; }
   finally { busy(null); loading = false; }
@@ -1585,6 +1852,7 @@ function finishGrid(H, nx, ny, cell, box, meta) {
 // world: x = E - cx, z = -(N - cy), y = (elev - z0) * vex
 function heightAt(E, N) {
   if (!T) return NaN;
+  if (typeof STREAM !== 'undefined' && STREAM.active) { const sh = STREAM.heightAt(E, N); if (isFinite(sh)) return sh; }
   const fc = (E - T.x0) / T.cell - 0.5, fr = (T.y1 - N) / T.cell - 0.5;
   const c = Math.floor(fc), r = Math.floor(fr);
   if (c < 0 || r < 0 || c >= T.nx - 1 || r >= T.ny - 1) return NaN;
@@ -1594,6 +1862,10 @@ function heightAt(E, N) {
   return (a * (1 - tx) + b * tx) * (1 - ty) + (d * (1 - tx) + e * tx) * ty;
 }
 function cellVal(arr, E, N) {
+  if (typeof STREAM !== 'undefined' && STREAM.active && T) {
+    const f = arr === T.GX ? 'GX' : arr === T.GY ? 'GY' : (T.curv && Object.values(T.curv).some(v => v && v.C === arr) ? 'C' : null);
+    if (f) { const sv = STREAM.cellVal(f, E, N); if (isFinite(sv)) return sv; }
+  }
   const c = Math.floor((E - T.x0) / T.cell), r = Math.floor((T.y1 - N) / T.cell);
   if (c < 0 || r < 0 || c >= T.nx || r >= T.ny) return NaN;
   return arr[r * T.nx + c];
@@ -2279,6 +2551,7 @@ function SNOWMAT(m) {
 }
 async function applyColour(kind) {
   if (!mesh) return;
+  if (typeof STREAM !== 'undefined') STREAM.onColourChange(kind);
   if (typeof LMAP !== 'undefined' && LMAP.on) setTimeout(() => LMAP.refresh(), 400);   // the LiDAR map shows the colouring too
   const req = ++colourReq, m = mesh;
   if (kind === 'img') {
@@ -2333,6 +2606,7 @@ function renderInfo() {
     ['Imagery', T.imgZ ? `Esri z${T.imgZ} (~${(156543.03 * Math.cos(ll(T.cx, T.cy)[0] * Math.PI / 180) / 2 ** T.imgZ).toFixed(2)} m/px)` : '–'],
     ['Load time', T.loadMs ? `${(T.loadMs / 1000).toFixed(1)} s` : '–'],
     ['Tile cache', (() => { const c = TILECACHE.stats; return TILECACHE.budget ? `${c.n} tiles · ${c.mb.toFixed(0)} / ${(TILECACHE.budget / 2 ** 20).toFixed(0)} MB${T_cacheLast && T_cacheLast.n ? ` · last load ${T_cacheLast.hits}/${T_cacheLast.n} cached` : ''}` : 'off'; })()],
+    ['Streaming', (() => { if (typeof STREAM === 'undefined' || !STREAM.enabled) return 'off (fixed area)'; if (STREAM.locked) return `paused (${STREAM.lockReason})`; const s = STREAM.stats; return `${s.ready}/${s.total} chunks · ${s.size} m`; })()],
     ['Drainage', T.DR ? `${T.DR.ponds} pond${T.DR.ponds === 1 ? '' : 's'} · ${(T.DR.ms / 1000).toFixed(1)} s` : '–'],
   ];
   $('infoT').innerHTML = rows.map(r => `<tr><td class="k">${r[0]}</td><td>${esc(r[1])}</td></tr>`).join('');
@@ -2943,7 +3217,7 @@ async function ensureImagery() {
 // ======================================================================
 $('hideSide').onclick = () => { document.body.classList.add('noside'); $('showSide').classList.remove('hidden'); resize(); };
 $('showSide').onclick = () => { document.body.classList.remove('noside'); $('showSide').classList.add('hidden'); resize(); };
-$('curvScale').onchange = () => { if (mesh && $('colour').value === 'curv') { busy('Computing curvature…'); setTimeout(() => { applyColour('curv'); busy(null); }, 0); } };
+$('curvScale').onchange = () => { if (mesh && $('colour').value === 'curv') { busy('Computing curvature…'); setTimeout(() => { applyColour('curv'); if (typeof STREAM !== 'undefined') STREAM.recolorAll(); busy(null); }, 0); } };
 // Top bar: View + Colour always; Sun sits in the bar for Hillshade, otherwise inside ⚙ (it still shades the other colour modes)
 function placeSun() {
   if (PHONE) { $('sunSlot').appendChild($('sunGrp')); return; }
@@ -2980,18 +3254,18 @@ function sunChanged() {
   $('sunAz').disabled = SUN.multi;
   syncSunLight();
   clearTimeout(sunT);
-  sunT = setTimeout(() => { if (mesh && $('colour').value !== 'img') applyColour($('colour').value); }, 90);
+  sunT = setTimeout(() => { if (mesh && $('colour').value !== 'img') { applyColour($('colour').value); if (typeof STREAM !== 'undefined') STREAM.recolorAll(); } }, 90);
 }
 $('sunAz').oninput = e => { SUN.az = +e.target.value; sunChanged(); };
 $('sunAlt').oninput = e => { SUN.alt = +e.target.value; sunChanged(); };
 $('multi').onclick = () => { SUN.multi = !SUN.multi; sunChanged(); };
 syncSunLight();
-$('detail').onchange = () => { if (!T) return; busy('Rebuilding mesh…'); setTimeout(() => { buildMesh(); buildContours(); WATER.refresh(); renderInfo(); busy(null); }, 0); };
+$('detail').onchange = () => { if (!T) return; busy('Rebuilding mesh…'); setTimeout(() => { buildMesh(); buildContours(); WATER.refresh(); if (typeof STREAM !== 'undefined') STREAM.onDetail(); renderInfo(); busy(null); }, 0); };
 $('vex').oninput = e => {
   if ((mode === 'drive' || mode === 'heli') && !e.internal) { e.target.value = 1; toast('Vertical exaggeration stays 1× in the truck or helicopter', 1500); return; }
   const old = vex; vex = parseFloat(e.target.value); $('vexv').textContent = vex.toFixed(1);
   if (!mesh) return;
-  mesh.scale.y = vex; overlay.scale.y = vex; contourGroup.scale.y = vex; WATER.group.scale.y = vex;
+  mesh.scale.y = vex; overlay.scale.y = vex; contourGroup.scale.y = vex; WATER.group.scale.y = vex; if (typeof STREAM !== 'undefined') STREAM.onVex();
   readoutStale = true; kick();
   if (truck && truck.T === T && mode !== 'drive') poseTruck(truck);   // parked vehicles follow the exaggerated ground
   if (heli && heli.T === T && mode !== 'heli') poseHeli(heli);
@@ -4846,7 +5120,7 @@ const AUTO = (() => {
   try { if (localStorage.getItem('sw.autoLoad') === '0') on = false; } catch (e) {}
   $('autoLoad').value = on ? '1' : '0';
   $('autoLoad').onchange = e => { on = e.target.value === '1'; try { localStorage.setItem('sw.autoLoad', on ? '1' : '0'); } catch (err) {} };
-  const live = () => on && T && T.auto && INDEX && !loading && !isBusy && mode !== 'orbit';
+  const live = () => on && T && T.auto && INDEX && !loading && !isBusy && mode !== 'orbit' && !(typeof STREAM !== 'undefined' && STREAM.streaming);
   function endMsg() {
     const t = performance.now();
     if (t - endAt > 12000) { endAt = t; toast('End of LiDAR coverage', 2000); }
@@ -4881,6 +5155,7 @@ const AUTO = (() => {
   }
   return {
     get on() { return on; },
+    recentre,
     // called after each Walk / Fly move with the move vector (world x, z)
     check(dx, dz, px = camera.position.x, pz = camera.position.z, extra = 0) {
       if (!live()) return;
@@ -4899,9 +5174,517 @@ const AUTO = (() => {
     },
     // a Walk / Fly move ran into nodata (E, N = where it tried to go)
     blocked(E, N, px = camera.position.x, pz = camera.position.z) {
+      if (typeof STREAM !== 'undefined' && STREAM.streaming) {
+        if (covered(E, N)) STREAM.nudge(E, N);
+        else endMsg();
+        return;
+      }
       const outside = T && (E < T.x0 || E > T.x1 || N < T.y0 || N > T.y1);
       if (outside && live() && performance.now() >= next && covered(E, N)) { next = performance.now() + 400; recentre(px + T.cx, T.cy - pz); }
       else if (T && (mode === 'walk' || mode === 'fly' || (on && mode !== 'orbit'))) endMsg();
+    },
+  };
+})();
+
+// ======================================================================
+//  MILESTONE 2: STREAMING CHUNK TERRAIN (OPT-IN EXPLORE MODE)
+// ======================================================================
+// Replaces pause-and-reload AUTO.recentre() with a sliding 5×5 (or 3×3) grid of independent square chunks
+// decoded in a background Web Worker (with 1-cell border overlap for seamless heights & normals).
+// Automatically pauses/locks whenever colour is 'chg' (Change Detection), 'wet' (Wetness), or in Multiplayer.
+const STREAM = (() => {
+  const group = new THREE.Group();
+  group.visible = false;
+  scene.add(group);
+
+  let enabled = false;
+  try { enabled = localStorage.getItem('sw.streamMode') === '1'; } catch (e) {}
+  const sel = $('streamMode'), note = $('streamNote');
+  if (sel) sel.value = enabled ? '1' : '0';
+
+  const chunks = new Map();     // "ix,iy" -> { ix, iy, key, state:'queued'|'loading'|'ready'|'empty', ... }
+  let worker = null, wUrl = null, epoch = 0, jobSeq = 0, inflight = null;
+  let S = 250, cell = 0.5, step = 2, gridR = PHONE ? 1 : 2;
+  let anchorT = null, gZmin = 0, gZmax = 100, readyCount = 0, fading = false;
+  let lastE = NaN, lastN = NaN, velE = 0, velN = 0, lastScan = 0, nudgeAt = -1e9;
+  let wasLocked = false, recentring = false;
+
+  const lockReason = () => {
+    const k = $('colour').value;
+    if (k === 'chg') return 'Change Detection';
+    if (k === 'wet') return 'Wetness';
+    if (typeof MP !== 'undefined' && MP.active) return 'Multiplayer room';
+    return null;
+  };
+  const isLocked = () => !!lockReason();
+  const streaming = () => enabled && !isLocked() && !!T && !!T.auto && !!INDEX;
+
+  function updateNote() {
+    if (!note) return;
+    const r = enabled ? lockReason() : null;
+    if (r) { note.textContent = `Paused for ${r} (fixed area)`; note.classList.remove('hidden'); }
+    else note.classList.add('hidden');
+  }
+
+  function ensureWorker() {
+    if (worker) return worker;
+    if (!wUrl) wUrl = URL.createObjectURL(new Blob([$('streamSrc').textContent], { type: 'text/javascript' }));
+    worker = new Worker(wUrl);
+    worker.postMessage({ op: 'budget', mb: Math.round(TILECACHE.budget / 2 ** 20) });
+    worker.onmessage = e => onWorkerMsg(e.data);
+    worker.onerror = err => { console.warn('stream worker error', err); inflight = null; pump(); };
+    return worker;
+  }
+
+  function pickCellAndStep() {
+    const nat = T ? Math.max(0.5, T.cell) : 1;
+    S = nat >= 1.5 ? 500 : 250;
+    gridR = PHONE ? 1 : (S >= 500 ? 1 : 2);
+    const cands = S === 500 ? [1, 2, 2.5, 5, 10] : [0.5, 1, 2, 2.5, 5];
+    cell = cands.find(v => v >= nat * 0.99) || cands[cands.length - 1];
+    const N = Math.round(S / cell);
+    const d = $('detail').value;
+    const targetSegs = PHONE ? 64 : 125;
+    const want = d === 'auto' ? Math.max(1, Math.ceil(N / targetSegs)) : Math.max(1, Math.round(parseFloat(d) / cell));
+    // pick smallest divisor of N >= want so chunk borders align identically with neighbours
+    let best = N;
+    for (let s = want; s <= N; s++) if (N % s === 0) { best = s; break; }
+    step = best;
+  }
+
+  function focusEN() {
+    if (!T) return null;
+    const p = mode === 'drive' && truck ? truck.pos : mode === 'heli' && heli ? heli.pos : mode === 'orbit' ? orbit.target : camera.position;
+    return [p.x + T.cx, T.cy - p.z];
+  }
+
+  function disposeChunk(ch) {
+    if (ch.mesh) {
+      group.remove(ch.mesh);
+      ch.mesh.geometry.dispose();
+      ch.mesh.material.dispose();
+    }
+    if (ch.tex) ch.tex.dispose();
+    if (ch.imgTex) ch.imgTex.dispose();
+    if (ch.state === 'ready') readyCount = Math.max(0, readyCount - 1);
+  }
+
+  function clearChunks(keepMeshVisible = true) {
+    epoch++;
+    inflight = null;
+    for (const ch of chunks.values()) disposeChunk(ch);
+    chunks.clear();
+    readyCount = 0;
+    fading = false;
+    group.visible = false;
+    if (keepMeshVisible && mesh) mesh.visible = true;
+  }
+
+  function chunkImageryUVs(ch, img) {
+    const G = 16, lat = [], E0 = ch.x0, N1 = ch.y0 + ch.size, dx = ch.size / G, dy = ch.size / G;
+    for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) {
+      const [la, lo] = ll(E0 + i * dx, N1 - j * dy); lat.push(mercPx(la, lo, img.z));
+    }
+    const W = img.canvas.width, H = img.canvas.height, uv = new Float32Array(ch.vx * ch.vy * 2);
+    for (let jj = 0; jj < ch.vy; jj++) {
+      const v = Math.min(ch.N, jj * ch.step), Np = N1 - v * ch.cell;
+      for (let ii = 0; ii < ch.vx; ii++) {
+        const u = Math.min(ch.N, ii * ch.step), Ep = E0 + u * ch.cell, k = jj * ch.vx + ii;
+        let fi = (Ep - E0) / dx, fj = (N1 - Np) / dy;
+        const i = Math.min(G - 1, Math.max(0, Math.floor(fi))), j = Math.min(G - 1, Math.max(0, Math.floor(fj)));
+        fi -= i; fj -= j;
+        const a = lat[j * (G + 1) + i], b = lat[j * (G + 1) + i + 1], cc = lat[(j + 1) * (G + 1) + i + 1], d = lat[(j + 1) * (G + 1) + i];
+        const px = (a[0] * (1 - fi) + b[0] * fi) * (1 - fj) + (d[0] * (1 - fi) + cc[0] * fi) * fj;
+        const py = (a[1] * (1 - fi) + b[1] * fi) * (1 - fj) + (d[1] * (1 - fi) + cc[1] * fi) * fj;
+        uv[k * 2] = (px - img.ox) / W; uv[k * 2 + 1] = (py - img.oy) / H;
+      }
+    }
+    return uv;
+  }
+
+  async function loadChunkImagery(ch) {
+    if (ch.imgLoading || ch.imgTex || ch.epoch !== epoch) return;
+    ch.imgLoading = true;
+    try {
+      const img = await fetchImagery({ x0: ch.x0, y0: ch.y0, x1: ch.x0 + ch.size, y1: ch.y0 + ch.size, cell: ch.cell });
+      if (ch.epoch !== epoch || !ch.mesh) return;
+      const tx = dropImage(new THREE.CanvasTexture(img.canvas));
+      tx.colorSpace = THREE.SRGBColorSpace; tx.flipY = false; tx.channel = 1;
+      tx.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      ch.imgTex = tx;
+      ch.mesh.geometry.setAttribute('uv1', new THREE.BufferAttribute(chunkImageryUVs(ch, img), 2).onUpload(dropCPU));
+      if ($('colour').value === 'img') { ch.mesh.material.map = tx; ch.mesh.material.needsUpdate = true; kick(); }
+    } catch (e) { /* keep hillshade fallback */ }
+    finally { ch.imgLoading = false; }
+  }
+
+  function paintChunk(ch, kind) {
+    if (!ch || ch.state !== 'ready' || !ch.mesh) return;
+    if (kind === 'img') {
+      if (ch.imgTex) { ch.mesh.material.map = ch.imgTex; ch.mesh.material.needsUpdate = true; return; }
+      loadChunkImagery(ch);
+    }
+    const kEff = kind === 'img' ? 'hill' : kind;
+    const { N, nx, ny, H, GX, GY, rgba } = ch, texW = N + 1, texH = N + 1;
+    const alt = SUN.alt * Math.PI / 180, sa = Math.sin(alt), ca = Math.cos(alt);
+    const dirs = SUN.multi ? [225, 270, 315, 360] : [SUN.az];
+    const Ls = dirs.map(a => { const r = a * Math.PI / 180; return [Math.sin(r) * ca, Math.cos(r) * ca, sa]; });
+    const t10 = Math.tan(10 * Math.PI / 180) ** 2, t20 = Math.tan(20 * Math.PI / 180) ** 2, t30 = Math.tan(30 * Math.PI / 180) ** 2, t45 = 1;
+    const span = Math.max(1e-6, gZmax - gZmin);
+    let C = ch.C, cLim = (T && T.curv && T.curv[+$('curvScale').value]?.lim) || 5;
+    if (kEff === 'curv') {
+      const sc = +$('curvScale').value;
+      if (!C || ch.curvScale !== sc) {
+        const rad = Math.max(0, Math.round(sc / ch.cell / 2.2)), sm = smooth(H, nx, ny, rad);
+        C = new Float32Array(nx * ny).fill(NaN);
+        const stC = Math.max(1, Math.round(sc / ch.cell / 3)), d2 = (stC * ch.cell) ** 2;
+        for (let r = stC; r < ny - stC; r++) for (let c = stC; c < nx - stC; c++) {
+          const i = r * nx + c, z = sm[i]; if (z !== z) continue;
+          const a = sm[i - stC], b = sm[i + stC], u = sm[i - stC * nx], d = sm[i + stC * nx];
+          if (a !== a || b !== b || u !== u || d !== d) continue;
+          C[i] = -100 * (a + b + u + d - 4 * z) / d2;
+        }
+        ch.C = C; ch.curvScale = sc;
+      }
+    }
+    for (let v = 0; v < texH; v++) {
+      const r = v + 1;
+      for (let u = 0; u < texW; u++) {
+        const c = u + 1, gi = r * nx + c, o = (v * texW + u) * 4, z = H[gi];
+        if (z !== z) { rgba[o + 3] = 0; continue; }
+        const gx = GX[gi], gy = GY[gi], inv = 1 / Math.sqrt(gx * gx + gy * gy + 1);
+        const snx = -gx * inv, sny = -gy * inv, snz = inv;
+        let hs = 0;
+        for (let l = 0; l < Ls.length; l++) { const dot = snx * Ls[l][0] + sny * Ls[l][1] + snz * Ls[l][2]; hs += dot > 0 ? dot : 0; }
+        hs /= Ls.length;
+        if (SUN.multi) hs = (hs - 0.35) * 1.6 + 0.35;
+        hs = hs <= 0 ? 0 : hs >= 1 ? 1 : hs;
+        let rr, gg, bb;
+        if (kEff === 'hill') { const vv = 75 + 180 * hs; rr = vv; gg = vv * 0.99; bb = vv * 0.96; }
+        else if (kEff === 'elev') {
+          const lut = ELEV_LUT[Math.max(0, Math.min(255, ((z - gZmin) / span * 255) | 0))], k = 0.6 + 0.55 * hs;
+          rr = lut[0] * k; gg = lut[1] * k; bb = lut[2] * k;
+        } else if (kEff === 'curv' && C) {
+          const cv = C[gi], t = cv === cv ? Math.max(-1, Math.min(1, cv / cLim)) : 0, k = 0.62 + 0.5 * hs;
+          const col = t >= 0 ? [236 - 30 * t, 228 - 150 * t, 214 - 170 * t] : [236 + 180 * t, 228 + 90 * t, 214 + 10 * t];
+          rr = col[0] * k; gg = col[1] * k; bb = col[2] * k;
+        } else {
+          const g2 = gx * gx + gy * gy;
+          const cls = g2 < t10 ? 0 : g2 < t20 ? 1 : g2 < t30 ? 2 : g2 < t45 ? 3 : 4;
+          const col = SLOPE_CLASSES[cls][2], k = 0.7 + 0.45 * hs;
+          rr = col[0] * k; gg = col[1] * k; bb = col[2] * k;
+        }
+        rgba[o] = rr > 255 ? 255 : rr; rgba[o + 1] = gg > 255 ? 255 : gg; rgba[o + 2] = bb > 255 ? 255 : bb; rgba[o + 3] = 255;
+      }
+    }
+    ch.tex.needsUpdate = true;
+    ch.mesh.material.map = ch.tex;
+    ch.mesh.material.needsUpdate = true;
+  }
+
+  function onWorkerMsg(d) {
+    if (!inflight || inflight.id !== d.id) return;
+    const job = inflight; inflight = null;
+    if (job.epoch !== epoch || !streaming()) { pump(); return; }
+    const ch = chunks.get(d.key);
+    if (!ch || ch.epoch !== epoch) { pump(); return; }
+    if (d.empty || d.error || !d.idx || !d.idx.length) {
+      if (d.error) console.warn('stream chunk error', d.key, d.error);
+      ch.state = 'empty';
+      pump(); return;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(d.pos, 3).onUpload(dropCPU));
+    g.setAttribute('normal', new THREE.BufferAttribute(d.norm, 3).onUpload(dropCPU));
+    g.setAttribute('uv', new THREE.BufferAttribute(d.uv, 2).onUpload(dropCPU));
+    g.setIndex(new THREE.BufferAttribute(d.idx, 1).onUpload(dropCPU));
+    g.computeBoundingSphere(); g.computeBoundingBox();
+
+    const texW = d.N + 1, texH = d.N + 1;
+    const tex = new THREE.DataTexture(d.rgba, texW, texH, THREE.RGBAFormat);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.generateMipmaps = true; tex.flipY = false;
+    tex.wrapS = THREE.ClampToEdgeWrapping; tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    tex.needsUpdate = true;
+
+    const mat = SNOWMAT(new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide, transparent: true, opacity: 0 }));
+    const m = new THREE.Mesh(g, mat);
+    m.position.set(d.cx - T.cx, 0, -(d.cy - T.cy));
+    group.add(m);
+    group.scale.y = vex;
+    group.visible = true;
+
+    Object.assign(ch, {
+      state: 'ready', x0: d.x0, y0: d.y0, size: d.size, cell: d.cell, N: d.N, nx: d.nx, ny: d.ny,
+      vx: d.vx, vy: d.vy, step: d.step, cx: d.cx, cy: d.cy,
+      H: d.H, GX: d.GX, GY: d.GY, C: d.C || null, curvScale: d.C ? +$('curvScale').value : 0,
+      rgba: d.rgba, tex, mesh: m, opacity: 0, imgTex: null, imgLoading: false,
+    });
+    readyCount++;
+    fading = true;
+    if (d.czmin < gZmin) gZmin = d.czmin;
+    if (d.czmax > gZmax) gZmax = d.czmax;
+    if ($('colour').value === 'img') loadChunkImagery(ch);
+    renderInfo();
+    kick();
+    pump();
+  }
+
+  async function pump() {
+    if (inflight || !streaming()) return;
+    const f = focusEN(); if (!f) return;
+    const [E, N] = f, curIx = Math.floor(E / S), curIy = Math.floor(N / S);
+    const lookE = E + velE * 4, lookN = N + velN * 4;
+    let best = null, bestScore = Infinity;
+    for (const ch of chunks.values()) {
+      if (ch.state !== 'queued') continue;
+      const cx = (ch.ix + 0.5) * S, cy = (ch.iy + 0.5) * S;
+      const isCur = ch.ix === curIx && ch.iy === curIy;
+      const sc = isCur ? -1e9 : Math.hypot(cx - lookE, cy - lookN) + Math.hypot(cx - E, cy - N) * 0.35;
+      if (sc < bestScore) { bestScore = sc; best = ch; }
+    }
+    if (!best) return;
+    best.state = 'loading';
+    const x0 = best.ix * S, y0 = best.iy * S;
+    const padWin = [x0 - cell * 2, y0 - cell * 2, x0 + S + cell * 2, y0 + S + cell * 2];
+    const hitTiles = tilesIn(...padWin);
+    if (!hitTiles.length) { best.state = 'empty'; pump(); return; }
+
+    const jobEpoch = epoch, jobId = ++jobSeq;
+    inflight = { id: jobId, key: best.key, epoch: jobEpoch };
+    try {
+      const tileSpecs = [];
+      for (const e of hitTiles) {
+        const file = await e.getFile();
+        if (jobEpoch !== epoch || !streaming()) { if (inflight && inflight.id === jobId) inflight = null; return; }
+        const baseKey = `${e.path || e.name}|${file.size}|${file.lastModified}`;
+        const hit = TILECACHE.findTile(baseKey, cell);
+        if (hit) tileSpecs.push({ cached: true, cacheKey: baseKey, w: hit.w, h: hit.h, x0: hit.x0, x1: hit.x1, y0: hit.y0, y1: hit.y1, rx: hit.rx, ry: hit.ry, nd: hit.nd, data: hit.data });
+        else tileSpecs.push({ cached: false, cacheKey: baseKey + '|0', baseKey, name: e.name, file });
+      }
+      const w = ensureWorker();
+      const kind = $('colour').value;
+      const curvLim = (T && T.curv && T.curv[+$('curvScale').value]?.lim) || 5;
+      w.postMessage({
+        op: 'chunk', id: jobId, key: best.key, ix: best.ix, iy: best.iy, x0, y0, size: S, cell, step,
+        z0: T.z0, zmin: gZmin, zmax: gZmax, kind, sun: { az: SUN.az, alt: SUN.alt, multi: SUN.multi },
+        curvScale: +$('curvScale').value, curvLim, tiles: tileSpecs,
+      });
+    } catch (err) {
+      console.warn('stream prepare', err);
+      if (inflight && inflight.id === jobId) inflight = null;
+      best.state = 'empty';
+      pump();
+    }
+  }
+
+  function scanGrid(force) {
+    if (!streaming()) return;
+    const f = focusEN(); if (!f) return;
+    const [E, N] = f, curIx = Math.floor(E / S), curIy = Math.floor(N / S);
+    const keepR = gridR + 1;
+    let changed = false;
+
+    // dispose trailing chunks beyond hysteresis margin
+    for (const [k, ch] of chunks) {
+      if (Math.max(Math.abs(ch.ix - curIx), Math.abs(ch.iy - curIy)) > keepR) {
+        disposeChunk(ch); chunks.delete(k); changed = true;
+      }
+    }
+    // queue missing chunks inside sliding grid that overlap indexed LiDAR coverage
+    for (let dy = -gridR; dy <= gridR; dy++) {
+      for (let dx = -gridR; dx <= gridR; dx++) {
+        const ix = curIx + dx, iy = curIy + dy, k = `${ix},${iy}`;
+        if (chunks.has(k)) continue;
+        const x0 = ix * S, y0 = iy * S;
+        const hasCov = tilesIn(x0, y0, x0 + S, y0 + S).length > 0;
+        chunks.set(k, { ix, iy, key: k, epoch, state: hasCov ? 'queued' : 'empty' });
+        if (hasCov) changed = true;
+      }
+    }
+    // once the chunk directly under the user is fully faded in, hide the static monolithic mesh underneath
+    if (mesh) {
+      const cur = chunks.get(`${curIx},${curIy}`);
+      const readyHere = cur && cur.state === 'ready' && cur.opacity >= 0.99;
+      if (readyHere && mesh.visible) { mesh.visible = false; kick(); }
+      else if (!readyHere && !mesh.visible && readyCount === 0) { mesh.visible = true; kick(); }
+    }
+    if (changed || force) { pump(); if (changed) renderInfo(); }
+  }
+
+  function frame(dt) {
+    if (!streaming()) return;
+    // smooth fade-in of newly streamed chunks
+    let anyFade = false;
+    for (const ch of chunks.values()) {
+      if (ch.state === 'ready' && ch.mesh && ch.opacity < 1) {
+        ch.opacity = Math.min(1, ch.opacity + Math.min(dt, 0.05) * 3.6);
+        ch.mesh.material.opacity = ch.opacity;
+        if (ch.opacity >= 1) { ch.mesh.material.transparent = false; ch.mesh.material.needsUpdate = true; }
+        else anyFade = true;
+      }
+    }
+    fading = anyFade;
+    const now = performance.now();
+    if (now - lastScan < 180) return;
+    const dtScan = Math.max(0.05, (now - lastScan) / 1000);
+    lastScan = now;
+    const f = focusEN();
+    if (f) {
+      if (isFinite(lastE)) {
+        const vx = (f[0] - lastE) / dtScan, vy = (f[1] - lastN) / dtScan;
+        velE = velE * 0.65 + vx * 0.35; velN = velN * 0.65 + vy * 0.35;
+      }
+      lastE = f[0]; lastN = f[1];
+    }
+    scanGrid(false);
+  }
+
+  function chunkSampleH(ch, E, N) {
+    const fc = (E - ch.x0) / ch.cell + 1, fr = (ch.y0 + ch.size - N) / ch.cell + 1;
+    const c = Math.floor(fc), r = Math.floor(fr);
+    if (c < 0 || r < 0 || c >= ch.nx - 1 || r >= ch.ny - 1) return NaN;
+    const tx = fc - c, ty = fr - r, H = ch.H, i = r * ch.nx + c;
+    const a = H[i], b = H[i + 1], d = H[i + ch.nx], e = H[i + ch.nx + 1];
+    if (a !== a || b !== b || d !== d || e !== e) return H[Math.round(fr) * ch.nx + Math.round(fc)];
+    return (a * (1 - tx) + b * tx) * (1 - ty) + (d * (1 - tx) + e * tx) * ty;
+  }
+
+  function heightAtChunk(E, N) {
+    const ch = chunks.get(`${Math.floor(E / S)},${Math.floor(N / S)}`);
+    if (!ch || ch.state !== 'ready') return NaN;
+    return chunkSampleH(ch, E, N);
+  }
+
+  function cellValChunk(field, E, N) {
+    const ch = chunks.get(`${Math.floor(E / S)},${Math.floor(N / S)}`);
+    if (!ch || ch.state !== 'ready') return NaN;
+    const arr = ch[field]; if (!arr) return NaN;
+    const c = Math.max(0, Math.min(ch.nx - 1, Math.round((E - ch.x0) / ch.cell + 1)));
+    const r = Math.max(0, Math.min(ch.ny - 1, Math.round((ch.y0 + ch.size - N) / ch.cell + 1)));
+    return arr[r * ch.nx + c];
+  }
+
+  async function ensureFixedAreaCentered() {
+    if (!T || !T.auto || !INDEX || recentring || loading) return;
+    const f = focusEN(); if (!f) return;
+    const [E, N] = f;
+    const padX = (T.x1 - T.x0) * 0.2, padY = (T.y1 - T.y0) * 0.2;
+    const inside = E > T.x0 + padX && E < T.x1 - padX && N > T.y0 + padY && N < T.y1 - padY;
+    if (inside || !covered(E, N)) return;
+    recentring = true;
+    try { await AUTO.recentre(E, N); } finally { recentring = false; }
+  }
+
+  function syncLock(announce) {
+    const r = lockReason(), locked = !!r;
+    updateNote();
+    if (enabled && locked) {
+      if (!wasLocked) {
+        wasLocked = true;
+        const hadChunks = readyCount > 0;
+        clearChunks(true);
+        if (announce) toast(`Streaming paused for ${r} (fixed area)`, 2400);
+        if (hadChunks) ensureFixedAreaCentered();
+      }
+      renderInfo();
+      return true;
+    }
+    if (wasLocked && !locked) {
+      wasLocked = false;
+      if (enabled && streaming()) {
+        onTerrainLoaded();
+        if (announce) toast('Streaming terrain resumed', 1600);
+      }
+      renderInfo();
+    }
+    return false;
+  }
+
+  function onTerrainLoaded() {
+    updateNote();
+    clearChunks(true);
+    if (!streaming()) return;
+    anchorT = T;
+    gZmin = T.zmin; gZmax = T.zmax;
+    pickCellAndStep();
+    lastE = NaN; lastN = NaN; velE = 0; velN = 0; lastScan = 0;
+    group.scale.y = vex;
+    group.visible = true;
+    scanGrid(true);
+    renderInfo();
+  }
+
+  function setEnabled(v) {
+    enabled = !!v;
+    if (sel) sel.value = enabled ? '1' : '0';
+    try { localStorage.setItem('sw.streamMode', enabled ? '1' : '0'); } catch (e) {}
+    updateNote();
+    if (!enabled) {
+      wasLocked = false;
+      const hadChunks = readyCount > 0;
+      clearChunks(true);
+      if (hadChunks) ensureFixedAreaCentered();
+      renderInfo();
+      toast('Streaming terrain off (fixed area)', 1500);
+      return;
+    }
+    if (isLocked()) {
+      wasLocked = true;
+      toast(`Streaming enabled — paused while ${lockReason()} is active`, 2400);
+      renderInfo();
+      return;
+    }
+    if (T && T.auto && INDEX) {
+      onTerrainLoaded();
+      toast(`Streaming terrain on (${S} m chunks)`, 1800);
+    } else {
+      toast('Streaming terrain on (open a LiDAR folder to stream)', 2000);
+    }
+    renderInfo();
+  }
+
+  if (sel) sel.onchange = e => setEnabled(e.target.value === '1');
+  updateNote();
+
+  return {
+    group,
+    get enabled() { return enabled; },
+    get locked() { return isLocked(); },
+    get lockReason() { return lockReason(); },
+    get streaming() { return streaming(); },
+    get active() { return streaming() && readyCount > 0; },
+    get fading() { return fading; },
+    get stats() { return { ready: readyCount, total: [...chunks.values()].filter(c => c.state !== 'empty').length, size: S, cell, step }; },
+    setEnabled,
+    frame,
+    heightAt: heightAtChunk,
+    cellVal: cellValChunk,
+    onTerrainLoaded,
+    onColourChange(kind) {
+      if (syncLock(true)) return;
+      if (streaming() && readyCount > 0) {
+        for (const ch of chunks.values()) paintChunk(ch, kind);
+        kick();
+      }
+    },
+    recolorAll() {
+      if (!streaming() || readyCount === 0) return;
+      const kind = $('colour').value;
+      for (const ch of chunks.values()) paintChunk(ch, kind);
+      kick();
+    },
+    onDetail() { if (streaming()) onTerrainLoaded(); },
+    onVex() { group.scale.y = vex; },
+    onMPChange() { syncLock(false); },
+    syncCacheBudget(mb) { if (worker) worker.postMessage({ op: 'budget', mb }); },
+    clearCache() { clearChunks(true); if (worker) worker.postMessage({ op: 'clear' }); },
+    nudge(E, N) {
+      scanGrid(true);
+      const t = performance.now();
+      if (t - nudgeAt > 3000) { nudgeAt = t; toast('Streaming terrain ahead…', 1200); }
     },
   };
 })();
@@ -5355,6 +6138,7 @@ const MP = (() => {
     $('mpStart').classList.add('hidden'); $('mpLive').classList.remove('hidden');
     open();
     TOUCHUI.applyMode(mode);
+    if (typeof STREAM !== 'undefined') STREAM.onMPChange();
   }
   function open() {
     status('Connecting…');
@@ -5392,6 +6176,7 @@ const MP = (() => {
     stopFollow(); st.env = null; st.envSent = ''; st.followOn = false; document.body.classList.remove('mp-envlock');
     $('mpFollow').classList.remove('on'); $('mpFollow').innerHTML = SVGI.eye + '<span>Follow me</span>';
     if (!quiet) toast('Left the room', 1500);
+    if (typeof STREAM !== 'undefined') STREAM.onMPChange();
   }
   function status(t) { $('mpStat').innerHTML = t; }
 
@@ -6667,8 +7452,9 @@ function loop(now) {
   MYCREW.frame(dt); PINS.frame(); TAPE.frame(); WALKS.frame(dt); INSTR.frame(dt); MAP2D.frame(dt); SIM.frame(dt);
   if (T) { updateReadout(now || 0); updateCamMarker(now || 0); }
   TOD.frame(dt); WEATHER.frame(dt); SNOW.frame(dt); PHOTOS.frame(dt); WATER.frame(dt); MP.frame(now || 0);
+  if (typeof STREAM !== 'undefined') STREAM.frame(dt);
   const t = now || 0;
-  const animating = SIM.on || mode !== 'orbit' || PHOTOS.active || WATER.on || WEATHER.on || TOD.playing || MP.active || (t - PAD.lastUse < 1500);
+  const animating = SIM.on || mode !== 'orbit' || PHOTOS.active || WATER.on || WEATHER.on || TOD.playing || MP.active || (typeof STREAM !== 'undefined' && STREAM.fading) || (t - PAD.lastUse < 1500);
   if (!(animating || dirty > 0 || t - lastInput < 1500 || t - lastDraw > 1000)) return;
   if (dirty > 0) dirty--;
   lastDraw = t;
@@ -9284,15 +10070,17 @@ const START = (() => {
     const r = await la0(...args);
     if (walkNext && T) {
       walkNext = false;
-      const q = nearestGround(((T.x0 + T.x1) / 2) - T.cx, T.cy - (T.y0 + T.y1) / 2);
-      if (q) { toggleBig(false); setMode('walk', new THREE.Vector3(q[0], 0, q[1])); }
+      if (!document.body.classList.contains('lidarMap')) {
+        const q = nearestGround(((T.x0 + T.x1) / 2) - T.cx, T.cy - (T.y0 + T.y1) / 2);
+        if (q) { toggleBig(false); setMode('walk', new THREE.Vector3(q[0], 0, q[1])); }
+      }
     }
     return r;
   };
   return { open: false, leave() {} };
 })();
 
-window.__slopeWalk = { DCAM, TAPE, CHG, SIM, LMAP, tilesIn: (...a) => tilesIn(...a), SNOW, WALKS, INSTR, MAP2D, applyColour: k => applyColour(k), busy: m => busy(m), CREW, TOW, MYCREW, PINS, ME, get truckModel() { return truckModel; }, get heliModel() { return heliModel; }, get driveKind() { return driveKind; }, orbit, PHOTOS, MP, AREA, JUMP, TP, get mode() { return mode; }, get truck() { return truck; }, get heli() { return heli; }, HELI, stepHeli, TRK, stepTruck, spawnTruck, groundY: (x, z) => groundY(x, z), setMode, renderer, pick, scene, cam: camera, parseGo, contourGroup, heightAt, get mesh() { return mesh; }, get T() { return T; }, get SITES() { return SITES; }, get INDEX() { return INDEX; }, indexEntries, goSite, loadArea, loadKmz };
+window.__slopeWalk = { DCAM, TAPE, CHG, SIM, LMAP, STREAM, tilesIn: (...a) => tilesIn(...a), SNOW, WALKS, INSTR, MAP2D, applyColour: k => applyColour(k), busy: m => busy(m), CREW, TOW, MYCREW, PINS, ME, get truckModel() { return truckModel; }, get heliModel() { return heliModel; }, get driveKind() { return driveKind; }, orbit, PHOTOS, MP, AREA, JUMP, TP, get mode() { return mode; }, get truck() { return truck; }, get heli() { return heli; }, HELI, stepHeli, TRK, stepTruck, spawnTruck, groundY: (x, z) => groundY(x, z), setMode, renderer, pick, scene, cam: camera, parseGo, contourGroup, heightAt, get mesh() { return mesh; }, get T() { return T; }, get SITES() { return SITES; }, get INDEX() { return INDEX; }, indexEntries, goSite, loadArea, loadKmz };
 </script>
 </body>
 </html>
