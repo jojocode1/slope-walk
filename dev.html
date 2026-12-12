@@ -3722,7 +3722,8 @@ const plain = list => mergeGeometries(list.map(([w, h, d, x, y, z]) => new THREE
 function strap(A, B, w, t, hex) { const L = A.distanceTo(B); return paintGeo(new THREE.BoxGeometry(w, t, L).applyMatrix4(new THREE.Matrix4().lookAt(A, B, new THREE.Vector3(0, 0, 1))).translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2), hex); }
 const bodyMat = new THREE.MeshLambertMaterial({ vertexColors: true }), bodyMatI = bodyMat.clone();   // bodyMatI: instanced meshes (own program)
 const screenMat = new THREE.MeshBasicMaterial({ color: '#9fdcff' });
-const geoCache = new Map(), cached = (k, f) => { if (!geoCache.has(k)) geoCache.set(k, f()); return geoCache.get(k); };
+const SHARED = new WeakSet([bodyMat, bodyMatI, screenMat]);
+const geoCache = new Map(), cached = (k, f) => { if (!geoCache.has(k)) { const v = f(); if (v && typeof v === 'object') { SHARED.add(v); if (v.map) SHARED.add(v.map); } geoCache.set(k, v); } return geoCache.get(k); };
 function rng(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const HIP = 0.78, SEAT_DROP = 0.72, GESTURES = ['wave', 'point', 'thumbs', 'shrug', 'clap', 'laugh', 'look'];
 const sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
@@ -3917,6 +3918,7 @@ function makeCharacter({ hat = HATS[0], seed = 1, variety = false, body: kind = 
 const glassMat = new THREE.MeshLambertMaterial({ color: '#a9cfe0', transparent: true, opacity: .3, depthWrite: false });
 const lampMat = new THREE.MeshBasicMaterial({ color: '#fff3cf' }), redMat = new THREE.MeshBasicMaterial({ color: '#d8261d' }), amberMat = new THREE.MeshBasicMaterial({ color: '#ffb020' });
 const greenMat = new THREE.MeshBasicMaterial({ color: '#2aff6a' }), scrMat = new THREE.MeshBasicMaterial({ color: '#59c8ff' });
+[glassMat, lampMat, redMat, amberMat, greenMat, scrMat].forEach(m => SHARED.add(m));
 const mesh = (g, m = bodyMat, shadow = true) => { const o = new THREE.Mesh(g, m); o.castShadow = shadow; o.receiveShadow = true; return o; };
 function paintable(list, paintMat) {
   const g = new THREE.Group(), body = list.filter(b => b[6] !== 'P'), paint = list.filter(b => b[6] === 'P');
@@ -3924,8 +3926,21 @@ function paintable(list, paintMat) {
 }
 const lit = (m, list) => mesh(plain(list), m, false);
 const TRK_D = { cgH: .9, wheelR: .42, wheelbase: 3.7, track: 1.75 }, HELI_D = { skidH: 1.35, rotorR: 5.1 }, ARGO_D = { cgH: .6, wheelR: .28, half: 1.1, track: 1.44 };
+function disposeObj(root) {
+  const seen = new Set();
+  root.traverse(o => {
+    if (o.geometry && !SHARED.has(o.geometry) && !seen.has(o.geometry)) { seen.add(o.geometry); o.geometry.dispose(); }
+    const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+    for (const m of mats) {
+      if (!m || SHARED.has(m) || seen.has(m)) continue;
+      seen.add(m);
+      if (m.map && m.map.isCanvasTexture && !SHARED.has(m.map) && !seen.has(m.map)) { seen.add(m.map); m.map.dispose(); }
+      m.dispose();
+    }
+  });
+}
 function vehicle(root, groundY, seats, doors, paintMat, parts, update) {
-  return { root, groundY, seats, doors, parts, update, setPaint: c => paintMat.color.set(c), get paint() { return '#' + paintMat.color.getHexString(); }, paintMat };
+  return { root, groundY, seats, doors, parts, update, dispose() { disposeObj(root); }, setPaint: c => paintMat.color.set(c), get paint() { return '#' + paintMat.color.getHexString(); }, paintMat };
 }
 function makeTruck({ paint = '#f1f2ee', stripe = '#3aa0e0' } = {}) {
   const root = new THREE.Group(), g = new THREE.Group(); g.position.y = -TRK_D.cgH; root.add(g);
@@ -4054,25 +4069,38 @@ function makeTruck({ paint = '#f1f2ee', stripe = '#3aa0e0' } = {}) {
   mirRight.position.set(1.14, 1.75, -.993); g.add(mirRight);
   const backCam = new THREE.Mesh(cached('truckScrG3', () => new THREE.PlaneGeometry(.33, .19)), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
   backCam.position.set(0, 1.45, -.952); backCam.rotation.x = -.12; backCam.visible = false; g.add(backCam);
-  const backHud = new THREE.Mesh(cached('truckScrG3', () => new THREE.PlaneGeometry(.33, .19)), cached('trkBackHudM', () => {
-    const c = document.createElement('canvas'); c.width = 384; c.height = 224; const x = c.getContext('2d');
-    x.fillStyle = 'rgba(8,14,20,.65)'; x.fillRect(0, 0, 384, 26);
-    x.fillStyle = '#4fd1c5'; x.font = '700 13px monospace'; x.textAlign = 'left'; x.fillText('REAR / TRAILER CAM', 10, 18);
-    x.fillStyle = '#ffd27a'; x.textAlign = 'right'; x.fillText('B · TOGGLE', 374, 18);
-    const guide = (y0, y1, w0, w1, col) => {
-      x.strokeStyle = col; x.lineWidth = 3;
-      x.beginPath(); x.moveTo(192 - w0, y0); x.lineTo(192 - w1, y1); x.moveTo(192 + w0, y0); x.lineTo(192 + w1, y1); x.stroke();
-      x.lineWidth = 2; x.beginPath(); x.moveTo(192 - w1, y1); x.lineTo(192 - w1 + 22, y1); x.moveTo(192 + w1, y1); x.lineTo(192 + w1 - 22, y1); x.stroke();
-    };
-    guide(216, 178, 138, 114, 'rgba(255,90,58,.9)');
-    guide(174, 134, 111, 86, 'rgba(255,210,122,.85)');
-    guide(130, 88, 84, 60, 'rgba(79,209,197,.8)');
-    x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 1.5; x.setLineDash([5, 5]);
-    x.beginPath(); x.moveTo(192, 214); x.lineTo(192, 92); x.stroke();
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false });
-  }));
+  const bhc = document.createElement('canvas'); bhc.width = 384; bhc.height = 224; const bhg = bhc.getContext('2d');
+  const bhtex = new THREE.CanvasTexture(bhc); bhtex.colorSpace = THREE.SRGBColorSpace;
+  const backHud = new THREE.Mesh(cached('truckScrG3', () => new THREE.PlaneGeometry(.33, .19)), new THREE.MeshBasicMaterial({ map: bhtex, transparent: true, depthWrite: false, toneMapped: false }));
   backHud.position.set(0, 1.45, -.950); backHud.rotation.x = -.12; backHud.visible = false; g.add(backHud);
+  let lastBhKey = null;
+  function drawBackHud(rad) {
+    const key = rad && rad.active ? `${rad.freq}|${rad.station}|${rad.song}` : '';
+    if (key === lastBhKey) return;
+    lastBhKey = key;
+    bhg.clearRect(0, 0, 384, 224);
+    bhg.fillStyle = 'rgba(8,14,20,.68)'; bhg.fillRect(0, 0, 384, 26);
+    bhg.fillStyle = '#4fd1c5'; bhg.font = '700 13px monospace'; bhg.textAlign = 'left'; bhg.fillText('REAR / TRAILER CAM', 10, 18);
+    bhg.fillStyle = '#ffd27a'; bhg.textAlign = 'right'; bhg.fillText('B · TOGGLE', 374, 18);
+    const guide = (y0, y1, w0, w1, col) => {
+      bhg.strokeStyle = col; bhg.lineWidth = 3;
+      bhg.beginPath(); bhg.moveTo(192 - w0, y0); bhg.lineTo(192 - w1, y1); bhg.moveTo(192 + w0, y0); bhg.lineTo(192 + w1, y1); bhg.stroke();
+      bhg.lineWidth = 2; bhg.beginPath(); bhg.moveTo(192 - w1, y1); bhg.lineTo(192 - w1 + 22, y1); bhg.moveTo(192 + w1, y1); bhg.lineTo(192 + w1 - 22, y1); bhg.stroke();
+    };
+    guide(194, 162, 134, 110, 'rgba(255,90,58,.9)');
+    guide(158, 122, 107, 84, 'rgba(255,210,122,.85)');
+    guide(118, 82, 81, 58, 'rgba(79,209,197,.8)');
+    bhg.strokeStyle = 'rgba(255,255,255,.35)'; bhg.lineWidth = 1.5; bhg.setLineDash([5, 5]);
+    bhg.beginPath(); bhg.moveTo(192, 192); bhg.lineTo(192, 84); bhg.stroke(); bhg.setLineDash([]);
+    if (rad && rad.active) {
+      bhg.fillStyle = 'rgba(8,14,20,.78)'; bhg.fillRect(0, 198, 384, 26);
+      bhg.fillStyle = '#4fd1c5'; bhg.font = '700 11px monospace'; bhg.textAlign = 'left';
+      const txt = `♫ ${rad.freq || 'FM'} · ${rad.song || rad.station || ''}`;
+      bhg.fillText(txt.slice(0, 44), 8, 215);
+    }
+    bhtex.needsUpdate = true;
+  }
+  drawBackHud(null);
   const mirrors = { rear: mirRear, left: mirLeft, right: mirRight, back: backCam, backHud };
   function drawTruckDash(st) {
     const kmh = Math.abs(st.speed || 0) * 3.6, v = st.speed || 0, gear = Math.abs(v) < 0.25 ? 'P' : v < 0 ? 'R' : 'D';
@@ -4158,14 +4186,18 @@ function makeTruck({ paint = '#f1f2ee', stripe = '#3aa0e0' } = {}) {
   const barMat = new THREE.MeshBasicMaterial({ color: '#ffb020' }); g.add(lit(barMat, [-.42, -.14, .14, .42].map(x => [.24, .08, .2, x, 2.41, -.78])));
   const beacon = { mat: barMat, at: [-.42, -.14, .14, .42].map(x => [x, 2.45 - TRK_D.cgH, -.78]) };
   return vehicle(root, -TRK_D.cgH, seats, doors, paintMat, { steer, spin, swl, flag, beacon, glass, mirrors }, (dt, st = {}) => {
-    const { speed = 0, steer: a = 0, wheels = true, rain = false } = st;
+    const { speed = 0, steer: a = 0, wheels = true, rain = false, inCab = false } = st;
     t += dt; if (wheels) { roll -= speed * dt / TRK_D.wheelR; spin.forEach(s => { s.rotation.x = roll; }); steer[0].rotation.y = steer[1].rotation.y = -a * .47; }
     swl.rotation.z = a * 1.6;
     shifter.rotation.x = Math.abs(speed) < 0.25 ? -.22 : speed < 0 ? -.08 : .18;
     const wip = rain ? -1.38 + (Math.sin(t * 4.5) * .5 + .5) * 1.25 : -1.38;
     wiperL.rotation.z = wiperR.rotation.z = wip;
     flag.rotation.y = Math.sin(t * 3.3) * .3 + Math.min(.8, Math.abs(speed) * .05);
-    if ((dashT -= dt) <= 0) { dashT = 0.1; drawTruckDash(st); }
+    if (inCab && (dashT -= dt) <= 0) {
+      dashT = 0.1;
+      if (!backHud.visible) drawTruckDash(st);
+      else drawBackHud(st.radio);
+    }
   });
 }
 function makeHeli({ paint = '#d8453c', trim = '#f1f2ee' } = {}) {
@@ -4553,7 +4585,7 @@ function makeArgo({ paint = '#5c625f' } = {}) {
     const fwd = Math.max(-.18, Math.min(.18, -speed * .025));
     leverL.rotation.x = fwd + steer * .28; leverR.rotation.x = fwd - steer * .28;
     fl.rotation.y = Math.sin(t * 3.1) * .35 + Math.sin(t * 7.3) * .08; bea.visible = (t * 1.4) % 1 < .5;
-    if ((dashT -= dt) <= 0) { dashT = 0.12; drawArgoDash(st); }
+    if (st.inCab && (dashT -= dt) <= 0) { dashT = 0.12; drawArgoDash(st); }
   });
 }
 // ---------- tandem-axle deck trailer with an Argo strapped on (towed by the truck) ----------
@@ -4829,7 +4861,7 @@ scene.add(truckGroup);
 const wheelSteer = [], wheelSpin = [];
 let truckModel = null;
 function buildTruckModel(kind) {                         // voxel pickup or Argo; wheels sit in the body frame where the suspension poses them
-  if (truckModel) truckGroup.remove(truckModel.root);
+  if (truckModel) { truckGroup.remove(truckModel.root); if (truckModel.dispose) truckModel.dispose(); }
   setTrkParams(kind);
   truckModel = driveKind === 'argo' ? CREW.makeArgo({ paint: ME.paint.argo }) : CREW.makeTruck({ paint: ME.paint.truck });
   wheelSteer.length = 0; wheelSpin.length = 0;
@@ -4989,7 +5021,7 @@ function cycleDriveCam() {
   camera.near = DCAM.view === 'cab' ? 0.05 : 0.3; camera.updateProjectionMatrix();
   toast({ chase: 'Camera: chase', cab: 'Camera: driver', high: 'Camera: high chase' }[DCAM.view], 1200);
 }
-const CAB_EYE = new THREE.Vector3(), _cq = new THREE.Quaternion(), _ce = new THREE.Euler(0, 0, 0, 'YXZ');
+const CAB_EYE = new THREE.Vector3(), _cq = new THREE.Quaternion(), _cq2 = new THREE.Quaternion(), _ce = new THREE.Euler(0, 0, 0, 'YXZ');
 function driveCamera(s, h, snap) {
   if (DCAM.view === 'cab' && truckModel) {                         // driver's seat: eyes over the wheel; drag looks around the cab
     truckGroup.updateMatrixWorld();
@@ -5000,7 +5032,7 @@ function driveCamera(s, h, snap) {
     if (!htOn && performance.now() - DCAM.lastInput > 2500) { DCAM.yawOff *= Math.exp(-h * 2); DCAM.pitch += (0.06 - DCAM.pitch) * (1 - Math.exp(-h * 2)); }
     bodyQuat(s, _cq);
     _ce.set(-DCAM.pitch + (htOn ? HEADTRACK.pitch : 0), -DCAM.yawOff + (htOn ? HEADTRACK.yaw : 0), htOn ? HEADTRACK.roll : 0, 'YXZ');
-    camera.quaternion.copy(_cq).multiply(new THREE.Quaternion().setFromEuler(_ce));
+    camera.quaternion.copy(_cq).multiply(_cq2.setFromEuler(_ce));
     return;
   }
   // drift back behind the truck after ~1.5 s without camera input while moving
@@ -5447,7 +5479,7 @@ function heliCamera(s, h, snap) {
       if (htOn) {
         // Compose pilot head look directly on top of the 3D helicopter airframe quaternion so looking out left/right/chin windows stays locked to the cockpit
         _ce.set(-DCAM.pitch + HEADTRACK.pitch, -DCAM.yawOff + HEADTRACK.yaw, HEADTRACK.roll, 'YXZ');
-        camera.quaternion.copy(heliGroup.quaternion).multiply(new THREE.Quaternion().setFromEuler(_ce));
+        camera.quaternion.copy(heliGroup.quaternion).multiply(_cq2.setFromEuler(_ce));
       } else {
         te.set(s.pitch + s.gp - DCAM.pitch, -(s.yaw + DCAM.yawOff), -s.roll + s.gz, 'YXZ');
         camera.quaternion.setFromEuler(te);
@@ -6308,6 +6340,10 @@ STREAM = (() => {
     renderInfo();
   }
 
+  function killWorker() {
+    if (worker) { worker.terminate(); worker = null; }
+    if (wUrl) { URL.revokeObjectURL(wUrl); wUrl = null; }
+  }
   function setEnabled(v) {
     enabled = !!v;
     if (sel) sel.value = enabled ? '1' : '0';
@@ -6317,6 +6353,7 @@ STREAM = (() => {
       wasLocked = false;
       const hadChunks = readyCount > 0;
       clearChunks(true);
+      killWorker();
       if (hadChunks) ensureFixedAreaCentered();
       renderInfo();
       toast('Streaming terrain off (fixed area)', 1500);
@@ -6338,6 +6375,7 @@ STREAM = (() => {
   }
 
   if (sel) sel.onchange = e => setEnabled(e.target.value === '1');
+  addEventListener('pagehide', killWorker);
   updateNote();
 
   return {
@@ -8155,7 +8193,7 @@ const SNOW = (() => {
   // the two choices drive the (hidden) sliders, so sharing in a room and saving keep working unchanged
   const segSync = () => { for (const g of document.querySelectorAll('.snSeg')) { const v = +$(g.dataset.for).value, bs = [...g.children]; let best = bs[0]; for (const b of bs) if (Math.abs(+b.dataset.v - v) < Math.abs(+best.dataset.v - v)) best = b; bs.forEach(b => b.classList.toggle('on', b === best)); } };
   for (const g of document.querySelectorAll('.snSeg')) g.onclick = e => { const b = e.target.closest('button'); if (!b) return; b.blur(); const inp = $(g.dataset.for); inp.value = b.dataset.v; inp.dispatchEvent(new Event('input')); segSync(); };
-  setInterval(segSync, 1000); segSync();
+  setInterval(() => { if (!document.hidden) segSync(); }, 1000); segSync();
   $('snowFall').oninput = e => { f = +e.target.value / 100; $('snowFallV').textContent = label(f); pts.visible = on && f > 0.02; TOD.reapply(); kick(); };
   $('snowCover').oninput = e => { cover = +e.target.value / 100; $('snowCoverV').textContent = Math.round(cover * 100) + '%'; kick(); };
   return {
@@ -8327,7 +8365,7 @@ const BUSYCV = (() => {
 (() => { const f = el => { const lo = +el.min || 0, hi = +el.max || 100; el.style.setProperty('--fill', ((+el.value - lo) / (hi - lo || 1) * 100) + '%'); };
   document.querySelectorAll('input[type=range]').forEach(f); addEventListener('input', e => { if (e.target.type === 'range') f(e.target); }, true);
   new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.querySelectorAll) n.querySelectorAll('input[type=range]').forEach(f); }).observe(document.body, { childList: true, subtree: true });
-  setInterval(() => document.querySelectorAll('input[type=range]').forEach(f), 1000);   // values set from code (multiplayer, presets)
+  setInterval(() => { if (!document.hidden) document.querySelectorAll('input[type=range]').forEach(f); }, 1000);   // values set from code (multiplayer, presets)
 })();
 const LAYOUT = (() => {
   const body = document.body, h = (tag, attrs = {}, html = '') => { const e = document.createElement(tag); for (const k in attrs) e.setAttribute(k, attrs[k]); e.innerHTML = html; return e; };
@@ -8358,7 +8396,7 @@ const LAYOUT = (() => {
   vehs.forEach(b => b.addEventListener('click', () => setTimeout(vClose, 0)));
   addEventListener('pointerdown', e => { if (!vm.classList.contains('hidden') && !e.target.closest('#vmenu,.vbtn')) vClose(); });
   const vUpd = () => { const on = mode === 'drive' || mode === 'heli'; vb.classList.toggle('on', on); vb.style.background = ''; vb.style.color = ''; vb.textContent = (on ? (mode === 'heli' ? 'Heli' : driveKind === 'argo' ? 'Argo' : 'Truck') : 'Vehicle') + ' ▾'; vehs.forEach(b => b.classList.toggle('on', b.dataset.mode === mode && (!b.dataset.veh || b.dataset.veh === driveKind))); };
-  setTimeout(vUpd, 0); setInterval(vUpd, 500);
+  setTimeout(vUpd, 0); setInterval(() => { if (!document.hidden) vUpd(); }, 500);
   const bV = btn('tView', 'view', 'View');
   const bW = btn('tWx', 'rain', 'Weather', 'Water, rain and time of day');
   const bS = btn('tSites', 'pin', 'Sites');
@@ -8617,7 +8655,7 @@ const LAYOUT = (() => {
     lidTools.querySelector('#lid3d').classList.toggle('hidden', !T);
   }
   addEventListener('click', e => { const b = e.target.closest('.mswitch button'); if (!b || b.disabled) return; b.blur(); openMap(b.dataset.k); });
-  setInterval(sw, 600);
+  setInterval(() => { if (!document.hidden) sw(); }, 600);
   addEventListener('keydown', e => {
     if (e.key === 'Escape' && body.classList.contains('bigmap') && !e.target.closest('input')) {
       if (typeof CHG !== 'undefined' && CHG.armed) { CHG.arm(false); return; }
@@ -8840,7 +8878,7 @@ const TOW = (() => {
   function finishLoad() {
     anim = null; T_.hideActive = false;
     const P = park; park = null;
-    if (P) scene.remove(P.tm.root);
+    if (P) { scene.remove(P.tm.root); if (P.tm.dispose) P.tm.dispose(); }
     if (tr && tr.argo) { tr.argo.root.visible = true; tr.cargoAt(0); tr.setRamp(0); }
     if (!P || P.T !== T) return;
     MYCREW.setVehicle('truck', true);
@@ -8903,7 +8941,7 @@ const TOW = (() => {
   }
   const T_ = { frame, jacked: false, hideActive: false, get parkTruck() { return park && park.tm; }, rampDist, get armed() { return park && park.armed; }, unload, loadArgo: load, finishLoad, get busy() { return !!anim; }, get parked() { return !!park; },
     load: () => (on() && !park ? 1700 : 0), reset() { st = null; }, setArgoPaint(c) { if (tr && tr.argo) tr.argo.setPaint(c); }, get trailer() { return tr; }, get state() { return st; },
-    set(v) { ME.tow = !!v; saveMe(); st = null; if (!v && park) { const P = park; park = null; scene.remove(P.tm.root); if (tr && tr.argo) { tr.argo.root.visible = true; tr.cargoAt(0); tr.setRamp(0); } } if (mode === 'drive') towCam(); MP.force?.(); kick(); } };
+    set(v) { ME.tow = !!v; saveMe(); st = null; if (!v && park) { const P = park; park = null; scene.remove(P.tm.root); if (P.tm.dispose) P.tm.dispose(); if (tr && tr.argo) { tr.argo.root.visible = true; tr.cargoAt(0); tr.setRamp(0); } } if (mode === 'drive') towCam(); MP.force?.(); kick(); } };
   return T_;
 })();
 
@@ -8935,7 +8973,7 @@ const MYCREW = (() => {
       E: truck && T ? truck.pos.x + T.cx : 0, N: truck && T ? T.cy - truck.pos.z : 0,
       alt: truck && T ? (truck.pos.y - TRK.cgH) + T.z0 : 0,
       towing: !!(ME.tow && driveKind === 'truck' && !TOW.parked), rain: CREWENV.rain,
-      radio: RADIO ? RADIO.info : null, wheels: false,
+      radio: RADIO ? RADIO.info : null, inCab: mode === 'drive' && DCAM.view === 'cab', wheels: false,
     });
     const v = mode === 'drive' && truck && truckGroup.visible ? truckModel : mode === 'heli' && heli && heliGroup.visible ? heliModel : null;
     const key = ME.b + hat();
@@ -9033,7 +9071,7 @@ const MYCREW = (() => {
   // ---- heli panel: refresh the glass cockpit ~10× a second while flying ----
   let panT = 0;
   function heliPanel(dt) {
-    if (mode !== 'heli' || !heli || !heliModel || (panT -= dt) > 0) return; panT = 0.1;
+    if (mode !== 'heli' || !heli || !heliModel || (HCAM.view !== 'cockpit' && HCAM.view !== 'pilot') || (panT -= dt) > 0) return; panT = 0.1;
     const s = heli, kt = Math.hypot(s.vel.x, s.vel.z) * 1.944, g = groundY(s.pos.x, s.pos.z), alt = s.pos.y - HELI.skidH;
     heliModel.parts.panel.draw({ pitch: s.pitch, roll: s.roll, kt, alt: alt + T.z0, agl: isFinite(g) ? alt - g : 0, hdg: s.yaw * 180 / Math.PI, vs: s.vel.y,
       nr: Math.round(s.rpm * 100), rpm: s.rpm, landed: s.landed, slope: s.skidSlope, tq: Math.min(110, 18 + kt * 0.45 + Math.max(0, s.vel.y) * 6), E: s.pos.x + T.cx, N: T.cy - s.pos.z });
@@ -11311,7 +11349,7 @@ BOX2D = (() => {
   bar.onclick = e => { const b = e.target.closest('button'); if (b) { b.blur(); show(b.dataset.t); } };
   show(tabs.some(t => t[0] === cur) ? cur : 'sitesSec');
   const cnt = { sitesSec: () => SITES.length, pinsSec: () => PINS.list.length, instrSec: () => INSTR.stations.length, walksSec: () => WALKS.list.length };
-  setInterval(() => { for (const [id] of tabs) { const n = cnt[id](); $('n_' + id).textContent = n ? n : ''; } }, 800);
+  setInterval(() => { if (document.hidden) return; for (const [id] of tabs) { const n = cnt[id](); $('n_' + id).textContent = n ? n : ''; } }, 800);
   $('pinBtn').addEventListener('click', () => show('pinsSec'));        // dropping a pin: the Pins tab is the one you'll want next
 })();
 
@@ -11577,7 +11615,10 @@ HEADTRACK = (() => {
   if (iy) iy.onchange = e => { cfg.invY = e.target.checked; save(); recomputeTarget(); };
   if (ip) ip.onchange = e => { cfg.invP = e.target.checked; save(); recomputeTarget(); };
   if (ir) ir.onchange = e => { cfg.invR = e.target.checked; save(); recomputeTarget(); };
-  addEventListener('pagehide', () => { if (camStream) stopWebcam(); });
+  addEventListener('pagehide', () => {
+    if (camStream) stopWebcam();
+    if (camLandmarker) { try { camLandmarker.close(); } catch (e) {} camLandmarker = null; }
+  });
 
   syncUI();
 
@@ -11720,6 +11761,10 @@ MIRRORS = (() => {
       toast(bellyMode === 'on' ? 'MFD: Belly landing camera (B)' : 'MFD: Moving map (B)', 1600);
     }
   }
+  addEventListener('pagehide', () => {
+    for (const rt of [rtRear, rtMirL, rtMirR, rtBack, rtBelly]) if (rt) try { rt.dispose(); } catch (e) {}
+    rtRear = rtMirL = rtMirR = rtBack = rtBelly = null; boundTruck = boundHeli = null;
+  });
   return { render, toggle, get backMode() { return backMode; }, get bellyMode() { return bellyMode; } };
 })();
 
@@ -11745,7 +11790,7 @@ SLING = (() => {
   let curKind = 'none', loadMesh = null, topOff = 1.90, halfH = 0.05;
   let hooked = true, placedT = null;
   const pos = new THREE.Vector3(), vel = new THREE.Vector3(), H = new THREE.Vector3(), Ltop = new THREE.Vector3();
-  const dir = new THREE.Vector3(), mid = new THREE.Vector3(), UP_V = new THREE.Vector3(0, 1, 0), tmpQ = new THREE.Quaternion();
+  const dir = new THREE.Vector3(), mid = new THREE.Vector3(), UP_V = new THREE.Vector3(0, 1, 0), tmpQ = new THREE.Quaternion(), tmpQ2 = new THREE.Quaternion();
   let yaw = 0, loadAgl = 0;
 
   function makeBridle(rx, rz, y0, yTop) {
@@ -11764,8 +11809,8 @@ SLING = (() => {
   }
 
   function buildLoad(kind) {
-    if (loadMesh) { root.remove(loadMesh); loadMesh = null; }
     if (kind !== 'cargo') { root.visible = cable.visible = hookDot.visible = false; return; }
+    if (loadMesh) return;                                                                         // reuse cached cargo net mesh (zero leak on toggle)
     const g = new THREE.Group();
     // Geotech cargo net: Pelican cases, water jerrycan, silver drill rods, survey tripod in orange webbing
     g.add(new THREE.Mesh(CREW.vox([
@@ -11901,7 +11946,7 @@ SLING = (() => {
       Ltop.set(pos.x, pos.y + topOff, pos.z);
       dir.copy(H).sub(Ltop).normalize();
       tmpQ.setFromUnitVectors(UP_V, dir);
-      root.quaternion.copy(tmpQ).multiply(new THREE.Quaternion().setFromAxisAngle(UP_V, -yaw));
+      root.quaternion.copy(tmpQ).multiply(tmpQ2.setFromAxisAngle(UP_V, -yaw));
     } else {
       root.quaternion.setFromAxisAngle(UP_V, -yaw);
     }
@@ -12173,7 +12218,12 @@ RADIO = (() => {
       tune(localTracks[0].name, localTracks[0].url, -2, false, 'MP3');
     };
   }
-  addEventListener('pagehide', () => stop(false));
+  addEventListener('pagehide', () => {
+    stop(false);
+    for (const t of localTracks) try { URL.revokeObjectURL(t.url); } catch (e) {}
+    localTracks = [];
+    if (actx) { try { actx.close(); } catch (e) {} actx = null; }
+  });
   updateUI();
 
   return {
