@@ -893,18 +893,27 @@
     <select id="streamMode" autocomplete="off"><option value="0" selected>Off (fixed area)</option><option value="1">On (explore)</option></select>
   </div>
   <div id="streamNote" class="stat hidden" style="margin:-2px 0 4px 2px;font-size:11px;color:#ffd27a"></div>
-  <div class="group" id="htGrp" title="Sony WH-1000XM5 head tracking via tools/start-headtrack.cmd (ws://127.0.0.1:4244). Works in Walk, Fly, Truck/Argo Cab, and Heli Cockpit. Press H to recenter.">
+  <div class="group" id="htGrp" title="VR-like head tracking for Walk, Fly, Truck/Argo Cab, and Heli Cockpit. Webcam works on any PC with zero installs. Press H to recenter.">
     <label>Head tracking</label>
-    <select id="htMode" autocomplete="off"><option value="0" selected>Off</option><option value="1">On (Sony XM5)</option></select>
+    <select id="htMode" autocomplete="off">
+      <option value="off" selected>Off</option>
+      <option value="webcam">Webcam (any PC)</option>
+      <option value="webhid">Sony XM5 (WebHID)</option>
+      <option value="bridge">Sony XM5 (Bridge)</option>
+    </select>
   </div>
   <div id="htBox" class="hidden" style="margin:2px 0 6px;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);font-size:11.5px">
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px">
-      <span id="htStat" class="k">Disconnected</span>
-      <button type="button" id="htRecenter" style="padding:2px 8px;font-size:11px" title="Zero current head position (H)">Recenter (H)</button>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px;flex-wrap:wrap">
+      <span id="htStat" class="k">Off</span>
+      <div style="display:flex;gap:4px">
+        <button type="button" id="htAct" class="hidden" style="padding:2px 8px;font-size:11px">Connect</button>
+        <button type="button" id="htRecenter" style="padding:2px 8px;font-size:11px" title="Zero current head position (H)">Recenter (H)</button>
+      </div>
     </div>
-    <div id="htRead" class="k" style="font-variant-numeric:tabular-nums;margin-bottom:5px">Start tools/start-headtrack.cmd on your PC</div>
+    <div id="htRead" class="k" style="font-variant-numeric:tabular-nums;margin-bottom:5px"></div>
     <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin:3px 0"><span class="k">Sensitivity</span><input type="range" id="htGain" min="0.8" max="3" step="0.1" value="1.8" style="width:92px"><span id="htGainV" style="width:32px;text-align:right">1.8×</span></div>
     <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin:3px 0"><span class="k">Roll</span><input type="range" id="htRoll" min="0" max="100" step="5" value="30" style="width:92px"><span id="htRollV" style="width:32px;text-align:right">30%</span></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin:3px 0"><span class="k">Deadzone</span><input type="range" id="htDead" min="0" max="5" step="0.5" value="1.5" style="width:92px"><span id="htDeadV" style="width:32px;text-align:right">1.5°</span></div>
     <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin:3px 0"><span class="k">Smooth</span><input type="range" id="htSmooth" min="0" max="90" step="5" value="40" style="width:92px"><span id="htSmoothV" style="width:32px;text-align:right">40%</span></div>
     <div style="display:flex;gap:10px;margin-top:4px;font-size:11px" class="k">
       <label style="display:inline-flex;align-items:center;gap:4px"><input type="checkbox" id="htInvY">Inv yaw</label>
@@ -10750,36 +10759,51 @@ const START = (() => {
 })();
 
 // ======================================================================
-//  HEADTRACK: Sony WH-1000XM5 head tracking via local WebSocket bridge (tools/start-headtrack.cmd)
-//  Connects to ws://127.0.0.1:4244 (forwarded from sony-head-tracker.exe UDP 127.0.0.1:4243).
-//  Applies smooth 3-DOF head orientation in Walk, Fly, Truck/Argo Cab, and Heli Cockpit. Press H to recenter.
+//  HEADTRACK: Unified 3-DOF VR-like head tracking for Walk, Fly, Truck/Argo Cab, and Heli Cockpit.
+//  Supports three backends sharing one smooth pipeline (H to recenter):
+//    1. 'webcam' — On-device MediaPipe Face Landmarker (zero installs, works on any PC/laptop; video stays local)
+//    2. 'webhid' — Direct browser WebHID for Sony WH-1000XM5 / Android Head Tracker (usagePage 0x20, usage 0xE1)
+//    3. 'bridge' — Local WebSocket bridge (ws://127.0.0.1:4244 from sony-head-tracker.exe / OpenTrack UDP 4243)
 // ======================================================================
 HEADTRACK = (() => {
   const WS_URL = Q.get('ht') || 'ws://127.0.0.1:4244';
-  const DEF = { enabled: false, gain: 1.8, roll: 30, smooth: 40, invY: false, invP: false, invR: false };
+  const DEF = { source: 'off', gain: 1.8, roll: 30, dead: 1.5, smooth: 40, invY: false, invP: false, invR: false };
   let cfg = { ...DEF };
-  try { cfg = Object.assign({}, DEF, JSON.parse(localStorage.getItem('sw.ht') || '{}')); } catch (e) {}
+  try {
+    const raw = JSON.parse(localStorage.getItem('sw.ht') || '{}');
+    if (raw && !raw.source && raw.enabled) raw.source = 'bridge';
+    cfg = Object.assign({}, DEF, raw);
+    if (!['off', 'webcam', 'webhid', 'bridge'].includes(cfg.source)) cfg.source = 'off';
+  } catch (e) {}
   const save = () => { try { localStorage.setItem('sw.ht', JSON.stringify(cfg)); } catch (e) {} };
 
-  let ws = null, retryT = 0, connected = false, lastPkt = 0, device = '', hz = 0;
+  let connected = false, lastPkt = 0, device = '', hz = 0, errMsg = '', pktTimes = [];
   let hasRaw = false, rawY = 0, rawP = 0, rawR = 0;
   let zeroed = false, zeroY = 0, zeroP = 0, zeroR = 0;
   let tgtY = 0, tgtP = 0, tgtR = 0, curY = 0, curP = 0, curR = 0;
   let lastUI = 0;
 
+  // Backend handles
+  let ws = null, retryT = 0;                                       // bridge
+  let hidDev = null, hidField = null, hidReportId = null;          // webhid
+  let camStream = null, camVid = null, camLandmarker = null, camLoading = false, camLastT = -1, camLastMs = 0;  // webcam
+  const camMat = new THREE.Matrix4(), camPos = new THREE.Vector3(), camQuat = new THREE.Quaternion(), camScale = new THREE.Vector3(), camEul = new THREE.Euler(0, 0, 0, 'YXZ');
+
   const savedQ = new THREE.Quaternion(), tmpQ = new THREE.Quaternion(), tmpE = new THREE.Euler(0, 0, 0, 'YXZ');
   const wrapDeg = a => { a = ((a + 180) % 360 + 360) % 360 - 180; return a; };
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const applyDead = (v, dz) => Math.abs(v) <= dz ? 0 : Math.sign(v) * (Math.abs(v) - dz);
 
-  const sel = $('htMode'), box = $('htBox'), stat = $('htStat'), read = $('htRead');
-  const gIn = $('htGain'), gV = $('htGainV'), rIn = $('htRoll'), rV = $('htRollV'), sIn = $('htSmooth'), sV = $('htSmoothV');
+  const sel = $('htMode'), box = $('htBox'), stat = $('htStat'), read = $('htRead'), actB = $('htAct');
+  const gIn = $('htGain'), gV = $('htGainV'), rIn = $('htRoll'), rV = $('htRollV'), dIn = $('htDead'), dV = $('htDeadV'), sIn = $('htSmooth'), sV = $('htSmoothV');
   const iy = $('htInvY'), ip = $('htInvP'), ir = $('htInvR');
 
   function syncUI() {
-    if (sel) sel.value = cfg.enabled ? '1' : '0';
-    if (box) box.classList.toggle('hidden', !cfg.enabled);
+    if (sel) sel.value = cfg.source;
+    if (box) box.classList.toggle('hidden', cfg.source === 'off');
     if (gIn) { gIn.value = String(cfg.gain); gV.textContent = cfg.gain.toFixed(1) + '×'; }
     if (rIn) { rIn.value = String(cfg.roll); rV.textContent = cfg.roll + '%'; }
+    if (dIn) { dIn.value = String(cfg.dead); dV.textContent = cfg.dead.toFixed(1) + '°'; }
     if (sIn) { sIn.value = String(cfg.smooth); sV.textContent = cfg.smooth + '%'; }
     if (iy) iy.checked = !!cfg.invY;
     if (ip) ip.checked = !!cfg.invP;
@@ -10790,11 +10814,32 @@ HEADTRACK = (() => {
   function updateStatus() {
     if (!stat || !read) return;
     const live = isStreaming();
-    if (!cfg.enabled) { stat.textContent = 'Off'; stat.style.color = ''; return; }
+    if (actB) {
+      const showAct = (cfg.source === 'webhid' && !hidDev) || (cfg.source === 'webcam' && !camStream && !camLoading);
+      actB.classList.toggle('hidden', !showAct);
+      actB.textContent = cfg.source === 'webhid' ? 'Connect XM5' : 'Start webcam';
+    }
+    if (cfg.source === 'off') { stat.textContent = 'Off'; stat.style.color = ''; read.textContent = ''; return; }
     if (live) {
-      stat.textContent = `${device || 'Headset'} · ${hz ? Math.round(hz) + ' Hz' : 'live'}`;
+      stat.textContent = `${device || 'Tracking'} · ${hz ? Math.round(hz) + ' Hz' : 'live'}`;
       stat.style.color = '#4fd1c5';
       read.textContent = `Yaw ${(curY * 180 / Math.PI).toFixed(1)}° · Pitch ${(curP * 180 / Math.PI).toFixed(1)}° · Roll ${(curR * 180 / Math.PI).toFixed(1)}°`;
+      return;
+    }
+    if (errMsg) {
+      stat.textContent = 'Unavailable';
+      stat.style.color = '#ff9f6b';
+      read.textContent = errMsg;
+      return;
+    }
+    if (cfg.source === 'webcam') {
+      stat.textContent = camLoading ? 'Loading on-device face model…' : (camStream ? 'Looking for face…' : 'Webcam paused');
+      stat.style.color = '#ffd27a';
+      read.textContent = camStream ? 'Center your face in view · video stays on your PC' : 'Click Start webcam (100% on-device, never uploaded)';
+    } else if (cfg.source === 'webhid') {
+      stat.textContent = hidDev ? `${device || 'XM5'} connected · waiting for data…` : 'Click Connect XM5';
+      stat.style.color = '#ffd27a';
+      read.textContent = hidDev ? 'Keep headset awake & moving; press H to center' : 'Chrome/Edge only · if Windows blocks HID, try Webcam or Bridge';
     } else if (connected) {
       stat.textContent = 'Bridge connected · waiting for headset…';
       stat.style.color = '#ffd27a';
@@ -10806,46 +10851,254 @@ HEADTRACK = (() => {
     }
   }
 
-  function isStreaming() { return cfg.enabled && connected && (performance.now() - lastPkt < 2000); }
+  function isStreaming() { return cfg.source !== 'off' && connected && (performance.now() - lastPkt < 2000); }
 
-  function disconnect() {
+  function pushSample(yawDeg, pitchDeg, rollDeg, devName, reportedHz) {
+    rawY = yawDeg; rawP = pitchDeg; rawR = rollDeg;
+    hasRaw = true;
+    if (!zeroed) { zeroY = rawY; zeroP = rawP; zeroR = rawR; zeroed = true; }
+    if (devName) device = devName;
+    const now = performance.now();
+    lastPkt = now;
+    if (Number.isFinite(reportedHz) && reportedHz > 0) hz = reportedHz;
+    else {
+      pktTimes.push(now);
+      while (pktTimes.length > 2 && now - pktTimes[0] > 1000) pktTimes.shift();
+      if (pktTimes.length >= 2) hz = (pktTimes.length - 1) * 1000 / Math.max(1, now - pktTimes[0]);
+    }
+    recomputeTarget();
+    kick();
+  }
+
+  // ---- Stop ALL backends cleanly (turns off webcam LED & closes HID / WS) ----
+  function stopAll() {
     clearTimeout(retryT); retryT = 0;
     if (ws) { try { ws.onclose = ws.onerror = ws.onmessage = null; ws.close(); } catch (e) {} ws = null; }
-    connected = false; lastPkt = 0; curY = curP = curR = tgtY = tgtP = tgtR = 0;
+    if (hidDev) {
+      try { hidDev.oninputreport = null; hidDev.close(); } catch (e) {}
+      hidDev = null; hidField = null; hidReportId = null;
+    }
+    if (camStream) {
+      try { camStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+      camStream = null;
+    }
+    if (camVid) { try { camVid.pause(); camVid.srcObject = null; } catch (e) {} camVid = null; }
+    camLoading = false; camLastT = -1;
+    connected = false; lastPkt = 0; errMsg = ''; pktTimes = [];
+    curY = curP = curR = tgtY = tgtP = tgtR = 0;
     updateStatus();
   }
 
-  function connect() {
-    if (!cfg.enabled || ws) return;
+  // ---- Backend 1: Local WebSocket Bridge (sony-head-tracker.exe / OpenTrack) ----
+  function connectBridge() {
+    if (cfg.source !== 'bridge' || ws) return;
     try { ws = new WebSocket(WS_URL); } catch (e) { scheduleRetry(); return; }
-    ws.onopen = () => { connected = true; updateStatus(); };
+    ws.onopen = () => { connected = true; errMsg = ''; updateStatus(); };
     ws.onmessage = e => {
       try {
         const d = JSON.parse(e.data);
         if (!Array.isArray(d.yprDegrees) || d.yprDegrees.length < 3) return;
-        rawY = +d.yprDegrees[0] || 0; rawP = +d.yprDegrees[1] || 0; rawR = +d.yprDegrees[2] || 0;
-        hasRaw = true;
-        if (!zeroed) { zeroY = rawY; zeroP = rawP; zeroR = rawR; zeroed = true; }
-        if (d.device) device = String(d.device);
-        if (Number.isFinite(d.packetsPerSecond)) hz = d.packetsPerSecond;
-        lastPkt = performance.now();
-        recomputeTarget();
-        kick();
+        pushSample(+d.yprDegrees[0] || 0, +d.yprDegrees[1] || 0, +d.yprDegrees[2] || 0, d.device ? String(d.device) : 'Sony XM5', d.packetsPerSecond);
       } catch (err) {}
     };
-    ws.onclose = () => { ws = null; connected = false; updateStatus(); if (cfg.enabled) scheduleRetry(); };
+    ws.onclose = () => { ws = null; connected = false; updateStatus(); if (cfg.source === 'bridge') scheduleRetry(); };
     ws.onerror = () => { try { ws && ws.close(); } catch (e) {} };
   }
-
   function scheduleRetry() {
     clearTimeout(retryT);
-    if (!cfg.enabled) return;
-    retryT = setTimeout(() => { retryT = 0; connect(); }, 2500);
+    if (cfg.source !== 'bridge') return;
+    retryT = setTimeout(() => { retryT = 0; connectBridge(); }, 2500);
+  }
+
+  // ---- Backend 2: Direct WebHID (Sony WH-1000XM5 / Android Head Tracker, zero installs) ----
+  function hidExp(u) { const n = (u || 0) & 0x0f; return n >= 8 ? n - 16 : n; }
+  function hidScale(raw, lmin, lmax, pmin, pmax, exp) {
+    if (lmax === lmin || (pmax === 0 && pmin === 0)) return raw;
+    return (pmin + ((raw - lmin) / (lmax - lmin)) * (pmax - pmin)) * Math.pow(10, exp);
+  }
+  function readBits(dv, bitOff, bitSize, signed) {
+    let val = 0;
+    for (let b = 0; b < bitSize; b++) {
+      const idx = (bitOff + b) >> 3, sh = (bitOff + b) & 7;
+      if (idx < dv.byteLength && ((dv.getUint8(idx) >> sh) & 1)) val |= (1 << b);
+    }
+    if (signed && bitSize < 32 && (val & (1 << (bitSize - 1)))) val -= (1 << bitSize);
+    return val;
+  }
+  function rotVecToYPR(vx, vy, vz) {
+    // Matches sony-head-tracker default remap: YXZ order with X & Z inverted
+    const rx = -vy, ry = vx, rz = -vz;
+    const ang = Math.hypot(rx, ry, rz);
+    let qw = 1, qx = 0, qy = 0, qz = 0;
+    if (ang > 1e-12) { const s = Math.sin(ang * 0.5) / ang; qw = Math.cos(ang * 0.5); qx = rx * s; qy = ry * s; qz = rz * s; }
+    const sinr = 2 * (qw * qx + qy * qz), cosr = 1 - 2 * (qx * qx + qy * qy);
+    const sinp = clamp(2 * (qw * qy - qz * qx), -1, 1);
+    const siny = 2 * (qw * qz + qx * qy), cosy = 1 - 2 * (qy * qy + qz * qz);
+    const R2D = 180 / Math.PI;
+    return [Math.atan2(siny, cosy) * R2D, Math.asin(sinp) * R2D, Math.atan2(sinr, cosr) * R2D];
+  }
+  function findAndroidTrackerReport(dev) {
+    let inRep = null, featRep = null;
+    for (const col of (dev.collections || [])) {
+      for (const r of (col.inputReports || [])) {
+        let bitOff = 0;
+        for (const it of (r.items || [])) {
+          const usages = it.usages || [], sz = it.reportSize || 0, cnt = it.reportCount || 0;
+          if (usages.includes(0x00200544) || (it.usageMinimum <= 0x00200544 && it.usageMaximum >= 0x00200544)) {
+            inRep = { reportId: r.reportId, bitOff, bitSize: sz, count: cnt, lmin: it.logicalMinimum, lmax: it.logicalMaximum, pmin: it.physicalMinimum, pmax: it.physicalMaximum, exp: hidExp(it.unitExponent) };
+          }
+          bitOff += sz * cnt;
+        }
+      }
+      for (const r of (col.featureReports || [])) {
+        let bitOff = 0, totalBits = 0, fPower = null, fState = null, fInterval = null;
+        for (const it of (r.items || [])) {
+          const usages = it.usages || [], sz = it.reportSize || 0, cnt = it.reportCount || 0;
+          if (usages.includes(0x0020030E)) fInterval = { bitOff, sz, lmin: it.logicalMinimum, lmax: it.logicalMaximum };
+          if (usages.includes(0x00200841) || usages.includes(0x00200316)) fState = { bitOff, sz, usages, lmin: it.logicalMinimum, lmax: it.logicalMaximum };
+          if (usages.includes(0x00200851) || usages.includes(0x00200319)) fPower = { bitOff, sz, usages, lmin: it.logicalMinimum, lmax: it.logicalMaximum };
+          bitOff += sz * cnt; totalBits = bitOff;
+        }
+        if (fInterval || fState || fPower) featRep = { reportId: r.reportId, bytes: Math.ceil(totalBits / 8), fInterval, fState, fPower };
+      }
+    }
+    return { inRep, featRep };
+  }
+  function writeBits(u8, bitOff, bitSize, val) {
+    for (let b = 0; b < bitSize; b++) {
+      const idx = (bitOff + b) >> 3, sh = (bitOff + b) & 7;
+      if (idx >= u8.length) break;
+      if ((val >> b) & 1) u8[idx] |= (1 << sh); else u8[idx] &= ~(1 << sh);
+    }
+  }
+  async function openWebHIDDevice(dev) {
+    if (!dev.opened) await dev.open();
+    const { inRep, featRep } = findAndroidTrackerReport(dev);
+    hidDev = dev; hidField = inRep; hidReportId = inRep ? inRep.reportId : null;
+    device = dev.productName || 'Sony XM5 (WebHID)';
+    // Wake the Android Head Tracker sensor (Full Power + Reporting All Events + 40 ms interval)
+    if (featRep && featRep.bytes > 0) {
+      try {
+        let buf = new Uint8Array(featRep.bytes);
+        try {
+          const cur = await dev.receiveFeatureReport(featRep.reportId);
+          const off = cur.byteLength > featRep.bytes ? 1 : 0;
+          buf.set(new Uint8Array(cur.buffer, cur.byteOffset + off, Math.min(featRep.bytes, cur.byteLength - off)));
+        } catch (e) {}
+        if (featRep.fPower) { const i = featRep.fPower.usages.indexOf(0x00200851); writeBits(buf, featRep.fPower.bitOff, featRep.fPower.sz, i >= 0 ? (featRep.fPower.lmin + i) : 2); }
+        if (featRep.fState) { const i = featRep.fState.usages.indexOf(0x00200841); writeBits(buf, featRep.fState.bitOff, featRep.fState.sz, i >= 0 ? (featRep.fState.lmin + i) : 2); }
+        if (featRep.fInterval) writeBits(buf, featRep.fInterval.bitOff, featRep.fInterval.sz, clamp(40, featRep.fInterval.lmin, featRep.fInterval.lmax));
+        await dev.sendFeatureReport(featRep.reportId, buf);
+      } catch (e) { console.warn('WebHID feature wake skipped:', e); }
+    }
+    connected = true; errMsg = ''; zeroed = false;
+    dev.oninputreport = ev => {
+      if (hidReportId != null && ev.reportId !== hidReportId) return;
+      const dv = ev.data;
+      let vx, vy, vz;
+      if (hidField && hidField.count >= 3 && hidField.bitSize > 0) {
+        const sg = hidField.lmin < 0;
+        vx = hidScale(readBits(dv, hidField.bitOff, hidField.bitSize, sg), hidField.lmin, hidField.lmax, hidField.pmin, hidField.pmax, hidField.exp);
+        vy = hidScale(readBits(dv, hidField.bitOff + hidField.bitSize, hidField.bitSize, sg), hidField.lmin, hidField.lmax, hidField.pmin, hidField.pmax, hidField.exp);
+        vz = hidScale(readBits(dv, hidField.bitOff + hidField.bitSize * 2, hidField.bitSize, sg), hidField.lmin, hidField.lmax, hidField.pmin, hidField.pmax, hidField.exp);
+      } else if (dv.byteLength >= 6) {
+        // Fallback standard Android Head Tracker packing: 3 × int16 little-endian scaled to ±π
+        const sc = Math.PI / 32767;
+        vx = dv.getInt16(0, true) * sc; vy = dv.getInt16(2, true) * sc; vz = dv.getInt16(4, true) * sc;
+      } else return;
+      const [y, p, r] = rotVecToYPR(vx, vy, vz);
+      pushSample(y, p, r, device);
+    };
+    updateStatus();
+    toast(`Connected ${device} via WebHID — press H to recenter`, 2200);
+  }
+  async function connectWebHID(fromClick) {
+    if (!('hid' in navigator)) {
+      errMsg = 'WebHID requires Chrome or Edge — try Webcam (any PC) instead';
+      updateStatus(); return;
+    }
+    errMsg = '';
+    try {
+      let devs = await navigator.hid.getDevices();
+      let pick = devs.find(d => (d.collections || []).some(c => c.usagePage === 0x20));
+      if (!pick && fromClick) {
+        const res = await navigator.hid.requestDevice({ filters: [{ usagePage: 0x20, usage: 0xE1 }, { usagePage: 0x20 }] });
+        pick = res && res[0];
+      }
+      if (!pick) {
+        if (fromClick) errMsg = 'No head tracker shown by Windows HID — try Webcam (no install) or Local bridge';
+        updateStatus(); return;
+      }
+      await openWebHIDDevice(pick);
+    } catch (err) {
+      console.warn('WebHID connect error', err);
+      errMsg = err.name === 'NotAllowedError'
+        ? 'Windows blocked direct HID Sensor access — try Webcam (no install) or Local bridge'
+        : String(err.message || err);
+      updateStatus();
+    }
+  }
+
+  // ---- Backend 3: On-Device Webcam Head Tracking (MediaPipe Face Landmarker, zero installs) ----
+  async function connectWebcam() {
+    if (camStream || camLoading) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      errMsg = 'Camera API unavailable (needs HTTPS or localhost)';
+      updateStatus(); return;
+    }
+    camLoading = true; errMsg = ''; updateStatus();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 320 }, height: { ideal: 240 }, facingMode: 'user', frameRate: { ideal: 30 } }, audio: false });
+      if (cfg.source !== 'webcam') { stream.getTracks().forEach(t => t.stop()); camLoading = false; return; }
+      const vid = document.createElement('video');
+      vid.srcObject = stream; vid.muted = true; vid.playsInline = true;
+      await vid.play();
+      camStream = stream; camVid = vid;
+      if (!camLandmarker) {
+        const mp = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+        const vision = await mp.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+        const model = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+        try {
+          camLandmarker = await mp.FaceLandmarker.createFromOptions(vision, { baseOptions: { modelAssetPath: model, delegate: 'GPU' }, runningMode: 'VIDEO', numFaces: 1, outputFacialTransformationMatrixes: true });
+        } catch (gpuErr) {
+          camLandmarker = await mp.FaceLandmarker.createFromOptions(vision, { baseOptions: { modelAssetPath: model, delegate: 'CPU' }, runningMode: 'VIDEO', numFaces: 1, outputFacialTransformationMatrixes: true });
+        }
+      }
+      if (cfg.source !== 'webcam') { stopAll(); return; }
+      connected = true; device = 'Webcam'; zeroed = false; camLastT = -1;
+      toast('Webcam head tracking active (on-device) — press H to center', 2200);
+    } catch (err) {
+      console.warn('Webcam head tracking error', err);
+      stopAll();
+      errMsg = err.name === 'NotAllowedError' ? 'Camera permission denied' : 'Webcam init failed: ' + String(err.message || err);
+    } finally {
+      camLoading = false; updateStatus();
+    }
+  }
+  function stepWebcam() {
+    if (cfg.source !== 'webcam' || !camVid || !camLandmarker || camVid.readyState < 2) return;
+    if (camVid.currentTime === camLastT) return;
+    camLastT = camVid.currentTime;
+    try {
+      const ts = Math.max(camLastMs + 1, Math.round(performance.now()));
+      camLastMs = ts;
+      const res = camLandmarker.detectForVideo(camVid, ts);
+      const mat = res && res.facialTransformationMatrixes && res.facialTransformationMatrixes[0];
+      if (!mat || !mat.data || mat.data.length < 16) return;
+      camMat.fromArray(mat.data);
+      camMat.decompose(camPos, camQuat, camScale);
+      camEul.setFromQuaternion(camQuat, 'YXZ');
+      const R2D = 180 / Math.PI;
+      // Right-handed camera space: turn head right -> -Y, look up -> -X, tilt right ear down -> +Z
+      pushSample(-camEul.y * R2D, -camEul.x * R2D, camEul.z * R2D, 'Webcam');
+    } catch (e) {}
   }
 
   function recomputeTarget() {
     if (!hasRaw) return;
-    const dy = wrapDeg(rawY - zeroY), dp = wrapDeg(rawP - zeroP), dr = wrapDeg(rawR - zeroR);
+    const dy = applyDead(wrapDeg(rawY - zeroY), cfg.dead);
+    const dp = applyDead(wrapDeg(rawP - zeroP), cfg.dead);
+    const dr = applyDead(wrapDeg(rawR - zeroR), cfg.dead * 0.5);
     const D2R_L = Math.PI / 180;
     // Three.js camera local YXZ: +Y turns left, +X tilts up, -Z rolls right ear down
     const yDeg = clamp(-dy * cfg.gain * (cfg.invY ? -1 : 1), -155, 155);
@@ -10863,9 +11116,10 @@ HEADTRACK = (() => {
   }
 
   function frame(dt) {
-    if (!cfg.enabled) return;
+    if (cfg.source === 'off') return;
+    if (cfg.source === 'webcam') stepWebcam();
     const live = isStreaming();
-    const rate = live ? (4 + (1 - cfg.smooth / 100) * 32) : 6;   // smooth=40% -> rate≈23/s (~43 ms settle, buttery at 60/120 fps)
+    const rate = live ? (4 + (1 - cfg.smooth / 100) * 32) : 6;
     const k = 1 - Math.exp(-Math.min(dt, 0.05) * rate);
     const wy = live ? tgtY : 0, wp = live ? tgtP : 0, wr = live ? tgtR : 0;
     curY += (wy - curY) * k; curP += (wp - curP) * k; curR += (wr - curR) * k;
@@ -10887,31 +11141,45 @@ HEADTRACK = (() => {
   }
   function afterRender() { camera.quaternion.copy(savedQ); }
 
-  if (sel) sel.onchange = e => {
-    cfg.enabled = e.target.value === '1'; save(); syncUI();
-    if (cfg.enabled) { zeroed = false; connect(); toast('Head tracking on — press H to recenter', 2000); }
-    else { disconnect(); toast('Head tracking off', 1200); }
+  function setSource(src, userAction) {
+    stopAll();
+    cfg.source = src; save(); zeroed = false; syncUI();
+    if (src === 'off') { if (userAction) toast('Head tracking off', 1200); return; }
+    if (src === 'bridge') { connectBridge(); if (userAction) toast('Head tracking (bridge) on — press H to center', 2000); }
+    else if (src === 'webhid') { connectWebHID(!!userAction); }
+    else if (src === 'webcam') { if (userAction) connectWebcam(); else updateStatus(); }
+  }
+
+  if (sel) sel.onchange = e => setSource(e.target.value, true);
+  if (actB) actB.onclick = e => {
+    e.currentTarget.blur();
+    if (cfg.source === 'webhid') connectWebHID(true);
+    else if (cfg.source === 'webcam') connectWebcam();
   };
   if ($('htRecenter')) $('htRecenter').onclick = e => { e.currentTarget.blur(); recenter(true); };
   if (gIn) gIn.oninput = e => { cfg.gain = +e.target.value; gV.textContent = cfg.gain.toFixed(1) + '×'; save(); recomputeTarget(); };
   if (rIn) rIn.oninput = e => { cfg.roll = +e.target.value; rV.textContent = cfg.roll + '%'; save(); recomputeTarget(); };
+  if (dIn) dIn.oninput = e => { cfg.dead = +e.target.value; dV.textContent = cfg.dead.toFixed(1) + '°'; save(); recomputeTarget(); };
   if (sIn) sIn.oninput = e => { cfg.smooth = +e.target.value; sV.textContent = cfg.smooth + '%'; save(); };
   if (iy) iy.onchange = e => { cfg.invY = e.target.checked; save(); recomputeTarget(); };
   if (ip) ip.onchange = e => { cfg.invP = e.target.checked; save(); recomputeTarget(); };
   if (ir) ir.onchange = e => { cfg.invR = e.target.checked; save(); recomputeTarget(); };
+  addEventListener('pagehide', () => { if (camStream) stopAll(); });
 
   syncUI();
-  if (cfg.enabled) connect();
+  if (cfg.source === 'bridge') connectBridge();
+  else if (cfg.source === 'webhid') connectWebHID(false);
 
   return {
-    get enabled() { return cfg.enabled; },
+    get enabled() { return cfg.source !== 'off'; },
+    get source() { return cfg.source; },
     get connected() { return connected; },
     get streaming() { return isStreaming(); },
     get yaw() { return curY; },
     get pitch() { return curP; },
     get roll() { return curR; },
-    recenter, frame, applyQuat, beforeRender, afterRender,
-    setEnabled(v) { if (sel) { sel.value = v ? '1' : '0'; sel.onchange({ target: sel }); } },
+    recenter, frame, applyQuat, beforeRender, afterRender, setSource,
+    setEnabled(v) { setSource(v ? (cfg.source === 'off' ? 'webcam' : cfg.source) : 'off', true); },
   };
 })();
 
