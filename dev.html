@@ -1415,7 +1415,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-var STREAM, PROF2D, BOX2D, HEADTRACK, MIRRORS;   // hoisted module bindings (no TDZ when referenced by earlier callbacks or startup hooks)
+var STREAM, PROF2D, BOX2D, HEADTRACK, MIRRORS, SLING;   // hoisted module bindings (no TDZ when referenced by earlier callbacks or startup hooks)
 // ======================================================================
 //  CONTROLS: your own keys, mouse and controller settings (Settings → Controls). Saved in this browser.
 //  Keys: a remapped key is translated, before anything else sees it, into the key the app expects, so every part of
@@ -3453,7 +3453,7 @@ const HELP = {
   orbit: '<b>Drag</b> pan · <b>Right-drag</b> rotate · <b>Wheel</b> zoom · <b>Double-click</b> walk here',
   walk: '<b>WASD</b> move · <b>Click</b> mouse look · <b>Space</b> jump · <b>V</b> view · <b>F</b> pin · <b>T</b> tape',
   fly: '<b>WASD</b> fly where you look · <b>Space/C</b> up/down · <b>Shift</b> fast · <b>V</b> view',
-  heli: '<b>WASD</b> move · <b>Q/E</b> turn · <b>Space/C</b> up/down · <b>V</b> view · <b>B</b> belly cam · <b>E</b> exit',
+  heli: '<b>WASD</b> move · <b>Q/E</b> turn · <b>Space/C</b> up/down · <b>V</b> view · <b>B</b> belly cam · <b>U</b> sling · <b>E</b> exit',
   drive: '<b>W/S</b> gas/brake · <b>A/D</b> steer · <b>Space</b> handbrake · <b>V</b> view · <b>B</b> rear cam · <b>E</b> exit',
 };
 const HELP_PAD = {
@@ -3564,6 +3564,7 @@ addEventListener('keydown', e => {
     if (e.code === 'KeyL') lampToggle();                         // all modes (headlamp / headlights)
     else if (e.code === 'KeyH') { if (HEADTRACK && HEADTRACK.enabled) HEADTRACK.recenter(true); }
     else if (e.code === 'KeyB' && (mode === 'drive' || mode === 'heli')) { if (MIRRORS) MIRRORS.toggle(); }
+    else if (e.code === 'KeyU' && mode === 'heli') { if (SLING) SLING.toggleHook(e.shiftKey); }
     else if (mode === 'drive') {
       if (e.code === 'KeyV') cycleDriveCam();
       else if (e.code === 'KeyR') resetTruck();
@@ -4727,7 +4728,7 @@ function makeInstrument(type, opts = {}) {
 const PAINT0 = { truck: '#f1f2ee', heli: '#d8453c', argo: '#5c625f' };
 const ME = (() => {                                       // my crew member and vehicles (kept in this browser only)
   let o = {}; try { o = JSON.parse(localStorage.getItem('sw.crew') || '{}') || {}; } catch (e) {}
-  return { b: o.b === 'f' ? 'f' : 'm', g: ['camera', 'clipboard', 'pack'].includes(o.g) ? o.g : 'none', veh: o.veh === 'argo' ? 'argo' : 'truck', tow: o.tow !== false, paint: Object.assign({}, PAINT0, o.paint || {}) };
+  return { b: o.b === 'f' ? 'f' : 'm', g: ['camera', 'clipboard', 'pack'].includes(o.g) ? o.g : 'none', veh: o.veh === 'argo' ? 'argo' : 'truck', tow: o.tow !== false, sling: ['cargo', 'argo', 'bambi'].includes(o.sling) ? o.sling : 'none', paint: Object.assign({}, PAINT0, o.paint || {}) };
 })();
 const saveMe = () => { try { localStorage.setItem('sw.crew', JSON.stringify(ME)); } catch (e) {} };
 const CREWENV = { outfit: 'none', rain: false };          // what everyone wears: rain jackets in the rain, parkas on winter dates
@@ -8825,7 +8826,7 @@ const TOW = (() => {
     if (k) rampBtn.innerHTML = (k === 'load' ? 'Load Argo' : 'Unload Argo') + ' <span class="k">U</span>';
   }
   rampBtn.onclick = () => { rampBtn.blur(); park ? load() : unload(); };
-  addEventListener('keydown', e => { if (e.code !== 'KeyU' || e.repeat || e.target.closest?.('input,textarea,select')) return; if (park) load(); else if (mode === 'drive') unload(); });
+  addEventListener('keydown', e => { if (e.code !== 'KeyU' || e.repeat || mode !== 'drive' || e.target.closest?.('input,textarea,select')) return; if (park) load(); else unload(); });
   function frame(dt) {
     button();
     if (park) return parkedFrame(dt);
@@ -8874,7 +8875,7 @@ const MYCREW = (() => {
   }
   function frame(dt) {
     if ((envT -= dt) <= 0) { envT = 1; env(); }
-    heliPanel(dt); TOW.frame(dt); BEACON.frame();
+    heliPanel(dt); TOW.frame(dt); if (SLING) SLING.frame(dt); BEACON.frame();
     if (truckModel && truckGroup.visible) truckModel.update(dt, {
       speed: truck ? truck.v : 0, steer: truck ? truck.steer / TRK.steerMax : 0,
       pitch: truck ? truck.pitch : 0, roll: truck ? truck.roll : 0, hdg: truck ? truck.yaw * 180 / Math.PI : 0,
@@ -8938,12 +8939,15 @@ const MYCREW = (() => {
     <div class="crow2"><span class="clab">View <kbd>V</kbd></span>${grid('tpSeg', [[0, '1st person'], [1, '3rd person']], tp ? 1 : 0, 2)}</div>
     <div class="clab">Vehicles</div>
     <div class="crow2"><span class="clab">Truck tows</span>${grid('meTow', [[1, 'Argo trailer'], [0, 'Nothing']], ME.tow ? 1 : 0, 2)}</div>
+    <div class="crow2"><span class="clab">Heli sling</span>${grid('meSling', [['none', 'None'], ['cargo', 'Cargo net'], ['argo', 'Argo'], ['bambi', 'Bambi']], ME.sling, 4)}</div>
     ${[['truck', 'Truck'], ['argo', 'Argo'], ['heli', 'Heli']].map(([k, l]) => `<div class="cveh"><button type="button" class="cgo${k === 'heli' ? '' : ''}" data-go="${k}" title="${k === 'heli' ? 'Fly the helicopter' : 'Drive the ' + l}">${l}</button><div class="paintSw" data-k="${k}">${PAL[k].map(h => `<button type="button" data-h="${h}" style="background:${h}" aria-label="${l} paint ${h}" class="${h === ME.paint[k] ? 'on' : ''}"></button>`).join('')}</div></div>`).join('')}
     <div class="cnote">Saved in this browser.</div>`);
   const mark = (id, v) => document.querySelectorAll(`#${id} button`).forEach(b => b.classList.toggle('on', b.dataset.v === String(v)));
   $('meBody').onclick = e => { const b = e.target.closest('button'); if (!b) return; b.blur(); ME.b = b.dataset.v; mark('meBody', ME.b); saveMe(); MP.force?.(); };
   $('meTow').onclick = e => { const b = e.target.closest('button'); if (!b) return; b.blur(); TOW.set(b.dataset.v === '1'); mark('meTow', ME.tow ? 1 : 0); };
   $('meTow').style.flex = '1';
+  $('meSling').onclick = e => { const b = e.target.closest('button'); if (!b) return; b.blur(); if (SLING) SLING.setKind(b.dataset.v); mark('meSling', ME.sling); };
+  $('meSling').style.flex = '1';
   $('tpSeg').onclick = e => { const b = e.target.closest('button'); if (b) { b.blur(); setTP(b.dataset.v === '1'); } };
   pc.addEventListener('click', e => {
     const go = e.target.closest('[data-go]');
@@ -8951,7 +8955,7 @@ const MYCREW = (() => {
     const b = e.target.closest('.paintSw button'), w = e.target.closest('.paintSw'); if (!b || !w) return; b.blur();
     const k = w.dataset.k; ME.paint[k] = b.dataset.h; saveMe(); w.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
     if (k === 'heli') heliModel.setPaint(b.dataset.h); else if (k === driveKind) truckModel.setPaint(b.dataset.h);
-    if (k === 'argo') TOW.setArgoPaint(b.dataset.h);
+    if (k === 'argo') { TOW.setArgoPaint(b.dataset.h); if (SLING) SLING.setArgoPaint(b.dataset.h); }
     MP.force?.(); kick();
   });
   function setVehicle(kind, quiet) {
@@ -11634,7 +11638,8 @@ MIRRORS = (() => {
       } else if (inHeliCockpit) {
         const pip = heliModel.parts.bellyPip;
         ensureHeliRT(pip);
-        const wantBelly = bellyMode === 'on' || (bellyMode === 'auto' && (heli.landed || heli.agl < 35 || heli.vel.y < -1.5));
+        const slingAgl = (SLING && SLING.active) ? 45 : 35;
+        const wantBelly = bellyMode === 'on' || (bellyMode === 'auto' && (heli.landed || heli.agl < slingAgl || heli.vel.y < -1.5));
         if (wantBelly && (!warmH || (tick & 1) === 0)) {
           heliGroup.updateMatrixWorld();
           pip.mesh.visible = pip.hud.visible = false;
@@ -11664,7 +11669,222 @@ MIRRORS = (() => {
   return { render, toggle, get backMode() { return backMode; }, get bellyMode() { return bellyMode; } };
 })();
 
-window.__slopeWalk = { DCAM, TAPE, CHG, SIM, LMAP, STREAM, PROF2D, BOX2D, HEADTRACK, MIRRORS, tilesIn: (...a) => tilesIn(...a), SNOW, WALKS, INSTR, MAP2D, applyColour: k => applyColour(k), busy: m => busy(m), CREW, TOW, MYCREW, PINS, ME, get truckModel() { return truckModel; }, get heliModel() { return heliModel; }, get driveKind() { return driveKind; }, orbit, PHOTOS, MP, AREA, JUMP, TP, get mode() { return mode; }, get truck() { return truck; }, get heli() { return heli; }, HELI, stepHeli, TRK, stepTruck, spawnTruck, groundY: (x, z) => groundY(x, z), setMode, renderer, pick, scene, cam: camera, parseGo, contourGroup, heightAt, get mesh() { return mesh; }, get T() { return T; }, get SITES() { return SITES; }, get INDEX() { return INDEX; }, indexEntries, goSite, loadArea, loadKmz };
+// ======================================================================
+//  SLING: Helicopter long-line sling load (Cargo net / Argo 8×8 / Bambi bucket)
+//  Damped 3D pendulum physics, LiDAR terrain touchdown, hook/release with U.
+// ======================================================================
+SLING = (() => {
+  const LINE_LEN = 12;
+  const HOOK_LOC = new THREE.Vector3(0, 0.88 - CREW.HELI_D.skidH, 0.05);
+  const root = new THREE.Group(); root.visible = false; scene.add(root);
+  const cable = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.028, 0.028, 1, 6),
+    new THREE.MeshLambertMaterial({ color: '#e6b822' })
+  );
+  cable.visible = false; scene.add(cable);
+  const hookDot = new THREE.Mesh(
+    new THREE.BoxGeometry(0.14, 0.14, 0.14),
+    new THREE.MeshLambertMaterial({ color: '#ff6a1a' })
+  );
+  hookDot.visible = false; scene.add(hookDot);
+
+  let curKind = 'none', loadMesh = null, argoObj = null, topOff = 1.6, halfH = 0.55;
+  let hooked = true, placedT = null;
+  const pos = new THREE.Vector3(), vel = new THREE.Vector3(), H = new THREE.Vector3(), Ltop = new THREE.Vector3();
+  const dir = new THREE.Vector3(), mid = new THREE.Vector3(), UP_V = new THREE.Vector3(0, 1, 0), tmpQ = new THREE.Quaternion();
+  let yaw = 0, loadAgl = 0;
+
+  function makeBridle(rx, rz, y0, yTop) {
+    const out = [], A = new THREE.Vector3(0, yTop, 0);
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const B = new THREE.Vector3(sx * rx, y0, sz * rz), L = A.distanceTo(B);
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, L, 5), new THREE.MeshLambertMaterial({ color: '#f2c300' }));
+      m.position.copy(A).add(B).multiplyScalar(0.5);
+      m.quaternion.setFromUnitVectors(UP_V, dir.copy(A).sub(B).normalize());
+      out.push(m);
+    }
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.10, 0.026, 6, 12), new THREE.MeshLambertMaterial({ color: '#9aa3a8' }));
+    ring.position.set(0, yTop + 0.05, 0);
+    out.push(ring);
+    return out;
+  }
+
+  function buildLoad(kind) {
+    if (loadMesh) { root.remove(loadMesh); loadMesh = null; argoObj = null; }
+    if (kind === 'none') { root.visible = cable.visible = hookDot.visible = false; return; }
+    const g = new THREE.Group();
+    if (kind === 'cargo') {
+      // Geotech cargo net: Pelican cases, water jerrycan, silver drill rods, survey tripod in orange webbing
+      g.add(new THREE.Mesh(CREW.vox([
+        [1.55, .10, 1.35, 0, .05, 0, '#d8661f'],                                                        // heavy cargo sling pallet/net base
+        [.76, .42, .52, -.30, .31, -.22, '#e8b923'], [.78, .06, .54, -.30, .54, -.22, '#c99c14'],       // yellow Pelican case
+        [.56, .34, .44, .38, .27, -.18, '#2b3136'], [.34, .46, .24, .36, .33, .30, '#2e78b8'],          // black instrument case + blue jerrycan
+        [1.45, .16, .18, -.02, .22, .36, '#b7c0c6'], [1.35, .14, .16, -.02, .38, .34, '#e06224'],       // drill rods + orange tripod bag
+        // orange cargo net perimeter straps
+        ...[-.74, 0, .74].map(x => [.05, .62, 1.32, x, .36, 0, '#e86a1f']),
+        ...[-.64, 0, .64].map(z => [1.52, .62, .05, 0, .36, z, '#e86a1f']),
+      ]), CREW.bodyMat));
+      makeBridle(0.72, 0.62, 0.62, 1.85).forEach(m => g.add(m));
+      topOff = 1.90; halfH = 0.05;
+    } else if (kind === 'argo') {
+      argoObj = CREW.makeArgo({ paint: ME.paint.argo });
+      argoObj.root.position.y = CREW.ARGO_D.cgH;
+      g.add(argoObj.root);
+      makeBridle(0.84, 1.15, 2.24, 3.65).forEach(m => g.add(m));
+      topOff = 3.70; halfH = 0.05;
+    } else if (kind === 'bambi') {
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.52, 1.35, 10), new THREE.MeshLambertMaterial({ color: '#d8362a' }));
+      body.position.y = 0.72; g.add(body);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.055, 6, 14), new THREE.MeshLambertMaterial({ color: '#1a1e22' }));
+      rim.rotation.x = Math.PI / 2; rim.position.y = 1.38; g.add(rim);
+      const water = new THREE.Mesh(new THREE.CircleGeometry(0.76, 12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#2b7ba8' }));
+      water.position.y = 1.24; g.add(water);
+      const valve = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.24, 0.22, 8), new THREE.MeshLambertMaterial({ color: '#1c2024' }));
+      valve.position.y = 0.02; g.add(valve);
+      makeBridle(0.60, 0.60, 1.38, 2.65).forEach(m => g.add(m));
+      topOff = 2.70; halfH = 0.08;
+    }
+    loadMesh = g; root.add(g);
+  }
+
+  function resetUnderHeli() {
+    if (!heli || !T) return;
+    heliGroup.updateMatrixWorld();
+    H.copy(HOOK_LOC); heliGroup.localToWorld(H);
+    const vScale = mode === 'heli' ? 1 : vex;
+    const g = groundY(H.x, H.z);
+    const floor = isFinite(g) ? g * vScale + halfH : H.y - LINE_LEN - topOff;
+    pos.set(H.x, Math.max(floor, H.y - LINE_LEN - topOff), H.z);
+    vel.set(0, 0, 0);
+    yaw = heli.yaw;
+    hooked = true; placedT = T;
+  }
+
+  function setKind(k) {
+    const nk = ['cargo', 'argo', 'bambi'].includes(k) ? k : 'none';
+    ME.sling = nk; saveMe();
+    curKind = nk;
+    buildLoad(nk);
+    if (nk !== 'none') {
+      resetUnderHeli();
+      toast(`Heli sling: ${nk === 'cargo' ? 'Cargo net' : nk === 'argo' ? 'Argo 8×8' : 'Bambi bucket'} (press U to release/hook)`, 2400);
+    } else {
+      toast('Heli sling removed', 1400);
+    }
+    kick();
+  }
+
+  function toggleHook(forceDrop) {
+    if (curKind === 'none' || !heli || !T) return toast('Select a Heli sling load in Crew first', 1800);
+    if (hooked) {
+      if (loadAgl > 2.5 && !forceDrop) return toast(`Load is ${loadAgl.toFixed(1)} m up — descend to set it down, or Shift+U to drop`, 2400);
+      hooked = false;
+      toast('Sling load released — hover over it and press U to re-hook', 2400);
+    } else {
+      heliGroup.updateMatrixWorld();
+      H.copy(HOOK_LOC); heliGroup.localToWorld(H);
+      const hd = Math.hypot(H.x - pos.x, H.z - pos.z), vd = H.y - (pos.y + topOff);
+      if (hd > 10 || vd < -1 || vd > LINE_LEN + 8) return toast(`Hover closer to the load (${Math.round(hd)} m away) to hook on`, 2000);
+      hooked = true; vel.set(0, 0, 0);
+      toast('Sling load hooked — climb smoothly', 1800);
+    }
+    kick();
+  }
+
+  function frame(dt) {
+    if (curKind !== ME.sling) { curKind = ME.sling; buildLoad(curKind); if (curKind !== 'none') resetUnderHeli(); }
+    if (curKind === 'none' || !loadMesh || !heli || !heliGroup.visible || !T) {
+      root.visible = cable.visible = hookDot.visible = false;
+      return;
+    }
+    if (placedT !== T) resetUnderHeli();
+    const h = Math.min(dt, 0.05);
+    const vScale = mode === 'heli' ? 1 : vex;
+    heliGroup.updateMatrixWorld();
+    H.copy(HOOK_LOC); heliGroup.localToWorld(H);
+    hookDot.position.copy(H); hookDot.visible = true;
+
+    const g = groundY(pos.x, pos.z);
+    const floor = isFinite(g) ? g * vScale + halfH : -1e6;
+
+    if (hooked) {
+      // Damped 3D pendulum under the belly hook
+      vel.y -= 9.81 * h;
+      const damp = Math.exp(-h * 0.55);
+      vel.x *= damp; vel.z *= damp; vel.y *= Math.exp(-h * 0.8);
+      pos.addScaledVector(vel, h);
+      // Enforce long-line cable constraint from top swivel ring (pos.y + topOff) to belly hook H
+      Ltop.set(pos.x, pos.y + topOff, pos.z);
+      dir.copy(Ltop).sub(H);
+      const dist = dir.length();
+      if (dist > LINE_LEN && dist > 1e-4) {
+        dir.divideScalar(dist);
+        const pull = dist - LINE_LEN;
+        pos.addScaledVector(dir, -pull);
+        const vn = vel.dot(dir);
+        if (vn > 0) vel.addScaledVector(dir, -vn * 1.15);
+      }
+      // Terrain contact
+      const g2 = groundY(pos.x, pos.z);
+      const fl2 = isFinite(g2) ? g2 * vScale + halfH : -1e6;
+      if (pos.y <= fl2) {
+        pos.y = fl2;
+        if (vel.y < 0) vel.y = 0;
+        const fr = Math.exp(-h * 9);
+        vel.x *= fr; vel.z *= fr;
+        loadAgl = 0;
+      } else {
+        loadAgl = pos.y - fl2;
+        yaw += wrapPI(heli.yaw - yaw) * Math.min(1, h * 1.4);
+      }
+      // Draw taut/slack cable from H to top swivel ring
+      Ltop.set(pos.x, pos.y + topOff, pos.z);
+      dir.copy(Ltop).sub(H);
+      const cLen = dir.length();
+      if (cLen > 0.1) {
+        mid.copy(H).add(Ltop).multiplyScalar(0.5);
+        cable.position.copy(mid);
+        cable.scale.set(1, cLen, 1);
+        cable.quaternion.setFromUnitVectors(UP_V, dir.divideScalar(cLen));
+        cable.visible = true;
+      } else cable.visible = false;
+    } else {
+      // Released load settles smoothly onto the terrain
+      if (pos.y > floor) {
+        vel.y -= 9.81 * h;
+        pos.addScaledVector(vel, h);
+        if (pos.y <= floor) { pos.y = floor; vel.set(0, 0, 0); }
+      } else {
+        pos.y = floor; vel.set(0, 0, 0);
+      }
+      loadAgl = Math.max(0, pos.y - floor);
+      cable.visible = false;
+    }
+
+    root.position.copy(pos);
+    // Subtle pendulum tilt while airborne
+    if (hooked && loadAgl > 0.2) {
+      Ltop.set(pos.x, pos.y + topOff, pos.z);
+      dir.copy(H).sub(Ltop).normalize();
+      tmpQ.setFromUnitVectors(UP_V, dir);
+      root.quaternion.copy(tmpQ).multiply(new THREE.Quaternion().setFromAxisAngle(UP_V, -yaw));
+    } else {
+      root.quaternion.setFromAxisAngle(UP_V, -yaw);
+    }
+    root.visible = true;
+  }
+
+  return {
+    frame, setKind, toggleHook,
+    setArgoPaint(c) { if (argoObj) argoObj.setPaint(c); },
+    get active() { return curKind !== 'none'; },
+    get kind() { return curKind; },
+    get hooked() { return hooked; },
+    get loadAgl() { return loadAgl; },
+  };
+})();
+
+window.__slopeWalk = { DCAM, TAPE, CHG, SIM, LMAP, STREAM, PROF2D, BOX2D, HEADTRACK, MIRRORS, SLING, tilesIn: (...a) => tilesIn(...a), SNOW, WALKS, INSTR, MAP2D, applyColour: k => applyColour(k), busy: m => busy(m), CREW, TOW, MYCREW, PINS, ME, get truckModel() { return truckModel; }, get heliModel() { return heliModel; }, get driveKind() { return driveKind; }, orbit, PHOTOS, MP, AREA, JUMP, TP, get mode() { return mode; }, get truck() { return truck; }, get heli() { return heli; }, HELI, stepHeli, TRK, stepTruck, spawnTruck, groundY: (x, z) => groundY(x, z), setMode, renderer, pick, scene, cam: camera, parseGo, contourGroup, heightAt, get mesh() { return mesh; }, get T() { return T; }, get SITES() { return SITES; }, get INDEX() { return INDEX; }, indexEntries, goSite, loadArea, loadKmz };
 </script>
 </body>
 </html>
