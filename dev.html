@@ -631,13 +631,14 @@
   #p_mp #mpLive .row button.danger{color:#ffb4a8}
   #p_mp #mpLive .row button.danger:hover{border-color:rgba(255,140,120,.5)!important}
   #p_mp #mpHost{height:38px}
-  #p_mp #mpDiagBar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08)}
-  #p_mp #mpTest,#p_mp #mpDiagCopy{height:28px;padding:0 10px;border-radius:9px;font-size:11.5px}
-  #p_mp #mpDiag{margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);font-size:11.5px;line-height:1.45}
-  #p_mp .mpDRow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0;font-variant-numeric:tabular-nums}
-  #p_mp .mpDOk{color:#4fd1c5} #p_mp .mpDFail{color:#ff9f6b} #p_mp .mpDWait{color:#ffd27a}
-  #p_mp #mpDiagHint{margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.07);color:#c7d3da}
-  #p_mp #mpDiagMeta{margin-top:5px;display:flex;align-items:center;justify-content:space-between;gap:6px;color:#7f909a;font-size:10.5px}
+  #p_mp #mpDiagBar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08)}
+  #p_mp #mpTest,#p_mp #mpDiagCopy{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;height:28px;padding:0 11px;border-radius:9px;font-size:11.5px;line-height:1;white-space:nowrap;box-sizing:border-box}
+  #p_mp #mpDiag{margin-top:8px;padding:9px 11px;border-radius:11px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);font-size:11.5px;line-height:1.45}
+  #p_mp .mpDRow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0;font-variant-numeric:tabular-nums}
+  #p_mp .mpDOk{color:#4fd1c5;font-weight:600} #p_mp .mpDFail{color:#ff9f6b;font-weight:600} #p_mp .mpDWait{color:#ffd27a}
+  #p_mp #mpDiagHint{margin-top:7px;padding-top:7px;border-top:1px solid rgba(255,255,255,.07);color:#c7d3da;font-size:11.5px;line-height:1.4}
+  #p_mp #mpDiagMeta{margin-top:7px;display:flex;align-items:center;justify-content:space-between;gap:8px;color:#7f909a;font-size:10.5px}
+  #p_mp #mpDiagHost{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:10px;opacity:.85}
   /* photos panel: just link + show/hide */
   #p_photos .group:not(#phYearsG),#phList{display:none!important}
   #phYearsG.hidden{display:none}
@@ -786,12 +787,12 @@
       </div>
     </div>
     <div id="mpDiagBar">
-      <span class="k" style="font-size:11px">Office / firewall issues?</span>
-      <button type="button" id="mpTest" title="Check HTTPS & WebSocket reachability to the multiplayer relay (free, no room created)">Test relay</button>
+      <span class="k" style="font-size:11.5px">Relay connection</span>
+      <button type="button" id="mpTest" title="Verify HTTPS and WebSocket access to the relay">Test relay</button>
     </div>
     <div id="mpDiag" class="hidden">
-      <div class="mpDRow"><span class="k">HTTPS (/health)</span><span id="mpDiagHttp" class="mpDWait">—</span></div>
-      <div class="mpDRow"><span class="k">WebSocket (wss://)</span><span id="mpDiagWs" class="mpDWait">—</span></div>
+      <div class="mpDRow"><span class="k">HTTPS</span><span id="mpDiagHttp" class="mpDWait">—</span></div>
+      <div class="mpDRow"><span class="k">WebSocket</span><span id="mpDiagWs" class="mpDWait">—</span></div>
       <div id="mpDiagHint"></div>
       <div id="mpDiagMeta"><span id="mpDiagHost"></span><button type="button" id="mpDiagCopy">Copy report</button></div>
     </div>
@@ -7327,22 +7328,23 @@ const MP = (() => {
       wsEl.textContent = wsRes.ok ? `OK · ${wsRes.ms} ms` : `Failed (${wsRes.err})`;
     }
 
-    // 3. Plain-English diagnosis
+    // 3. Concise plain-English diagnosis
     const origin = location.origin || '(local file)';
     const knownOrigin = /^https:\/\/(chromamaps|jojocode1)\.github\.io$/i.test(origin) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
     let diagnosis = '';
     if (!navigator.onLine) {
-      diagnosis = 'Your browser reports offline. Reconnect to the network and test again.';
+      diagnosis = 'Offline. Reconnect and run Test relay again.';
     } else if (httpRes.ok && wsRes.ok) {
-      diagnosis = `All clear — relay reachable over HTTPS (${httpRes.ms} ms) and WebSocket (${wsRes.ms} ms). Multiplayer should work normally here.`;
+      diagnosis = 'Relay reachable. Multiplayer is ready on this network.';
     } else if (httpRes.ok && !wsRes.ok) {
       diagnosis = knownOrigin
-        ? 'HTTPS reaches the relay, but WebSocket upgrades (wss://) failed — typical of a corporate firewall or SSL-inspection proxy stripping WebSockets. Try a phone hotspot, or ask IT to allow WebSockets to *.workers.dev.'
-        : `HTTPS works, but WebSocket was rejected. If you opened Slope Walk from "${origin}", the relay origin allowlist may be blocking it (or an office proxy is blocking WebSockets).`;
+        ? 'HTTPS works, but WebSockets are blocked by a firewall or proxy. Try a mobile hotspot or ask IT to allow wss:// to *.workers.dev.'
+        : `HTTPS works, but WebSocket was rejected for ${origin} or blocked by a proxy.`;
     } else {
-      diagnosis = `Cannot reach ${relayHost} over HTTPS or WebSocket. An office firewall/DNS filter is likely blocking *.workers.dev (common on corporate networks). Try a phone hotspot, or move the relay to a custom domain.`;
+      diagnosis = `Cannot reach ${relayHost}. Network firewall or DNS is blocking *.workers.dev. Try a mobile hotspot or a custom relay domain.`;
     }
     if (hintEl) hintEl.textContent = diagnosis;
+    if (hostEl) hostEl.title = relayHost;
 
     diagReport = [
       `Slope Walk Relay Diagnostics (${new Date().toISOString()})`,
