@@ -1338,6 +1338,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+var STREAM, PROF2D, BOX2D;   // hoisted module bindings (no TDZ when referenced by earlier callbacks or startup hooks)
 // ======================================================================
 //  CONTROLS: your own keys, mouse and controller settings (Settings → Controls). Saved in this browser.
 //  Keys: a remapped key is translated, before anything else sees it, into the key the app expects, so every part of
@@ -2949,7 +2950,7 @@ function drawMini() {
   drawSitesOnMap();
   areaLayer.clearLayers();
   if (T) {
-    const lid = typeof LMAP !== 'undefined' && LMAP.on;
+    const lid = document.body.classList.contains('lidarMap');
     areaLayer.addLayer(L.polygon([ll(T.x0, T.y0), ll(T.x1, T.y0), ll(T.x1, T.y1), ll(T.x0, T.y1)],
       lid ? { color: '#9fb4be', weight: 1, opacity: 0.32, dashArray: '3 5', fill: false, interactive: false }
           : { color: '#ffffff', weight: 1.5, opacity: 0.8, dashArray: '2 4', fill: false, interactive: false }));
@@ -2982,7 +2983,7 @@ const PIN = (() => {
   const pos = () => { const { lat, lng } = mk.getLatLng(); return utm(lat, lng); };
   function refresh() {
     if (!mk) return; const [E, N] = pos(), R = +$('radius').value, ok = covered(E, N);
-    const lid = typeof LMAP !== 'undefined' && LMAP.on, isChg = $('colour').value === 'chg';
+    const lid = document.body.classList.contains('lidarMap'), isChg = $('colour').value === 'chg';
     if (lid && here) { hide(); return; }   // keep 2D LiDAR & Change Detection unobstructed once loaded (no white box over the raster)
     sq.setLatLngs(sqLatLngs(E, N, R)).setStyle(lid
       ? { color: ok ? (isChg ? '#ff9f6b' : '#4fd1c5') : '#ff8a7a', weight: 1.5, dashArray: '5 5', fillOpacity: ok ? 0.03 : 0.06 }
@@ -3030,10 +3031,10 @@ const PIN = (() => {
     }
     if (stay2d && typeof LMAP !== 'undefined' && LMAP.on) { LMAP.refresh(); hide(); }
   }
-  const defaultGo = () => (typeof LMAP !== 'undefined' && LMAP.on && $('colour').value === 'chg') ? go({ stay2d: true, change: true }) : go();
+  const defaultGo = () => (document.body.classList.contains('lidarMap') && $('colour').value === 'chg') ? go({ stay2d: true, change: true }) : go();
   function place(latlng, isHere) {
     here = !!isHere; if (goMarker) { map.removeLayer(goMarker); goMarker = null; }
-    if (here && typeof LMAP !== 'undefined' && LMAP.on) { hide(); return; }
+    if (here && document.body.classList.contains('lidarMap')) { hide(); return; }
     if (!mk) {
       mk = L.marker(latlng, { icon, draggable: true, autoPan: true, keyboard: false }).bindTooltip('', { permanent: true, interactive: true, direction: 'top', className: 'swSel', offset: [0, -2] }).addTo(map);
       mk.on('drag', () => { here = false; const [E, N] = pos(); sq.setLatLngs(sqLatLngs(E, N, +$('radius').value)); });
@@ -3045,7 +3046,7 @@ const PIN = (() => {
   function hide() { if (mk) { map.removeLayer(mk); mk = null; } map.removeLayer(sq); }
   map.doubleClickZoom.disable();
   map.on('dblclick', e => { if (!INDEX || (typeof CHG !== 'undefined' && CHG.armed) || (typeof PROF2D !== 'undefined' && PROF2D.armed) || (typeof BOX2D !== 'undefined' && BOX2D.busy)) return; place(e.latlng); defaultGo(); });
-  return { place, hide, refresh, here: () => { if (!T) return; if (typeof LMAP !== 'undefined' && LMAP.on) { hide(); return; } place(ll((T.x0 + T.x1) / 2, (T.y0 + T.y1) / 2), true); } };
+  return { place, hide, refresh, here: () => { if (!T) return; if (document.body.classList.contains('lidarMap')) { hide(); return; } place(ll((T.x0 + T.x1) / 2, (T.y0 + T.y1) / 2), true); } };
 })();
 map.on('click', e => {
   if (!INDEX) return toast('Open your LiDAR folder first.');
@@ -5250,7 +5251,7 @@ const AUTO = (() => {
 // Replaces pause-and-reload AUTO.recentre() with a sliding 5×5 (or 3×3) grid of independent square chunks
 // decoded in a background Web Worker (with 1-cell border overlap for seamless heights & normals).
 // Automatically pauses/locks whenever colour is 'chg' (Change Detection), 'wet' (Wetness), or in Multiplayer.
-const STREAM = (() => {
+STREAM = (() => {
   const group = new THREE.Group();
   group.visible = false;
   scene.add(group);
@@ -5271,7 +5272,7 @@ const STREAM = (() => {
     const k = $('colour').value;
     if (k === 'chg') return 'Change Detection';
     if (k === 'wet') return 'Wetness';
-    if (typeof MP !== 'undefined' && MP.active) return 'Multiplayer room';
+    if (document.body.classList.contains('mp')) return 'Multiplayer room';
     return null;
   };
   const isLocked = () => !!lockReason();
@@ -10156,7 +10157,7 @@ const LMAP = (() => {
 // ======================================================================
 //  PROF2D: 2D LiDAR cross-section profile (Elevation + Before/After Change)
 // ======================================================================
-const PROF2D = (() => {
+PROF2D = (() => {
   let armed = false, ptA = null, lyr = null, prevLine = null, tracker = null, box = null, pts = [];
   const grp = L.layerGroup();
 
@@ -10351,7 +10352,7 @@ const PROF2D = (() => {
 //  BOX2D: Drag-to-draw custom rectangular area on the 2D LiDAR map
 //  Works via the "Box" toggle in #lidTools OR by holding Shift + drag anytime in 2D LiDAR.
 // ======================================================================
-const BOX2D = (() => {
+BOX2D = (() => {
   let armed = false, drawing = false, startLL = null, rect = null, tip = null, curWin = null, ignoreClickUntil = 0;
 
   function clearBox() {
