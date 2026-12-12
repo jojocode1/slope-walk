@@ -938,6 +938,37 @@
       <label style="display:inline-flex;align-items:center;gap:4px"><input type="checkbox" id="htInvR">Inv roll</label>
     </div>
   </div>
+  <div class="group" id="radGrp" title="Live FM/internet radio in the truck cab (use [ and ] to tune stations). Auto-fades when exiting the truck.">
+    <label>Truck radio</label>
+    <select id="radSel" autocomplete="off">
+      <option value="off" selected>Off</option>
+      <option value="0">FM1 · Boot Liquor (Country)</option>
+      <option value="1">FM2 · Left Coast 70s (Rock)</option>
+      <option value="2">FM3 · Radio Paradise Rock</option>
+      <option value="3">FM4 · Radio Paradise Main</option>
+      <option value="4">FM5 · Groove Salad (Chill)</option>
+      <option value="5">FM6 · Nightride FM (Synth)</option>
+      <option value="6">FM7 · Vaporwaves (Lo-Fi)</option>
+    </select>
+  </div>
+  <div id="radBox" class="hidden" style="margin:2px 0 6px;padding:7px 8px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);font-size:11.5px">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px">
+      <span id="radStat" class="k" style="flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Off</span>
+      <div style="display:flex;gap:4px;flex:0 0 auto">
+        <button type="button" id="radPrev" style="padding:2px 7px;font-size:11px" title="Previous station ([)">◀</button>
+        <button type="button" id="radNext" style="padding:2px 7px;font-size:11px" title="Next station (])">▶</button>
+        <button type="button" id="radLocal" style="padding:2px 7px;font-size:11px" title="Play local MP3 / audio files">MP3</button>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin:3px 0"><span class="k">Volume</span><input type="range" id="radVol" min="0" max="100" step="5" value="55" style="width:104px"><span id="radVolV" style="width:32px;text-align:right">55%</span></div>
+    <label style="display:inline-flex;align-items:center;gap:5px;margin:4px 0 6px;font-size:11px" class="k"><input type="checkbox" id="radAnywhere">Keep playing outside truck</label>
+    <div style="display:flex;gap:4px">
+      <input type="text" id="radQ" placeholder="Search live FM (e.g. Edmonton, Jazz)…" style="flex:1 1 auto;min-width:0;padding:4px 7px;font-size:11px;border-radius:7px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);color:#fff">
+      <button type="button" id="radFind" style="flex:0 0 auto;padding:3px 8px;font-size:11px">Find</button>
+    </div>
+    <div id="radRes" class="hidden" style="margin-top:5px;display:grid;gap:3px;max-height:112px;overflow:auto"></div>
+    <input type="file" id="radFiles" accept="audio/*" multiple class="hidden">
+  </div>
   <div class="group" title="Walk / Fly / Drive / Heli: when you get near the edge of the loaded area and the folder has LiDAR beyond it, load the next area (current Area size) centred on you. The truck and helicopter come with you.">
     <label>Auto-load next area</label>
     <select id="autoLoad" autocomplete="off"><option value="1" selected>On</option><option value="0">Off</option></select>
@@ -1415,7 +1446,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-var STREAM, PROF2D, BOX2D, HEADTRACK, MIRRORS, SLING;   // hoisted module bindings (no TDZ when referenced by earlier callbacks or startup hooks)
+var STREAM, PROF2D, BOX2D, HEADTRACK, MIRRORS, SLING, RADIO;   // hoisted module bindings (no TDZ when referenced by earlier callbacks or startup hooks)
 // ======================================================================
 //  CONTROLS: your own keys, mouse and controller settings (Settings → Controls). Saved in this browser.
 //  Keys: a remapped key is translated, before anything else sees it, into the key the app expects, so every part of
@@ -3454,7 +3485,7 @@ const HELP = {
   walk: '<b>WASD</b> move · <b>Click</b> mouse look · <b>Space</b> jump · <b>V</b> view · <b>F</b> pin · <b>T</b> tape',
   fly: '<b>WASD</b> fly where you look · <b>Space/C</b> up/down · <b>Shift</b> fast · <b>V</b> view',
   heli: '<b>WASD</b> move · <b>Q/E</b> turn · <b>Space/C</b> up/down · <b>V</b> view · <b>B</b> belly cam · <b>U</b> sling · <b>E</b> exit',
-  drive: '<b>W/S</b> gas/brake · <b>A/D</b> steer · <b>Space</b> handbrake · <b>V</b> view · <b>B</b> rear cam · <b>E</b> exit',
+  drive: '<b>W/S</b> gas/brake · <b>A/D</b> steer · <b>Space</b> handbrake · <b>V</b> view · <b>B</b> rear cam · <b>[/]</b> radio · <b>E</b> exit',
 };
 const HELP_PAD = {
   orbit: '<svg class="ico" viewBox="0 0 24 16" aria-hidden="true"><path d="M6 2h12a5 5 0 0 1 4.6 7l-1.4 3.4a2.6 2.6 0 0 1-4.3.7L15 11H9l-1.9 2.1a2.6 2.6 0 0 1-4.3-.7L1.4 9A5 5 0 0 1 6 2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M6.5 5.5v3M5 7h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="16.5" cy="6" r="1" fill="currentColor"/><circle cx="18.5" cy="8" r="1" fill="currentColor"/></svg> <b>Left stick</b> pan · <b>Right stick</b> rotate · <b>LT/RT</b> zoom · <b>A</b> walk · <b>◀▶</b> sites · <b>Y</b> map',
@@ -3565,6 +3596,7 @@ addEventListener('keydown', e => {
     else if (e.code === 'KeyH') { if (HEADTRACK && HEADTRACK.enabled) HEADTRACK.recenter(true); }
     else if (e.code === 'KeyB' && (mode === 'drive' || mode === 'heli')) { if (MIRRORS) MIRRORS.toggle(); }
     else if (e.code === 'KeyU' && mode === 'heli') { if (SLING) SLING.toggleHook(e.shiftKey); }
+    else if ((e.code === 'BracketLeft' || e.code === 'BracketRight') && (mode === 'drive' || (RADIO && RADIO.anywhere))) { if (RADIO) RADIO.step(e.code === 'BracketRight' ? 1 : -1); }
     else if (mode === 'drive') {
       if (e.code === 'KeyV') cycleDriveCam();
       else if (e.code === 'KeyR') resetTruck();
@@ -4086,7 +4118,11 @@ function makeTruck({ paint = '#f1f2ee', stripe = '#3aa0e0' } = {}) {
     sg.fillStyle = '#8fe2ff'; sg.font = '600 12px monospace'; sg.fillText(`${Math.round(st.alt || 0)} m`, 327, 162);
     sg.fillStyle = '#122230'; sg.fillRect(0, 194, 384, 30);
     sg.fillStyle = '#cfe8ff'; sg.font = '600 13px monospace'; sg.textAlign = 'left';
-    sg.fillText(`E ${Math.round(st.E || 0)}   N ${Math.round(st.N || 0)}`, 12, 214);
+    sg.fillText(`E ${Math.round(st.E || 0)}  N ${Math.round(st.N || 0)}`, 10, 214);
+    if (st.radio) {
+      sg.fillStyle = '#4fd1c5'; sg.font = '700 12px monospace'; sg.textAlign = 'right';
+      sg.fillText(`♫ ${String(st.radio).slice(0, 20)}`, 374, 214);
+    }
     stex.needsUpdate = true;
   }
   drawTruckDash({});
@@ -8875,13 +8911,14 @@ const MYCREW = (() => {
   }
   function frame(dt) {
     if ((envT -= dt) <= 0) { envT = 1; env(); }
-    heliPanel(dt); TOW.frame(dt); if (SLING) SLING.frame(dt); BEACON.frame();
+    heliPanel(dt); TOW.frame(dt); if (SLING) SLING.frame(dt); if (RADIO) RADIO.frame(dt); BEACON.frame();
     if (truckModel && truckGroup.visible) truckModel.update(dt, {
       speed: truck ? truck.v : 0, steer: truck ? truck.steer / TRK.steerMax : 0,
       pitch: truck ? truck.pitch : 0, roll: truck ? truck.roll : 0, hdg: truck ? truck.yaw * 180 / Math.PI : 0,
       E: truck && T ? truck.pos.x + T.cx : 0, N: truck && T ? T.cy - truck.pos.z : 0,
       alt: truck && T ? (truck.pos.y - TRK.cgH) + T.z0 : 0,
-      towing: !!(ME.tow && driveKind === 'truck' && !TOW.parked), rain: CREWENV.rain, wheels: false,
+      towing: !!(ME.tow && driveKind === 'truck' && !TOW.parked), rain: CREWENV.rain,
+      radio: RADIO && RADIO.label ? RADIO.label : '', wheels: false,
     });
     const v = mode === 'drive' && truck && truckGroup.visible ? truckModel : mode === 'heli' && heli && heliGroup.visible ? heliModel : null;
     const key = ME.b + hat();
@@ -10747,7 +10784,7 @@ const SIM = (() => {
 // ---------- Settings → Controls: mouse, keys, controller ----------
 const CTRLUI = (() => {
   const ACTIONS = [['KeyW', 'Forward'], ['KeyS', 'Back'], ['KeyA', 'Left'], ['KeyD', 'Right'], ['Space', 'Jump / up'], ['KeyC', 'Down (fly / heli)'], ['ShiftLeft', 'Run / fast'],
-    ['KeyE', 'Interact / get in or out'], ['KeyF', 'Drop a pin'], ['KeyT', 'Measuring tape'], ['KeyV', 'Change view'], ['KeyB', 'Rear / Belly PIP camera'], ['KeyL', 'Lamp / lights'], ['KeyH', 'Recenter head tracking'], ['KeyM', 'Map (2D) ⇄ 3D'], ['Tab', 'LiDAR map (2D) ⇄ 3D'], ['KeyG', 'Ping (in a room)']];
+    ['KeyE', 'Interact / get in or out'], ['KeyF', 'Drop a pin'], ['KeyT', 'Measuring tape'], ['KeyV', 'Change view'], ['KeyB', 'Rear / Belly PIP camera'], ['KeyU', 'Truck ramp / Heli sling'], ['BracketRight', 'Truck radio next station'], ['KeyL', 'Lamp / lights'], ['KeyH', 'Recenter head tracking'], ['KeyM', 'Map (2D) ⇄ 3D'], ['Tab', 'LiDAR map (2D) ⇄ 3D'], ['KeyG', 'Ping (in a room)']];
   const PADB = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L-stick', 'R-stick', 'D-pad ▲', 'D-pad ▼', 'D-pad ◀', 'D-pad ▶'];
   const PADA = [[0, 'Jump · walk · get in/out'], [1, 'Orbit · handbrake'], [2, 'Colour · lights'], [3, 'Map · camera'], [4, 'Sun earlier'], [5, 'Sun later'], [12, 'Patrol (heli)'], [13, 'Reset vehicle']];
   const nice = code => code.replace(/^Key/, '').replace(/^Digit/, '').replace('ShiftLeft', 'Shift').replace('ShiftRight', 'R-Shift').replace('ControlLeft', 'Ctrl').replace('Space', 'Space').replace('Arrow', '');
@@ -11863,7 +11900,229 @@ SLING = (() => {
   };
 })();
 
-window.__slopeWalk = { DCAM, TAPE, CHG, SIM, LMAP, STREAM, PROF2D, BOX2D, HEADTRACK, MIRRORS, SLING, tilesIn: (...a) => tilesIn(...a), SNOW, WALKS, INSTR, MAP2D, applyColour: k => applyColour(k), busy: m => busy(m), CREW, TOW, MYCREW, PINS, ME, get truckModel() { return truckModel; }, get heliModel() { return heliModel; }, get driveKind() { return driveKind; }, orbit, PHOTOS, MP, AREA, JUMP, TP, get mode() { return mode; }, get truck() { return truck; }, get heli() { return heli; }, HELI, stepHeli, TRK, stepTruck, spawnTruck, groundY: (x, z) => groundY(x, z), setMode, renderer, pick, scene, cam: camera, parseGo, contourGroup, heightAt, get mesh() { return mesh; }, get T() { return T; }, get SITES() { return SITES; }, get INDEX() { return INDEX; }, indexEntries, goSite, loadArea, loadKmz };
+// ======================================================================
+//  RADIO: Live HTTPS FM/internet radio + Radio Browser search + local MP3s
+//  for the Truck cab. Auto-fades outside the truck, subtle FM static sweep,
+//  and live station ticker on the Truck center console display.
+// ======================================================================
+RADIO = (() => {
+  const PRESETS = [
+    { name: 'FM1 · Boot Liquor', url: 'https://ice1.somafm.com/bootliquor-128-mp3' },
+    { name: 'FM2 · Left Coast 70s', url: 'https://ice1.somafm.com/seventies-128-mp3' },
+    { name: 'FM3 · Paradise Rock', url: 'https://stream.radioparadise.com/rock-128' },
+    { name: 'FM4 · Paradise Main', url: 'https://stream.radioparadise.com/mp3-128' },
+    { name: 'FM5 · Groove Salad', url: 'https://ice1.somafm.com/groovesalad-128-mp3' },
+    { name: 'FM6 · Nightride FM', url: 'https://stream.nightride.fm/nightride.mp3' },
+    { name: 'FM7 · Vaporwaves', url: 'https://ice1.somafm.com/vaporwaves-128-mp3' },
+  ];
+  let cfg = { vol: 55, anywhere: false, lastIdx: 0 };
+  try { cfg = Object.assign(cfg, JSON.parse(localStorage.getItem('sw.rad') || '{}')); } catch (e) {}
+  const save = () => { try { localStorage.setItem('sw.rad', JSON.stringify(cfg)); } catch (e) {} };
+
+  const audio = new Audio();
+  audio.preload = 'none';
+  let actx = null;
+  let active = false, curIdx = -1, curName = '', curUrl = '', stateTxt = 'Off', curGain = 0;
+  let localTracks = [], localIdx = -1;
+
+  const sel = $('radSel'), box = $('radBox'), stat = $('radStat'), volIn = $('radVol'), volV = $('radVolV');
+  const anyCb = $('radAnywhere'), qIn = $('radQ'), findB = $('radFind'), resBox = $('radRes'), fileIn = $('radFiles');
+
+  function playStatic() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!actx) actx = new AC();
+      if (actx.state === 'suspended') actx.resume();
+      const dur = 0.22, sr = actx.sampleRate, buf = actx.createBuffer(1, Math.floor(sr * dur), sr), d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) {
+        const env = Math.sin((i / d.length) * Math.PI);
+        d[i] = (Math.random() * 2 - 1) * env * 0.16;
+      }
+      const src = actx.createBufferSource(); src.buffer = buf;
+      const filt = actx.createBiquadFilter(); filt.type = 'bandpass'; filt.frequency.value = 1400; filt.Q.value = 1.2;
+      const g = actx.createGain(); g.gain.value = (cfg.vol / 100) * 0.45;
+      src.connect(filt); filt.connect(g); g.connect(actx.destination);
+      src.start();
+    } catch (e) {}
+  }
+
+  function updateUI() {
+    if (box) box.classList.toggle('hidden', !active && sel && sel.value === 'off');
+    if (volIn) { volIn.value = String(cfg.vol); volV.textContent = cfg.vol + '%'; }
+    if (anyCb) anyCb.checked = !!cfg.anywhere;
+    if (stat) {
+      stat.textContent = stateTxt;
+      stat.style.color = !active ? '' : stateTxt.startsWith('Error') ? '#ff9f6b' : stateTxt.startsWith('Paused') || stateTxt.startsWith('Buffering') ? '#ffd27a' : '#4fd1c5';
+    }
+  }
+
+  function targetGain() {
+    if (!active) return 0;
+    const base = cfg.vol / 100;
+    if (cfg.anywhere) return base;
+    if (mode === 'drive' && driveKind === 'truck') return DCAM.view === 'cab' ? base : base * 0.45;
+    if (mode === 'drive' && driveKind === 'argo') return base * 0.55;
+    return 0;
+  }
+
+  function stop(announce) {
+    active = false; curIdx = -1; curName = ''; curUrl = ''; stateTxt = 'Off'; curGain = 0;
+    try { audio.pause(); audio.removeAttribute('src'); audio.load(); } catch (e) {}
+    if (sel) sel.value = 'off';
+    updateUI();
+    if (announce) toast('Truck radio off', 1200);
+  }
+
+  function tune(name, url, idx, quiet) {
+    active = true; curIdx = idx; curName = name; curUrl = url;
+    if (idx >= 0) { cfg.lastIdx = idx; save(); }
+    if (box) box.classList.remove('hidden');
+    playStatic();
+    stateTxt = `Buffering · ${name}`;
+    updateUI();
+    try {
+      audio.src = url;
+      const tg = targetGain();
+      curGain = tg;
+      audio.volume = Math.max(0, Math.min(1, tg));
+      const p = audio.play();
+      if (p && p.catch) p.catch(err => {
+        stateTxt = err.name === 'NotAllowedError' ? 'Click play or press ] to start audio' : 'Error · stream blocked or unavailable';
+        updateUI();
+      });
+    } catch (e) {
+      stateTxt = 'Error · could not open stream';
+      updateUI();
+    }
+    if (!quiet) toast(targetGain() > 0 ? `Radio: ${name}` : `Radio tuned: ${name} (plays in Truck)`, 2000);
+  }
+
+  function tunePreset(idx, quiet) {
+    const p = PRESETS[((idx % PRESETS.length) + PRESETS.length) % PRESETS.length];
+    const k = PRESETS.indexOf(p);
+    if (sel) sel.value = String(k);
+    tune(p.name, p.url, k, quiet);
+  }
+
+  function step(dir) {
+    if (localTracks.length && localIdx >= 0 && active) {
+      localIdx = (localIdx + dir + localTracks.length) % localTracks.length;
+      const tr = localTracks[localIdx];
+      tune(tr.name, tr.url, -2, false);
+      return;
+    }
+    if (!active) { tunePreset(cfg.lastIdx || 0, false); return; }
+    const next = curIdx < 0 ? 0 : (curIdx + dir + PRESETS.length) % PRESETS.length;
+    tunePreset(next, false);
+  }
+
+  audio.addEventListener('playing', () => { if (!active) return; stateTxt = targetGain() > 0 ? `Live · ${curName}` : `Paused outside truck · ${curName}`; updateUI(); });
+  audio.addEventListener('waiting', () => { if (!active) return; stateTxt = `Buffering · ${curName}`; updateUI(); });
+  audio.addEventListener('error', () => { if (!active) return; stateTxt = `Error · ${curName} unreachable (try MP3 or another station)`; updateUI(); });
+  audio.addEventListener('ended', () => { if (localTracks.length && localIdx >= 0 && active) step(1); });
+
+  async function searchStations() {
+    const q = (qIn ? qIn.value : '').trim();
+    if (!q || !resBox) return;
+    if (findB) { findB.disabled = true; findB.textContent = '…'; }
+    resBox.classList.remove('hidden');
+    resBox.innerHTML = '<div class="k" style="font-size:11px">Searching HTTPS stations…</div>';
+    try {
+      const url = `https://de1.api.radio-browser.info/json/stations/search?name=${encodeURIComponent(q)}&limit=18&hidebroken=true&order=clickcount&reverse=true`;
+      const r = await fetch(url);
+      const list = await r.json();
+      const good = (Array.isArray(list) ? list : []).filter(s => {
+        const u = String(s.url_resolved || s.url || '');
+        const c = String(s.codec || '').toUpperCase();
+        return u.startsWith('https://') && !u.includes('.m3u8') && (c.includes('MP3') || c.includes('AAC') || c.includes('OGG'));
+      }).slice(0, 6);
+      if (!good.length) {
+        resBox.innerHTML = '<div class="k" style="font-size:11px">No HTTPS MP3/AAC stations found. Try another keyword.</div>';
+      } else {
+        resBox.innerHTML = '';
+        for (const s of good) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.style.cssText = 'text-align:left;padding:4px 7px;font-size:11px;border-radius:7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+          const nm = String(s.name || 'Station').trim().slice(0, 28);
+          btn.textContent = `${nm}${s.countrycode ? ' · ' + s.countrycode : ''}`;
+          btn.onclick = () => {
+            btn.blur();
+            if (sel) {
+              let opt = sel.querySelector('option[value="custom"]');
+              if (!opt) { opt = document.createElement('option'); opt.value = 'custom'; sel.appendChild(opt); }
+              opt.textContent = nm; sel.value = 'custom';
+            }
+            localIdx = -1;
+            tune(nm, s.url_resolved || s.url, -1, false);
+          };
+          resBox.appendChild(btn);
+        }
+      }
+    } catch (err) {
+      resBox.innerHTML = '<div class="k" style="font-size:11px;color:#ff9f6b">Station search unavailable on this network.</div>';
+    } finally {
+      if (findB) { findB.disabled = false; findB.textContent = 'Find'; }
+    }
+  }
+
+  function frame(dt) {
+    if (!active) return;
+    const tg = targetGain();
+    curGain += (tg - curGain) * (1 - Math.exp(-Math.min(dt, 0.05) * 6));
+    const v = Math.max(0, Math.min(1, curGain));
+    if (Math.abs(audio.volume - v) > 0.005) audio.volume = v;
+    if (tg === 0 && !audio.paused && curGain < 0.01) {
+      audio.pause();
+      stateTxt = `Paused outside truck · ${curName}`;
+      updateUI();
+    } else if (tg > 0 && audio.paused && curUrl) {
+      audio.play().catch(() => {});
+    }
+  }
+
+  if (sel) sel.onchange = e => {
+    const v = e.target.value;
+    if (v === 'off') return stop(true);
+    localIdx = -1;
+    const i = +v;
+    if (Number.isInteger(i) && PRESETS[i]) tunePreset(i, false);
+  };
+  if ($('radPrev')) $('radPrev').onclick = e => { e.currentTarget.blur(); step(-1); };
+  if ($('radNext')) $('radNext').onclick = e => { e.currentTarget.blur(); step(1); };
+  if (volIn) volIn.oninput = e => { cfg.vol = +e.target.value; volV.textContent = cfg.vol + '%'; save(); };
+  if (anyCb) anyCb.onchange = e => { cfg.anywhere = e.target.checked; save(); };
+  if (findB) findB.onclick = e => { e.currentTarget.blur(); searchStations(); };
+  if (qIn) qIn.addEventListener('keydown', e => { if (e.key === 'Enter') searchStations(); });
+  if ($('radLocal') && fileIn) {
+    $('radLocal').onclick = e => { e.currentTarget.blur(); fileIn.click(); };
+    fileIn.onchange = () => {
+      const files = [...(fileIn.files || [])];
+      if (!files.length) return;
+      for (const t of localTracks) try { URL.revokeObjectURL(t.url); } catch (e) {}
+      localTracks = files.map(f => ({ name: f.name.replace(/\.[^.]+$/, '').slice(0, 26), url: URL.createObjectURL(f) }));
+      localIdx = 0;
+      if (sel) {
+        let opt = sel.querySelector('option[value="local"]');
+        if (!opt) { opt = document.createElement('option'); opt.value = 'local'; sel.appendChild(opt); }
+        opt.textContent = `Local (${localTracks.length} track${localTracks.length > 1 ? 's' : ''})`; sel.value = 'local';
+      }
+      tune(localTracks[0].name, localTracks[0].url, -2, false);
+    };
+  }
+  addEventListener('pagehide', () => stop(false));
+  updateUI();
+
+  return {
+    frame, step, stop, tunePreset,
+    get active() { return active; },
+    get anywhere() { return !!cfg.anywhere; },
+    get label() { return active && targetGain() > 0 ? curName : ''; },
+  };
+})();
+
+window.__slopeWalk = { DCAM, TAPE, CHG, SIM, LMAP, STREAM, PROF2D, BOX2D, HEADTRACK, MIRRORS, SLING, RADIO, tilesIn: (...a) => tilesIn(...a), SNOW, WALKS, INSTR, MAP2D, applyColour: k => applyColour(k), busy: m => busy(m), CREW, TOW, MYCREW, PINS, ME, get truckModel() { return truckModel; }, get heliModel() { return heliModel; }, get driveKind() { return driveKind; }, orbit, PHOTOS, MP, AREA, JUMP, TP, get mode() { return mode; }, get truck() { return truck; }, get heli() { return heli; }, HELI, stepHeli, TRK, stepTruck, spawnTruck, groundY: (x, z) => groundY(x, z), setMode, renderer, pick, scene, cam: camera, parseGo, contourGroup, heightAt, get mesh() { return mesh; }, get T() { return T; }, get SITES() { return SITES; }, get INDEX() { return INDEX; }, indexEntries, goSite, loadArea, loadKmz };
 </script>
 </body>
 </html>
