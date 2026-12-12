@@ -3921,25 +3921,101 @@ function makeTruck({ paint = '#f1f2ee', stripe = '#3aa0e0' } = {}) {
         lit(redMat, [[.12, .34, .05, -.92, 1.5, 2.93], [.12, .34, .05, .92, 1.5, 2.93]]));
   const swl = mesh(new THREE.TorusGeometry(.19, .035, 6, 16), new THREE.MeshLambertMaterial({ color: '#1d2124' })); swl.position.set(-.45, 1.56, -.88); swl.rotation.x = -1.05; g.add(swl);
   swl.add(mesh(cached('swSpk', () => vox([[.34, .03, .03, 0, 0, 0, '#1d2124'], [.03, .2, .03, 0, -.09, 0, '#1d2124'], [.1, .1, .05, 0, 0, .01, '#2e3438']]))));   // spokes + hub
-  // cab interior: dash top, gauge pod, centre stack with screen, console and shifter, door cards, headliner, visors, mirror, floor mats
+  // cab interior: sculpted dash, stalks, centre stack, console + cupholders + travel mug, VHF field radio, A-pillar grab handles, door cards + switches, overhead map console, visors, mirrors, passenger hard hat & clipboard
   g.add(mesh(cached('truckCab', () => vox([
-    [1.84, .06, .44, 0, 1.55, -1.12, '#2a2f33'], [.42, .05, .12, -.45, 1.615, -1.0, '#23272b'],                      // dash top + gauge hood
-    [.38, .36, .06, 0, 1.38, -1.06, '#2c3135'], [.26, .15, .01, 0, 1.45, -1.025, '#163049'], [.3, .03, .012, 0, 1.32, -1.026, '#4fd1c5'],  // centre stack + screen
-    ...[-.08, 0, .08].map(x => [.04, .04, .03, x, 1.25, -1.03, '#8d969b']), ...[-.75, .75, -.15, .15].map(x => [.12, .05, .02, x, 1.5, -.9, '#16191c']),   // knobs + vents
-    [.32, .22, .9, 0, 1.0, -.4, '#2c3135'], [.3, .06, .34, 0, 1.13, -.05, '#3d454b'], [.03, .2, .03, 0, 1.2, -.62, '#16191c'], [.06, .06, .08, 0, 1.31, -.62, '#b9bec2'],   // console, armrest, shifter
-    ...[-1, 1].flatMap(sx => [[.05, .42, 1.3, sx * .9, 1.3, -.35, '#3a4146'], [.08, .05, .6, sx * .86, 1.36, -.3, '#2c3135'], [.04, .04, .1, sx * .87, 1.44, -.55, '#b9bec2']]),   // door cards, armrests, handles
-    [1.78, .02, 1.88, 0, 2.185, -.35, '#cfcbc0'], ...[-.45, .45].map(x => [.46, .02, .2, x, 2.17, -1.16, '#cfc8b5']), [.2, .055, .02, 0, 2.1, -1.22, '#16191c'], [.025, .06, .025, 0, 2.15, -1.22, '#16191c'],   // headliner, visors, mirror
-    ...[-.45, .45].map(x => [.6, .015, .7, x, .8, -.75, '#1c1f22']), [.12, .02, .3, -.2, 1.57, -1.2, '#f2c300'],                         // floor mats, a notebook on the dash
-    [.06, .06, .3, -.45, 1.5, -.98, '#1d2124'],                                                                                      // steering column
+    [1.84, .06, .44, 0, 1.55, -1.12, '#2a2f33'], [.46, .055, .14, -.45, 1.62, -1.0, '#23272b'],                     // dash top + gauge hood
+    [.40, .38, .06, 0, 1.38, -1.06, '#2c3135'], [.3, .03, .012, 0, 1.30, -1.026, '#4fd1c5'],                        // centre stack bezel + climate bar
+    ...[-.09, 0, .09].map(x => [.038, .038, .03, x, 1.24, -1.028, '#8d969b']), ...[-.76, .76, -.16, .16].map(x => [.12, .055, .022, x, 1.50, -.90, '#16191c']),   // climate knobs + vents
+    [.44, .18, .04, .54, 1.28, -1.02, '#33393e'], [.12, .025, .02, .54, 1.35, -.995, '#8d969b'],                    // passenger glovebox + latch
+    [.32, .22, .94, 0, 1.0, -.4, '#2c3135'], [.3, .06, .34, 0, 1.13, -.05, '#3d454b'],                              // console + padded armrest
+    [.085, .015, .085, -.07, 1.115, -.42, '#14171a'], [.085, .015, .085, .07, 1.115, -.42, '#14171a'],              // twin cupholders
+    [.072, .16, .072, -.07, 1.19, -.42, '#aeb7bd'], [.078, .028, .078, -.07, 1.275, -.42, '#1c2024'],               // stainless field travel mug
+    // 2-way VHF field radio + speaker-mic handset clipped beside centre stack
+    [.14, .06, .14, .25, 1.26, -1.02, '#1c2024'], [.08, .026, .01, .25, 1.265, -.948, '#2aff6a'],
+    [.048, .085, .035, .21, 1.39, -1.00, '#171a1d'], [.02, .02, .02, .21, 1.44, -1.00, '#d8261d'],
+    // steering column + turn-signal & wiper stalks
+    [.06, .06, .3, -.45, 1.50, -.98, '#1d2124'], [.16, .018, .018, -.58, 1.54, -.94, '#16191c'], [.14, .018, .018, -.32, 1.54, -.94, '#16191c'],
+    // door cards, padded armrests, silver latches, window switch pods, speaker grilles, A-pillar grab handles
+    ...[-1, 1].flatMap(sx => [
+      [.05, .44, 1.36, sx * .90, 1.30, -.35, '#3a4146'], [.08, .055, .64, sx * .86, 1.36, -.30, '#2c3135'],
+      [.04, .04, .10, sx * .87, 1.44, -.55, '#b9bec2'], [.045, .025, .14, sx * .855, 1.395, -.46, '#16191c'],
+      [.02, .16, .18, sx * .875, 1.14, -.64, '#1c2024'], [.038, .26, .038, sx * .875, 1.88, -1.21, '#262b30'],
+    ]),
+    // headliner, overhead map-light console, sun visors, rearview mirror + reflective mirror glass (inside + exterior)
+    [1.78, .02, 1.88, 0, 2.185, -.35, '#cfcbc0'], [.22, .045, .36, 0, 2.16, -1.00, '#2c3237'],
+    ...[-.05, .05].map(x => [.04, .015, .04, x, 2.135, -1.06, '#fff0c2']),
+    ...[-.45, .45].map(x => [.46, .02, .20, x, 2.165, -1.16, '#cfc8b5']),
+    [.22, .06, .022, 0, 2.09, -1.22, '#16191c'], [.20, .048, .006, 0, 2.09, -1.206, '#9cb6c7'], [.025, .06, .025, 0, 2.14, -1.22, '#16191c'],
+    ...[-1, 1].map(sx => [.07, .17, .012, sx * 1.08, 1.72, -1.075, '#a8c2d4']),                                      // reflective glass in exterior side mirrors
+    // floor mats, dash notebook, passenger-seat hard hat + clipboard
+    ...[-.45, .45].map(x => [.6, .015, .7, x, .8, -.75, '#1c1f22']), [.13, .02, .28, -.20, 1.57, -1.20, '#f2c300'],
+    [.22, .04, .26, .46, 1.02, -.24, '#f2c300'], [.18, .10, .20, .46, 1.08, -.24, '#f2c300'],                        // yellow hard hat on passenger seat
+    [.22, .018, .28, .44, 1.015, -.46, '#8b5e34'], [.18, .01, .23, .44, 1.026, -.46, '#eef2f5'],                     // field clipboard
   ]))));
-  // gauge faces (speedo + tach) and a speedo needle the drive speed turns
-  const gauges = new THREE.Mesh(cached('truckGaugeG', () => new THREE.PlaneGeometry(.44, .13)), cached('truckGaugeM', () => { const c = document.createElement('canvas'); c.width = 256; c.height = 76; const x = c.getContext('2d');
-    x.fillStyle = '#0d1114'; x.fillRect(0, 0, 256, 76); for (const cx of [64, 192]) { x.strokeStyle = '#cfe3ea'; x.lineWidth = 3; x.beginPath(); x.arc(cx, 40, 30, Math.PI * .75, Math.PI * 2.25); x.stroke();
-      for (let i = 0; i <= 8; i++) { const a = Math.PI * .75 + i / 8 * Math.PI * 1.5; x.beginPath(); x.moveTo(cx + Math.cos(a) * 24, 40 + Math.sin(a) * 24); x.lineTo(cx + Math.cos(a) * 30, 40 + Math.sin(a) * 30); x.stroke(); } }
-    x.fillStyle = '#f2c300'; x.fillRect(118, 30, 20, 16); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshBasicMaterial({ map: t }); }));
-  gauges.position.set(-.45, 1.58, -.94); gauges.rotation.x = -.25; g.add(gauges);
-  const needle = new THREE.Mesh(cached('truckNeedleG', () => new THREE.BoxGeometry(.004, .05, .002).translate(0, .022, 0)), cached('truckNeedleM', () => new THREE.MeshBasicMaterial({ color: '#ff5a3a' })));
-  needle.position.set(-.56, 1.578, -.935); needle.rotation.x = -.25; g.add(needle);
+  // animated console shifter + rain-driven windshield wipers
+  const shifter = new THREE.Group(); shifter.position.set(0, 1.11, -.62); g.add(shifter);
+  shifter.add(mesh(cached('truckShift', () => vox([[.10, .03, .14, 0, .01, 0, '#181c20'], [.028, .20, .028, 0, .10, 0, '#16191c'], [.062, .062, .085, 0, .21, 0, '#b9bec2']]))));
+  const wiperGeo = cached('truckWiper', () => vox([[.018, .44, .016, 0, .22, 0, '#14171a'], [.014, .34, .012, .018, .26, 0, '#23282d']]));
+  const wiperL = new THREE.Group(); wiperL.position.set(-.72, 1.58, -1.30); wiperL.rotation.z = -1.38; wiperL.add(mesh(wiperGeo));
+  const wiperR = new THREE.Group(); wiperR.position.set(-.04, 1.58, -1.30); wiperR.rotation.z = -1.38; wiperR.add(mesh(wiperGeo));
+  g.add(wiperL, wiperR);
+  // live instrument cluster (speedo + tach + gear/4WD) + live center field GPS/inclinometer screen
+  const gc = document.createElement('canvas'); gc.width = 384; gc.height = 112; const gg = gc.getContext('2d');
+  const gtex = new THREE.CanvasTexture(gc); gtex.colorSpace = THREE.SRGBColorSpace;
+  const gauges = new THREE.Mesh(cached('truckGaugeG', () => new THREE.PlaneGeometry(.45, .132)), new THREE.MeshBasicMaterial({ map: gtex, toneMapped: false }));
+  gauges.position.set(-.45, 1.58, -.936); gauges.rotation.x = -.25; g.add(gauges);
+  const sc = document.createElement('canvas'); sc.width = 384; sc.height = 224; const sg = sc.getContext('2d');
+  const stex = new THREE.CanvasTexture(sc); stex.colorSpace = THREE.SRGBColorSpace;
+  const screen = new THREE.Mesh(cached('truckScrG', () => new THREE.PlaneGeometry(.275, .16)), new THREE.MeshBasicMaterial({ map: stex, toneMapped: false }));
+  screen.position.set(0, 1.45, -1.022); screen.rotation.x = -.12; g.add(screen);
+  function drawTruckDash(st) {
+    const kmh = Math.abs(st.speed || 0) * 3.6, v = st.speed || 0, gear = Math.abs(v) < 0.25 ? 'P' : v < 0 ? 'R' : 'D';
+    const rpm = Math.min(6, 0.8 + (kmh / 18) % 3.2 + (kmh > 60 ? 1.4 : 0));
+    const pDeg = (st.pitch || 0) * 57.2958, rDeg = (st.roll || 0) * 57.2958, hdg = (((st.hdg || 0) % 360) + 360) % 360;
+    // 1. Instrument cluster (384 × 112)
+    gg.fillStyle = '#090d11'; gg.fillRect(0, 0, 384, 112);
+    const dial = (cx, val, max, lab) => {
+      gg.strokeStyle = '#253038'; gg.lineWidth = 6; gg.beginPath(); gg.arc(cx, 60, 40, Math.PI * .75, Math.PI * 2.25); gg.stroke();
+      gg.strokeStyle = '#4fd1c5'; gg.lineWidth = 3; gg.beginPath(); gg.arc(cx, 60, 40, Math.PI * .75, Math.PI * .75 + Math.min(1, val / max) * Math.PI * 1.5); gg.stroke();
+      const ang = Math.PI * .75 + Math.min(1, val / max) * Math.PI * 1.5;
+      gg.strokeStyle = '#ff5a3a'; gg.lineWidth = 3; gg.beginPath(); gg.moveTo(cx, 60); gg.lineTo(cx + Math.cos(ang) * 34, 60 + Math.sin(ang) * 34); gg.stroke();
+      gg.fillStyle = '#eef5f8'; gg.font = '700 18px monospace'; gg.textAlign = 'center'; gg.fillText(Math.round(val), cx, 84);
+      gg.fillStyle = '#7f93a0'; gg.font = '600 10px monospace'; gg.fillText(lab, cx, 100);
+    };
+    dial(78, kmh, 120, 'KM/H');
+    dial(306, rpm * 1000, 6000, 'RPM');
+    gg.fillStyle = '#141b22'; gg.fillRect(142, 16, 100, 80);
+    gg.fillStyle = gear === 'R' ? '#ff9f43' : '#4fd1c5'; gg.font = '700 32px monospace'; gg.textAlign = 'center'; gg.fillText(gear, 192, 54);
+    gg.fillStyle = '#ffd27a'; gg.font = '700 12px monospace'; gg.fillText('4×4 HI', 192, 76);
+    gg.fillStyle = '#8fa3ae'; gg.font = '600 11px monospace'; gg.fillText(`${String(Math.round(hdg)).padStart(3, '0')}°`, 192, 91);
+    gtex.needsUpdate = true;
+    // 2. Center console field display: pitch/roll inclinometer + UTM + towing status (384 × 224)
+    sg.fillStyle = '#081018'; sg.fillRect(0, 0, 384, 224);
+    sg.fillStyle = '#122230'; sg.fillRect(0, 0, 384, 34);
+    sg.fillStyle = '#4fd1c5'; sg.font = '700 14px monospace'; sg.textAlign = 'left'; sg.fillText('FIELD 4×4 · INCLINOMETER', 12, 22);
+    sg.fillStyle = st.towing ? '#ffd27a' : '#7f93a0'; sg.textAlign = 'right'; sg.fillText(st.towing ? 'TOW: ARGO' : 'SOLO', 372, 22);
+    const inc = (cx, deg, lab) => {
+      const warn = Math.abs(deg) > 22 ? '#ff5a3a' : Math.abs(deg) > 12 ? '#ffd27a' : '#4fd1c5';
+      sg.strokeStyle = '#243848'; sg.lineWidth = 2; sg.beginPath(); sg.arc(cx, 100, 44, 0, 7); sg.stroke();
+      sg.save(); sg.translate(cx, 100); sg.rotate(deg * Math.PI / 180);
+      sg.fillStyle = warn; sg.fillRect(-26, -6, 52, 12); sg.fillRect(-16, -18, 32, 12);
+      sg.restore();
+      sg.fillStyle = warn; sg.font = '700 20px monospace'; sg.textAlign = 'center'; sg.fillText(`${deg >= 0 ? '+' : ''}${Math.round(deg)}°`, cx, 168);
+      sg.fillStyle = '#8fa3ae'; sg.font = '600 11px monospace'; sg.fillText(lab, cx, 184);
+    };
+    inc(88, rDeg, 'ROLL / BANK');
+    inc(216, pDeg, 'PITCH / SLOPE');
+    sg.fillStyle = '#0f1c28'; sg.fillRect(280, 46, 94, 140);
+    sg.fillStyle = '#eef5f8'; sg.font = '700 28px monospace'; sg.textAlign = 'center'; sg.fillText(String(Math.round(kmh)), 327, 86);
+    sg.fillStyle = '#7f93a0'; sg.font = '600 11px monospace'; sg.fillText('KM/H', 327, 103);
+    sg.fillStyle = '#5dff8f'; sg.font = '700 16px monospace'; sg.fillText(`${String(Math.round(hdg)).padStart(3, '0')}°`, 327, 134);
+    sg.fillStyle = '#8fe2ff'; sg.font = '600 12px monospace'; sg.fillText(`${Math.round(st.alt || 0)} m`, 327, 162);
+    sg.fillStyle = '#122230'; sg.fillRect(0, 194, 384, 30);
+    sg.fillStyle = '#cfe8ff'; sg.font = '600 13px monospace'; sg.textAlign = 'left';
+    sg.fillText(`E ${Math.round(st.E || 0)}   N ${Math.round(st.N || 0)}`, 12, 214);
+    stex.needsUpdate = true;
+  }
+  drawTruckDash({});
   const whip = mesh(new THREE.CylinderGeometry(.012, .02, 2.6, 5)); whip.position.set(.95, 2.8, 2.95);
   const flag = mesh(new THREE.BoxGeometry(.02, .22, .34).translate(0, 0, .17), new THREE.MeshLambertMaterial({ color: '#ff7a1a' })); flag.position.set(.95, 3.98, 2.95); g.add(whip, flag);
   // wheels live in the body frame (as in Slope Walk's physics: steer group y = suspension, steer.rotation.y, spin.rotation.x)
@@ -3950,13 +4026,20 @@ function makeTruck({ paint = '#f1f2ee', stripe = '#3aa0e0' } = {}) {
     st.position.set(x * TRK_D.track / 2 * 1.02, TRK_D.wheelR - TRK_D.cgH, z * TRK_D.wheelbase / 2); root.add(st); steer.push(st); spin.push(sp); }
   const y0 = 1.0 - TRK_D.cgH, seats = [{ p: new THREE.Vector3(-.45, y0, -.22), role: 'drive' }, { p: new THREE.Vector3(.45, y0, -.22), role: 'ride' }];
   const doors = [new THREE.Vector3(-1.4, -TRK_D.cgH, -.22), new THREE.Vector3(1.4, -TRK_D.cgH, -.22)];
-  let roll = 0, t = 0;
+  let roll = 0, t = 0, dashT = 0;
   // amber light bar on the roof: its own material so it can flash (beacon.at = glow anchors in the body frame)
   const barMat = new THREE.MeshBasicMaterial({ color: '#ffb020' }); g.add(lit(barMat, [-.42, -.14, .14, .42].map(x => [.24, .08, .2, x, 2.41, -.95])));
   const beacon = { mat: barMat, at: [-.42, -.14, .14, .42].map(x => [x, 2.45 - TRK_D.cgH, -.95]) };
-  return vehicle(root, -TRK_D.cgH, seats, doors, paintMat, { steer, spin, swl, flag, beacon, glass }, (dt, { speed = 0, steer: a = 0, wheels = true } = {}) => {
+  return vehicle(root, -TRK_D.cgH, seats, doors, paintMat, { steer, spin, swl, flag, beacon, glass }, (dt, st = {}) => {
+    const { speed = 0, steer: a = 0, wheels = true, rain = false } = st;
     t += dt; if (wheels) { roll -= speed * dt / TRK_D.wheelR; spin.forEach(s => { s.rotation.x = roll; }); steer[0].rotation.y = steer[1].rotation.y = -a * .47; }
-    swl.rotation.z = a * 1.6; needle.rotation.z = 2.35 - Math.min(1, Math.abs(speed) / 33) * 4.7; flag.rotation.y = Math.sin(t * 3.3) * .3 + Math.min(.8, Math.abs(speed) * .05); });
+    swl.rotation.z = a * 1.6;
+    shifter.rotation.x = Math.abs(speed) < 0.25 ? -.22 : speed < 0 ? -.08 : .18;
+    const wip = rain ? -1.38 + (Math.sin(t * 4.5) * .5 + .5) * 1.25 : -1.38;
+    wiperL.rotation.z = wiperR.rotation.z = wip;
+    flag.rotation.y = Math.sin(t * 3.3) * .3 + Math.min(.8, Math.abs(speed) * .05);
+    if ((dashT -= dt) <= 0) { dashT = 0.1; drawTruckDash(st); }
+  });
 }
 function makeHeli({ paint = '#d8453c', trim = '#f1f2ee' } = {}) {
   const root = new THREE.Group(), g = new THREE.Group(); g.position.y = -HELI_D.skidH; root.add(g);
@@ -4224,11 +4307,38 @@ function makeArgo({ paint = '#5c625f' } = {}) {
     [1.84, .1, 3.2, 0, .74, 0, P], [1.6, .3, 3.0, 0, .6, 0, I], ...[-1, 1].map(sx => [.1, .4, 3.2, sx * .9, .99, 0, P]), [1.84, .4, .1, 0, .99, 1.58, P],
     [1.84, .3, .32, 0, .92, -1.72, P], [1.6, .22, .22, 0, .72, -1.92, P], [1.84, .1, .5, 0, 1.12, -1.45, P], ...[-1, 1].map(sx => [.4, .06, 3.3, sx * .75, .82, 0, P]),
     [.6, .12, .55, 0, .9, -.55, I], [.6, .55, .12, 0, 1.17, -.25, I], ...[-1, 1].flatMap(sx => [[.5, .12, .5, sx * .42, .9, .62, I], [.5, .5, .12, sx * .42, 1.15, .93, I]]),
-    ...[-1, 1].flatMap(sx => [[.04, .38, .04, sx * .26, 1.05, -.98, K], [.05, .05, .16, sx * .26, 1.25, -.98, K]]),
-    [.7, .16, .2, 0, 1.0, -1.2, K], [.14, .1, .02, -.12, 1.07, -1.09, '#ffffff'], [.14, .1, .02, .12, 1.07, -1.09, '#ffffff'],
+    [.72, .18, .22, 0, 1.01, -1.20, K],                                                                             // front dash pod housing
+    ...[-1, 1].map(sx => [.04, .22, .04, sx * .79, 1.85, -.90, '#2a2f34']),                                         // front ROPS cage grab handles
     [.44, .2, .22, 0, .7, -2.08, K], [.06, .06, .14, 0, .66, -2.22, '#a3abb0'], [.12, .3, .12, .78, 1.55, 1.35, '#d8261d'], [.06, .06, .06, .78, 1.73, 1.35, '#17191b'],
     [.03, .9, .03, -.84, 2.7, 1.25, K], [1.5, .06, .5, 0, 1.24, 1.42, K],
   ], paintMat));
+  // animated twin skid-steer levers + live compact digital dash
+  const levGeo = cached('argoLev', () => vox([[.036, .38, .036, 0, .19, 0, K], [.052, .052, .16, 0, .39, 0, '#14171a'], [.03, .03, .04, 0, .39, -.09, '#d8261d']]));
+  const leverL = new THREE.Group(); leverL.position.set(-.26, .88, -.98); leverL.add(mesh(levGeo));
+  const leverR = new THREE.Group(); leverR.position.set(.26, .88, -.98); leverR.add(mesh(levGeo));
+  g.add(leverL, leverR);
+  const ac = document.createElement('canvas'); ac.width = 256; ac.height = 112; const ag = ac.getContext('2d');
+  const atex = new THREE.CanvasTexture(ac); atex.colorSpace = THREE.SRGBColorSpace;
+  const argoDash = new THREE.Mesh(cached('argoDashG', () => new THREE.PlaneGeometry(.52, .14)), new THREE.MeshBasicMaterial({ map: atex, toneMapped: false }));
+  argoDash.position.set(0, 1.07, -1.086); argoDash.rotation.x = -.32; g.add(argoDash);
+  function drawArgoDash(st) {
+    const kmh = Math.abs(st.speed || 0) * 3.6, pDeg = Math.round((st.pitch || 0) * 57.2958), rDeg = Math.round((st.roll || 0) * 57.2958);
+    const hdg = (((st.hdg || 0) % 360) + 360) % 360;
+    ag.fillStyle = '#081014'; ag.fillRect(0, 0, 256, 112);
+    ag.strokeStyle = '#2c3d47'; ag.lineWidth = 2; ag.strokeRect(3, 3, 250, 106);
+    ag.fillStyle = '#4fd1c5'; ag.font = '700 11px monospace'; ag.textAlign = 'left'; ag.fillText('ARGO 8×8 TRACK', 12, 20);
+    ag.fillStyle = '#ffd27a'; ag.textAlign = 'right'; ag.fillText(`HDG ${String(Math.round(hdg)).padStart(3, '0')}°`, 244, 20);
+    ag.fillStyle = '#eef5f8'; ag.font = '700 32px monospace'; ag.textAlign = 'left'; ag.fillText(String(Math.round(kmh)).padStart(2, '0'), 14, 62);
+    ag.fillStyle = '#7f93a0'; ag.font = '600 11px monospace'; ag.fillText('KM/H', 58, 62);
+    const col = Math.max(Math.abs(pDeg), Math.abs(rDeg)) > 24 ? '#ff5a3a' : '#5dff8f';
+    ag.fillStyle = col; ag.font = '700 15px monospace'; ag.textAlign = 'right';
+    ag.fillText(`SLOPE ${pDeg >= 0 ? '+' : ''}${pDeg}°`, 244, 48);
+    ag.fillText(`BANK  ${rDeg >= 0 ? '+' : ''}${rDeg}°`, 244, 68);
+    ag.fillStyle = '#9fd4ef'; ag.font = '600 11px monospace'; ag.textAlign = 'left';
+    ag.fillText(`E ${Math.round(st.E || 0)}  N ${Math.round(st.N || 0)}`, 12, 98);
+    atex.needsUpdate = true;
+  }
+  drawArgoDash({});
   const fl = mesh(new THREE.BoxGeometry(.02, .3, .42).translate(0, 0, .21), new THREE.MeshLambertMaterial({ color: '#ff5a3a' })); fl.position.set(-.84, 3.0, 1.25); g.add(fl);
   g.add(lit(lampMat, [[.2, .14, .04, -.55, .95, -1.89], [.2, .14, .04, .55, .95, -1.89]]));
   const beaMat = new THREE.MeshBasicMaterial({ color: '#ffb020' }), bea = mesh(new THREE.BoxGeometry(.14, .12, .14), beaMat, false); bea.position.set(.3, 2.33, -.85); g.add(bea);
@@ -4252,10 +4362,15 @@ function makeArgo({ paint = '#5c625f' } = {}) {
   layLugs();
   const y0 = .96 - ARGO_D.cgH, seats = [{ p: new THREE.Vector3(0, y0, -.62), role: 'drive' }, { p: new THREE.Vector3(-.42, y0, .55), role: 'ride' }, { p: new THREE.Vector3(.42, y0, .55), role: 'ride' }];
   const doors = [new THREE.Vector3(-1.4, -ARGO_D.cgH, -.62), new THREE.Vector3(-1.4, -ARGO_D.cgH, .55), new THREE.Vector3(1.4, -ARGO_D.cgH, .55)];
-  let t = 0;
-  return vehicle(root, -ARGO_D.cgH, seats, doors, paintMat, { wheels, lugs, flag: fl, beacon: { mat: beaMat, at: [[.3, 2.36 - ARGO_D.cgH, -.85]], mesh: bea } }, (dt, { speed = 0 } = {}) => {
+  let t = 0, dashT = 0;
+  return vehicle(root, -ARGO_D.cgH, seats, doors, paintMat, { wheels, lugs, flag: fl, beacon: { mat: beaMat, at: [[.3, 2.36 - ARGO_D.cgH, -.85]], mesh: bea } }, (dt, st = {}) => {
+    const { speed = 0, steer = 0 } = st;
     t += dt; if (speed) { off -= speed * dt; layLugs(); for (const w of wheels) w.rotation.x -= speed * dt / ARGO_D.wheelR; }
-    fl.rotation.y = Math.sin(t * 3.1) * .35 + Math.sin(t * 7.3) * .08; bea.visible = (t * 1.4) % 1 < .5; });
+    const fwd = Math.max(-.18, Math.min(.18, -speed * .025));
+    leverL.rotation.x = fwd + steer * .28; leverR.rotation.x = fwd - steer * .28;
+    fl.rotation.y = Math.sin(t * 3.1) * .35 + Math.sin(t * 7.3) * .08; bea.visible = (t * 1.4) % 1 < .5;
+    if ((dashT -= dt) <= 0) { dashT = 0.12; drawArgoDash(st); }
+  });
 }
 // ---------- tandem-axle deck trailer with an Argo strapped on (towed by the truck) ----------
 //  local frame: origin = the coupler on the truck's hitch ball, forward −Z (toward the truck), the trailer trails along +Z.
@@ -8627,7 +8742,13 @@ const MYCREW = (() => {
   function frame(dt) {
     if ((envT -= dt) <= 0) { envT = 1; env(); }
     heliPanel(dt); TOW.frame(dt); BEACON.frame();
-    if (truckModel && truckGroup.visible) truckModel.update(dt, { speed: truck ? truck.v : 0, steer: truck ? truck.steer / TRK.steerMax : 0, wheels: false });
+    if (truckModel && truckGroup.visible) truckModel.update(dt, {
+      speed: truck ? truck.v : 0, steer: truck ? truck.steer / TRK.steerMax : 0,
+      pitch: truck ? truck.pitch : 0, roll: truck ? truck.roll : 0, hdg: truck ? truck.yaw * 180 / Math.PI : 0,
+      E: truck && T ? truck.pos.x + T.cx : 0, N: truck && T ? T.cy - truck.pos.z : 0,
+      alt: truck && T ? (truck.pos.y - TRK.cgH) + T.z0 : 0,
+      towing: !!(ME.tow && driveKind === 'truck' && !TOW.parked), rain: CREWENV.rain, wheels: false,
+    });
     const v = mode === 'drive' && truck && truckGroup.visible ? truckModel : mode === 'heli' && heli && heliGroup.visible ? heliModel : null;
     const key = ME.b + hat();
     if (!ch || key !== sig) { if (ch) { ch.root.removeFromParent(); ch.dispose(); } ch = CREW.makeCharacter({ hat: hat(), seed: 7, body: ME.b, gear: 'none', outfit: CREWENV.outfit }); sig = key; inV = null; }
