@@ -4728,7 +4728,7 @@ function makeInstrument(type, opts = {}) {
 const PAINT0 = { truck: '#f1f2ee', heli: '#d8453c', argo: '#5c625f' };
 const ME = (() => {                                       // my crew member and vehicles (kept in this browser only)
   let o = {}; try { o = JSON.parse(localStorage.getItem('sw.crew') || '{}') || {}; } catch (e) {}
-  return { b: o.b === 'f' ? 'f' : 'm', g: ['camera', 'clipboard', 'pack'].includes(o.g) ? o.g : 'none', veh: o.veh === 'argo' ? 'argo' : 'truck', tow: o.tow !== false, sling: ['cargo', 'argo', 'bambi'].includes(o.sling) ? o.sling : 'none', paint: Object.assign({}, PAINT0, o.paint || {}) };
+  return { b: o.b === 'f' ? 'f' : 'm', g: ['camera', 'clipboard', 'pack'].includes(o.g) ? o.g : 'none', veh: o.veh === 'argo' ? 'argo' : 'truck', tow: o.tow !== false, sling: o.sling === 'cargo' ? 'cargo' : 'none', paint: Object.assign({}, PAINT0, o.paint || {}) };
 })();
 const saveMe = () => { try { localStorage.setItem('sw.crew', JSON.stringify(ME)); } catch (e) {} };
 const CREWENV = { outfit: 'none', rain: false };          // what everyone wears: rain jackets in the rain, parkas on winter dates
@@ -8939,7 +8939,7 @@ const MYCREW = (() => {
     <div class="crow2"><span class="clab">View <kbd>V</kbd></span>${grid('tpSeg', [[0, '1st person'], [1, '3rd person']], tp ? 1 : 0, 2)}</div>
     <div class="clab">Vehicles</div>
     <div class="crow2"><span class="clab">Truck tows</span>${grid('meTow', [[1, 'Argo trailer'], [0, 'Nothing']], ME.tow ? 1 : 0, 2)}</div>
-    <div class="crow2"><span class="clab">Heli sling</span>${grid('meSling', [['none', 'None'], ['cargo', 'Cargo net'], ['argo', 'Argo'], ['bambi', 'Bambi']], ME.sling, 4)}</div>
+    <div class="crow2"><span class="clab">Heli sling</span>${grid('meSling', [['none', 'None'], ['cargo', 'Cargo net']], ME.sling, 2)}</div>
     ${[['truck', 'Truck'], ['argo', 'Argo'], ['heli', 'Heli']].map(([k, l]) => `<div class="cveh"><button type="button" class="cgo${k === 'heli' ? '' : ''}" data-go="${k}" title="${k === 'heli' ? 'Fly the helicopter' : 'Drive the ' + l}">${l}</button><div class="paintSw" data-k="${k}">${PAL[k].map(h => `<button type="button" data-h="${h}" style="background:${h}" aria-label="${l} paint ${h}" class="${h === ME.paint[k] ? 'on' : ''}"></button>`).join('')}</div></div>`).join('')}
     <div class="cnote">Saved in this browser.</div>`);
   const mark = (id, v) => document.querySelectorAll(`#${id} button`).forEach(b => b.classList.toggle('on', b.dataset.v === String(v)));
@@ -8955,7 +8955,7 @@ const MYCREW = (() => {
     const b = e.target.closest('.paintSw button'), w = e.target.closest('.paintSw'); if (!b || !w) return; b.blur();
     const k = w.dataset.k; ME.paint[k] = b.dataset.h; saveMe(); w.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
     if (k === 'heli') heliModel.setPaint(b.dataset.h); else if (k === driveKind) truckModel.setPaint(b.dataset.h);
-    if (k === 'argo') { TOW.setArgoPaint(b.dataset.h); if (SLING) SLING.setArgoPaint(b.dataset.h); }
+    if (k === 'argo') TOW.setArgoPaint(b.dataset.h);
     MP.force?.(); kick();
   });
   function setVehicle(kind, quiet) {
@@ -11670,7 +11670,7 @@ MIRRORS = (() => {
 })();
 
 // ======================================================================
-//  SLING: Helicopter long-line sling load (Cargo net / Argo 8×8 / Bambi bucket)
+//  SLING: Helicopter long-line sling load (Geotech Cargo net)
 //  Damped 3D pendulum physics, LiDAR terrain touchdown, hook/release with U.
 // ======================================================================
 SLING = (() => {
@@ -11688,7 +11688,7 @@ SLING = (() => {
   );
   hookDot.visible = false; scene.add(hookDot);
 
-  let curKind = 'none', loadMesh = null, argoObj = null, topOff = 1.6, halfH = 0.55;
+  let curKind = 'none', loadMesh = null, topOff = 1.90, halfH = 0.05;
   let hooked = true, placedT = null;
   const pos = new THREE.Vector3(), vel = new THREE.Vector3(), H = new THREE.Vector3(), Ltop = new THREE.Vector3();
   const dir = new THREE.Vector3(), mid = new THREE.Vector3(), UP_V = new THREE.Vector3(0, 1, 0), tmpQ = new THREE.Quaternion();
@@ -11710,40 +11710,20 @@ SLING = (() => {
   }
 
   function buildLoad(kind) {
-    if (loadMesh) { root.remove(loadMesh); loadMesh = null; argoObj = null; }
-    if (kind === 'none') { root.visible = cable.visible = hookDot.visible = false; return; }
+    if (loadMesh) { root.remove(loadMesh); loadMesh = null; }
+    if (kind !== 'cargo') { root.visible = cable.visible = hookDot.visible = false; return; }
     const g = new THREE.Group();
-    if (kind === 'cargo') {
-      // Geotech cargo net: Pelican cases, water jerrycan, silver drill rods, survey tripod in orange webbing
-      g.add(new THREE.Mesh(CREW.vox([
-        [1.55, .10, 1.35, 0, .05, 0, '#d8661f'],                                                        // heavy cargo sling pallet/net base
-        [.76, .42, .52, -.30, .31, -.22, '#e8b923'], [.78, .06, .54, -.30, .54, -.22, '#c99c14'],       // yellow Pelican case
-        [.56, .34, .44, .38, .27, -.18, '#2b3136'], [.34, .46, .24, .36, .33, .30, '#2e78b8'],          // black instrument case + blue jerrycan
-        [1.45, .16, .18, -.02, .22, .36, '#b7c0c6'], [1.35, .14, .16, -.02, .38, .34, '#e06224'],       // drill rods + orange tripod bag
-        // orange cargo net perimeter straps
-        ...[-.74, 0, .74].map(x => [.05, .62, 1.32, x, .36, 0, '#e86a1f']),
-        ...[-.64, 0, .64].map(z => [1.52, .62, .05, 0, .36, z, '#e86a1f']),
-      ]), CREW.bodyMat));
-      makeBridle(0.72, 0.62, 0.62, 1.85).forEach(m => g.add(m));
-      topOff = 1.90; halfH = 0.05;
-    } else if (kind === 'argo') {
-      argoObj = CREW.makeArgo({ paint: ME.paint.argo });
-      argoObj.root.position.y = CREW.ARGO_D.cgH;
-      g.add(argoObj.root);
-      makeBridle(0.84, 1.15, 2.24, 3.65).forEach(m => g.add(m));
-      topOff = 3.70; halfH = 0.05;
-    } else if (kind === 'bambi') {
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.52, 1.35, 10), new THREE.MeshLambertMaterial({ color: '#d8362a' }));
-      body.position.y = 0.72; g.add(body);
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.055, 6, 14), new THREE.MeshLambertMaterial({ color: '#1a1e22' }));
-      rim.rotation.x = Math.PI / 2; rim.position.y = 1.38; g.add(rim);
-      const water = new THREE.Mesh(new THREE.CircleGeometry(0.76, 12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#2b7ba8' }));
-      water.position.y = 1.24; g.add(water);
-      const valve = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.24, 0.22, 8), new THREE.MeshLambertMaterial({ color: '#1c2024' }));
-      valve.position.y = 0.02; g.add(valve);
-      makeBridle(0.60, 0.60, 1.38, 2.65).forEach(m => g.add(m));
-      topOff = 2.70; halfH = 0.08;
-    }
+    // Geotech cargo net: Pelican cases, water jerrycan, silver drill rods, survey tripod in orange webbing
+    g.add(new THREE.Mesh(CREW.vox([
+      [1.55, .10, 1.35, 0, .05, 0, '#d8661f'],                                                        // heavy cargo sling pallet/net base
+      [.76, .42, .52, -.30, .31, -.22, '#e8b923'], [.78, .06, .54, -.30, .54, -.22, '#c99c14'],       // yellow Pelican case
+      [.56, .34, .44, .38, .27, -.18, '#2b3136'], [.34, .46, .24, .36, .33, .30, '#2e78b8'],          // black instrument case + blue jerrycan
+      [1.45, .16, .18, -.02, .22, .36, '#b7c0c6'], [1.35, .14, .16, -.02, .38, .34, '#e06224'],       // drill rods + orange tripod bag
+      ...[-.74, 0, .74].map(x => [.05, .62, 1.32, x, .36, 0, '#e86a1f']),
+      ...[-.64, 0, .64].map(z => [1.52, .62, .05, 0, .36, z, '#e86a1f']),
+    ]), CREW.bodyMat));
+    makeBridle(0.72, 0.62, 0.62, 1.85).forEach(m => g.add(m));
+    topOff = 1.90; halfH = 0.05;
     loadMesh = g; root.add(g);
   }
 
@@ -11761,13 +11741,13 @@ SLING = (() => {
   }
 
   function setKind(k) {
-    const nk = ['cargo', 'argo', 'bambi'].includes(k) ? k : 'none';
+    const nk = k === 'cargo' ? 'cargo' : 'none';
     ME.sling = nk; saveMe();
     curKind = nk;
     buildLoad(nk);
-    if (nk !== 'none') {
+    if (nk === 'cargo') {
       resetUnderHeli();
-      toast(`Heli sling: ${nk === 'cargo' ? 'Cargo net' : nk === 'argo' ? 'Argo 8×8' : 'Bambi bucket'} (press U to release/hook)`, 2400);
+      toast('Heli sling: Cargo net (press U to release/hook)', 2400);
     } else {
       toast('Heli sling removed', 1400);
     }
@@ -11876,7 +11856,6 @@ SLING = (() => {
 
   return {
     frame, setKind, toggleHook,
-    setArgoPaint(c) { if (argoObj) argoObj.setPaint(c); },
     get active() { return curKind !== 'none'; },
     get kind() { return curKind; },
     get hooked() { return hooked; },
