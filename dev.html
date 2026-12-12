@@ -942,13 +942,13 @@
     <label>Truck radio</label>
     <select id="radSel" autocomplete="off">
       <option value="off" selected>Off</option>
-      <option value="0">FM1 · Boot Liquor (Country)</option>
-      <option value="1">FM2 · Left Coast 70s (Rock)</option>
-      <option value="2">FM3 · Radio Paradise Rock</option>
-      <option value="3">FM4 · Radio Paradise Main</option>
-      <option value="4">FM5 · Groove Salad (Chill)</option>
-      <option value="5">FM6 · Nightride FM (Synth)</option>
-      <option value="6">FM7 · Vaporwaves (Lo-Fi)</option>
+      <option value="0">92.5 FM · Boot Liquor (Country)</option>
+      <option value="1">96.3 FM · Left Coast 70s (Classic Rock)</option>
+      <option value="2">98.9 FM · Underground 80s (80s)</option>
+      <option value="3">101.7 FM · Indie Pop Rocks (Indie)</option>
+      <option value="4">103.5 FM · Groove Salad (Chill)</option>
+      <option value="5">105.9 FM · Nightride FM (Synthwave)</option>
+      <option value="6">107.3 FM · Vaporwaves (Lo-Fi)</option>
     </select>
   </div>
   <div id="radBox" class="hidden" style="margin:2px 0 6px;padding:7px 8px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);font-size:11.5px">
@@ -4095,33 +4095,50 @@ function makeTruck({ paint = '#f1f2ee', stripe = '#3aa0e0' } = {}) {
     gg.fillStyle = '#ffd27a'; gg.font = '700 12px monospace'; gg.fillText('4×4 HI', 192, 76);
     gg.fillStyle = '#8fa3ae'; gg.font = '600 11px monospace'; gg.fillText(`${String(Math.round(hdg)).padStart(3, '0')}°`, 192, 91);
     gtex.needsUpdate = true;
-    // 2. Center console field display: pitch/roll inclinometer + UTM + towing status (384 × 224)
+    // 2. Center console field display: pitch/roll inclinometer + UTM + live FM channel & scrolling song (384 × 224)
     sg.fillStyle = '#081018'; sg.fillRect(0, 0, 384, 224);
-    sg.fillStyle = '#122230'; sg.fillRect(0, 0, 384, 34);
-    sg.fillStyle = '#4fd1c5'; sg.font = '700 14px monospace'; sg.textAlign = 'left'; sg.fillText('FIELD 4×4 · INCLINOMETER', 12, 22);
-    sg.fillStyle = st.towing ? '#ffd27a' : '#7f93a0'; sg.textAlign = 'right'; sg.fillText(st.towing ? 'TOW: ARGO' : 'SOLO', 372, 22);
+    sg.fillStyle = '#122230'; sg.fillRect(0, 0, 384, 30);
+    sg.fillStyle = '#4fd1c5'; sg.font = '700 13px monospace'; sg.textAlign = 'left'; sg.fillText('FIELD 4×4 · INCLINOMETER', 10, 20);
+    sg.fillStyle = st.towing ? '#ffd27a' : '#7f93a0'; sg.textAlign = 'right'; sg.fillText(st.towing ? 'TOW: ARGO' : 'SOLO', 374, 20);
     const inc = (cx, deg, lab) => {
       const warn = Math.abs(deg) > 22 ? '#ff5a3a' : Math.abs(deg) > 12 ? '#ffd27a' : '#4fd1c5';
-      sg.strokeStyle = '#243848'; sg.lineWidth = 2; sg.beginPath(); sg.arc(cx, 100, 44, 0, 7); sg.stroke();
-      sg.save(); sg.translate(cx, 100); sg.rotate(deg * Math.PI / 180);
-      sg.fillStyle = warn; sg.fillRect(-26, -6, 52, 12); sg.fillRect(-16, -18, 32, 12);
+      sg.strokeStyle = '#243848'; sg.lineWidth = 2; sg.beginPath(); sg.arc(cx, 84, 38, 0, 7); sg.stroke();
+      sg.save(); sg.translate(cx, 84); sg.rotate(deg * Math.PI / 180);
+      sg.fillStyle = warn; sg.fillRect(-23, -5, 46, 10); sg.fillRect(-14, -15, 28, 10);
       sg.restore();
-      sg.fillStyle = warn; sg.font = '700 20px monospace'; sg.textAlign = 'center'; sg.fillText(`${deg >= 0 ? '+' : ''}${Math.round(deg)}°`, cx, 168);
-      sg.fillStyle = '#8fa3ae'; sg.font = '600 11px monospace'; sg.fillText(lab, cx, 184);
+      sg.fillStyle = warn; sg.font = '700 18px monospace'; sg.textAlign = 'center'; sg.fillText(`${deg >= 0 ? '+' : ''}${Math.round(deg)}°`, cx, 142);
+      sg.fillStyle = '#8fa3ae'; sg.font = '600 10px monospace'; sg.fillText(lab, cx, 156);
     };
-    inc(88, rDeg, 'ROLL / BANK');
-    inc(216, pDeg, 'PITCH / SLOPE');
-    sg.fillStyle = '#0f1c28'; sg.fillRect(280, 46, 94, 140);
-    sg.fillStyle = '#eef5f8'; sg.font = '700 28px monospace'; sg.textAlign = 'center'; sg.fillText(String(Math.round(kmh)), 327, 86);
-    sg.fillStyle = '#7f93a0'; sg.font = '600 11px monospace'; sg.fillText('KM/H', 327, 103);
-    sg.fillStyle = '#5dff8f'; sg.font = '700 16px monospace'; sg.fillText(`${String(Math.round(hdg)).padStart(3, '0')}°`, 327, 134);
-    sg.fillStyle = '#8fe2ff'; sg.font = '600 12px monospace'; sg.fillText(`${Math.round(st.alt || 0)} m`, 327, 162);
-    sg.fillStyle = '#122230'; sg.fillRect(0, 194, 384, 30);
-    sg.fillStyle = '#cfe8ff'; sg.font = '600 13px monospace'; sg.textAlign = 'left';
-    sg.fillText(`E ${Math.round(st.E || 0)}  N ${Math.round(st.N || 0)}`, 10, 214);
-    if (st.radio) {
-      sg.fillStyle = '#4fd1c5'; sg.font = '700 12px monospace'; sg.textAlign = 'right';
-      sg.fillText(`♫ ${String(st.radio).slice(0, 20)}`, 374, 214);
+    inc(82, rDeg, 'ROLL / BANK');
+    inc(204, pDeg, 'PITCH / SLOPE');
+    sg.fillStyle = '#0f1c28'; sg.fillRect(268, 38, 108, 122);
+    sg.fillStyle = '#eef5f8'; sg.font = '700 26px monospace'; sg.textAlign = 'center'; sg.fillText(String(Math.round(kmh)), 322, 70);
+    sg.fillStyle = '#7f93a0'; sg.font = '600 10px monospace'; sg.fillText('KM/H', 322, 84);
+    sg.fillStyle = '#5dff8f'; sg.font = '700 14px monospace'; sg.fillText(`${String(Math.round(hdg)).padStart(3, '0')}° · ${Math.round(st.alt || 0)}m`, 322, 108);
+    sg.fillStyle = '#9fc7e0'; sg.font = '600 11px monospace'; sg.fillText(`E ${Math.round(st.E || 0)}`, 322, 130);
+    sg.fillText(`N ${Math.round(st.N || 0)}`, 322, 148);
+    // Live FM Radio & Now Playing strip at bottom of center display
+    sg.fillStyle = '#0e1b26'; sg.fillRect(0, 168, 384, 56);
+    sg.strokeStyle = 'rgba(79,209,197,.35)'; sg.lineWidth = 1.5; sg.beginPath(); sg.moveTo(0, 168.5); sg.lineTo(384, 168.5); sg.stroke();
+    if (st.radio && st.radio.active) {
+      sg.fillStyle = '#4fd1c5'; sg.fillRect(10, 176, 68, 18);
+      sg.fillStyle = '#071018'; sg.font = '700 11px monospace'; sg.textAlign = 'center'; sg.fillText(st.radio.freq || 'FM', 44, 189);
+      sg.fillStyle = '#ffd27a'; sg.font = '700 13px monospace'; sg.textAlign = 'left'; sg.fillText(String(st.radio.station || '').slice(0, 22), 86, 189);
+      sg.fillStyle = '#7f93a0'; sg.font = '600 10px monospace'; sg.textAlign = 'right'; sg.fillText('R · NEXT', 374, 189);
+      const song = st.radio.song || 'Live FM stream…';
+      sg.save(); sg.beginPath(); sg.rect(10, 196, 364, 24); sg.clip();
+      sg.fillStyle = '#f2f7fa'; sg.font = '600 13px monospace'; sg.textAlign = 'left';
+      const w = sg.measureText(song).width;
+      if (w <= 360) sg.fillText(`♫ ${song}`, 10, 214);
+      else {
+        const gap = 48, span = w + gap, ox = (performance.now() * 0.035) % span;
+        sg.fillText(song, 10 - ox, 214);
+        sg.fillText(song, 10 - ox + span, 214);
+      }
+      sg.restore();
+    } else {
+      sg.fillStyle = '#6f8492'; sg.font = '600 12px monospace'; sg.textAlign = 'left'; sg.fillText('♫ RADIO OFF', 12, 198);
+      sg.fillStyle = '#4fd1c5'; sg.textAlign = 'right'; sg.fillText('PRESS R TO TUNE FM', 372, 198);
     }
     stex.needsUpdate = true;
   }
@@ -8918,7 +8935,7 @@ const MYCREW = (() => {
       E: truck && T ? truck.pos.x + T.cx : 0, N: truck && T ? T.cy - truck.pos.z : 0,
       alt: truck && T ? (truck.pos.y - TRK.cgH) + T.z0 : 0,
       towing: !!(ME.tow && driveKind === 'truck' && !TOW.parked), rain: CREWENV.rain,
-      radio: RADIO && RADIO.label ? RADIO.label : '', wheels: false,
+      radio: RADIO ? RADIO.info : null, wheels: false,
     });
     const v = mode === 'drive' && truck && truckGroup.visible ? truckModel : mode === 'heli' && heli && heliGroup.visible ? heliModel : null;
     const key = ME.b + hat();
@@ -11907,13 +11924,13 @@ SLING = (() => {
 // ======================================================================
 RADIO = (() => {
   const PRESETS = [
-    { name: 'FM1 · Boot Liquor', url: 'https://ice1.somafm.com/bootliquor-128-mp3' },
-    { name: 'FM2 · Left Coast 70s', url: 'https://ice1.somafm.com/seventies-128-mp3' },
-    { name: 'FM3 · Paradise Rock', url: 'https://stream.radioparadise.com/rock-128' },
-    { name: 'FM4 · Paradise Main', url: 'https://stream.radioparadise.com/mp3-128' },
-    { name: 'FM5 · Groove Salad', url: 'https://ice1.somafm.com/groovesalad-128-mp3' },
-    { name: 'FM6 · Nightride FM', url: 'https://stream.nightride.fm/nightride.mp3' },
-    { name: 'FM7 · Vaporwaves', url: 'https://ice1.somafm.com/vaporwaves-128-mp3' },
+    { freq: '92.5 FM', name: 'Boot Liquor', url: 'https://ice1.somafm.com/bootliquor-128-mp3', soma: 'bootliquor' },
+    { freq: '96.3 FM', name: 'Left Coast 70s', url: 'https://ice1.somafm.com/seventies-128-mp3', soma: 'seventies' },
+    { freq: '98.9 FM', name: 'Underground 80s', url: 'https://ice1.somafm.com/u80s-128-mp3', soma: 'u80s' },
+    { freq: '101.7 FM', name: 'Indie Pop Rocks', url: 'https://ice1.somafm.com/indiepop-128-mp3', soma: 'indiepop' },
+    { freq: '103.5 FM', name: 'Groove Salad', url: 'https://ice1.somafm.com/groovesalad-128-mp3', soma: 'groovesalad' },
+    { freq: '105.9 FM', name: 'Nightride FM', url: 'https://stream.nightride.fm/nightride.mp3', nightride: true },
+    { freq: '107.3 FM', name: 'Vaporwaves', url: 'https://ice1.somafm.com/vaporwaves-128-mp3', soma: 'vaporwaves' },
   ];
   let cfg = { vol: 55, anywhere: false, lastIdx: 0 };
   try { cfg = Object.assign(cfg, JSON.parse(localStorage.getItem('sw.rad') || '{}')); } catch (e) {}
@@ -11922,11 +11939,37 @@ RADIO = (() => {
   const audio = new Audio();
   audio.preload = 'none';
   let actx = null;
-  let active = false, curIdx = -1, curName = '', curUrl = '', stateTxt = 'Off', curGain = 0;
+  let active = false, curIdx = -1, curFreq = '', curName = '', curUrl = '', curSong = '', stateTxt = 'Off', curGain = 0;
+  let metaTimer = 0, metaGen = 0;
   let localTracks = [], localIdx = -1;
 
   const sel = $('radSel'), box = $('radBox'), stat = $('radStat'), volIn = $('radVol'), volV = $('radVolV');
   const anyCb = $('radAnywhere'), qIn = $('radQ'), findB = $('radFind'), resBox = $('radRes'), fileIn = $('radFiles');
+
+  function clearMeta() { clearInterval(metaTimer); metaTimer = 0; metaGen++; }
+  async function fetchMeta(p, gen) {
+    try {
+      let song = '';
+      if (p.soma) {
+        const r = await fetch(`https://somafm.com/songs/${p.soma}.json`, { cache: 'no-store' });
+        const j = await r.json();
+        const s = j && j.songs && j.songs[0];
+        if (s && (s.artist || s.title)) song = [s.artist, s.title].filter(Boolean).join(' — ');
+      } else if (p.nightride) {
+        const r = await fetch('https://stream.nightride.fm/status-json.xsl', { cache: 'no-store' });
+        const j = await r.json();
+        const srcs = [].concat((j && j.icestats && j.icestats.source) || []);
+        const nr = srcs.find(s => String(s.listenurl || '').includes('nightride.mp3'));
+        if (nr && nr.title) song = String(nr.title);
+      }
+      if (gen !== metaGen || !active) return;
+      if (song) {
+        curSong = song;
+        if (!stateTxt.startsWith('Error') && !stateTxt.startsWith('Paused')) stateTxt = `♫ ${curFreq} · ${curSong}`;
+        updateUI();
+      }
+    } catch (e) {}
+  }
 
   function playStatic() {
     try {
@@ -11967,20 +12010,28 @@ RADIO = (() => {
   }
 
   function stop(announce) {
-    active = false; curIdx = -1; curName = ''; curUrl = ''; stateTxt = 'Off'; curGain = 0;
+    clearMeta();
+    active = false; curIdx = -1; curFreq = ''; curName = ''; curUrl = ''; curSong = ''; stateTxt = 'Off'; curGain = 0;
     try { audio.pause(); audio.removeAttribute('src'); audio.load(); } catch (e) {}
     if (sel) sel.value = 'off';
     updateUI();
     if (announce) toast('Truck radio off', 1200);
   }
 
-  function tune(name, url, idx, quiet) {
-    active = true; curIdx = idx; curName = name; curUrl = url;
+  function tune(name, url, idx, quiet, freq = 'WEB', presetObj = null) {
+    clearMeta();
+    active = true; curIdx = idx; curFreq = freq; curName = name; curUrl = url;
+    curSong = idx === -2 ? name : '';
     if (idx >= 0) { cfg.lastIdx = idx; save(); }
     if (box) box.classList.remove('hidden');
     playStatic();
-    stateTxt = `Buffering · ${name}`;
+    stateTxt = `Buffering · ${freq} ${name}`;
     updateUI();
+    if (presetObj && (presetObj.soma || presetObj.nightride)) {
+      const gen = metaGen;
+      fetchMeta(presetObj, gen);
+      metaTimer = setInterval(() => fetchMeta(presetObj, gen), 20000);
+    }
     try {
       audio.src = url;
       const tg = targetGain();
@@ -11988,28 +12039,28 @@ RADIO = (() => {
       audio.volume = Math.max(0, Math.min(1, tg));
       const p = audio.play();
       if (p && p.catch) p.catch(err => {
-        stateTxt = err.name === 'NotAllowedError' ? 'Click play or press ] to start audio' : 'Error · stream blocked or unavailable';
+        stateTxt = err.name === 'NotAllowedError' ? 'Click play or press R to start audio' : 'Error · stream blocked or unavailable';
         updateUI();
       });
     } catch (e) {
       stateTxt = 'Error · could not open stream';
       updateUI();
     }
-    if (!quiet) toast(targetGain() > 0 ? `Radio: ${name}` : `Radio tuned: ${name} (plays in Truck)`, 2000);
+    if (!quiet) toast(targetGain() > 0 ? `♫ ${freq} · ${name}` : `Tuned ${freq} · ${name} (plays in Truck)`, 2000);
   }
 
   function tunePreset(idx, quiet) {
     const p = PRESETS[((idx % PRESETS.length) + PRESETS.length) % PRESETS.length];
     const k = PRESETS.indexOf(p);
     if (sel) sel.value = String(k);
-    tune(p.name, p.url, k, quiet);
+    tune(p.name, p.url, k, quiet, p.freq, p);
   }
 
   function cycle() {
     if (localTracks.length && localIdx >= 0 && active) {
       if (localIdx + 1 >= localTracks.length) return stop(true);
       localIdx++;
-      return tune(localTracks[localIdx].name, localTracks[localIdx].url, -2, false);
+      return tune(localTracks[localIdx].name, localTracks[localIdx].url, -2, false, 'MP3');
     }
     if (!active) return tunePreset(0, false);
     if (curIdx < 0 || curIdx + 1 >= PRESETS.length) return stop(true);
@@ -12020,7 +12071,7 @@ RADIO = (() => {
     if (localTracks.length && localIdx >= 0 && active) {
       localIdx = (localIdx + dir + localTracks.length) % localTracks.length;
       const tr = localTracks[localIdx];
-      tune(tr.name, tr.url, -2, false);
+      tune(tr.name, tr.url, -2, false, 'MP3');
       return;
     }
     if (!active) { tunePreset(cfg.lastIdx || 0, false); return; }
@@ -12028,7 +12079,7 @@ RADIO = (() => {
     tunePreset(next, false);
   }
 
-  audio.addEventListener('playing', () => { if (!active) return; stateTxt = targetGain() > 0 ? `Live · ${curName}` : `Paused outside truck · ${curName}`; updateUI(); });
+  audio.addEventListener('playing', () => { if (!active) return; stateTxt = targetGain() > 0 ? `♫ ${curFreq} · ${curSong || curName}` : `Paused outside truck · ${curFreq} ${curName}`; updateUI(); });
   audio.addEventListener('waiting', () => { if (!active) return; stateTxt = `Buffering · ${curName}`; updateUI(); });
   audio.addEventListener('error', () => { if (!active) return; stateTxt = `Error · ${curName} unreachable (try MP3 or another station)`; updateUI(); });
   audio.addEventListener('ended', () => { if (localTracks.length && localIdx >= 0 && active) step(1); });
@@ -12119,7 +12170,7 @@ RADIO = (() => {
         if (!opt) { opt = document.createElement('option'); opt.value = 'local'; sel.appendChild(opt); }
         opt.textContent = `Local (${localTracks.length} track${localTracks.length > 1 ? 's' : ''})`; sel.value = 'local';
       }
-      tune(localTracks[0].name, localTracks[0].url, -2, false);
+      tune(localTracks[0].name, localTracks[0].url, -2, false, 'MP3');
     };
   }
   addEventListener('pagehide', () => stop(false));
@@ -12129,7 +12180,8 @@ RADIO = (() => {
     frame, step, cycle, stop, tunePreset,
     get active() { return active; },
     get anywhere() { return !!cfg.anywhere; },
-    get label() { return active && targetGain() > 0 ? curName : ''; },
+    get label() { return active && targetGain() > 0 ? `${curFreq} · ${curName}` : ''; },
+    get info() { return { active: active && targetGain() > 0, freq: curFreq, station: curName, song: curSong }; },
   };
 })();
 
