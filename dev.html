@@ -938,7 +938,7 @@
       <label style="display:inline-flex;align-items:center;gap:4px"><input type="checkbox" id="htInvR">Inv roll</label>
     </div>
   </div>
-  <div class="group" id="radGrp" title="Live FM/internet radio in the truck cab (use [ and ] to tune stations). Auto-fades when exiting the truck.">
+  <div class="group" id="radGrp" title="Live FM/internet radio in the truck cab (press R to tune stations). Auto-fades when exiting the truck.">
     <label>Truck radio</label>
     <select id="radSel" autocomplete="off">
       <option value="off" selected>Off</option>
@@ -3485,7 +3485,7 @@ const HELP = {
   walk: '<b>WASD</b> move · <b>Click</b> mouse look · <b>Space</b> jump · <b>V</b> view · <b>F</b> pin · <b>T</b> tape',
   fly: '<b>WASD</b> fly where you look · <b>Space/C</b> up/down · <b>Shift</b> fast · <b>V</b> view',
   heli: '<b>WASD</b> move · <b>Q/E</b> turn · <b>Space/C</b> up/down · <b>V</b> view · <b>B</b> belly cam · <b>U</b> sling · <b>E</b> exit',
-  drive: '<b>W/S</b> gas/brake · <b>A/D</b> steer · <b>Space</b> handbrake · <b>V</b> view · <b>B</b> rear cam · <b>[/]</b> radio · <b>E</b> exit',
+  drive: '<b>W/S</b> gas/brake · <b>A/D</b> steer · <b>Space</b> handbrake · <b>V</b> view · <b>B</b> rear cam · <b>R</b> radio · <b>E</b> exit',
 };
 const HELP_PAD = {
   orbit: '<svg class="ico" viewBox="0 0 24 16" aria-hidden="true"><path d="M6 2h12a5 5 0 0 1 4.6 7l-1.4 3.4a2.6 2.6 0 0 1-4.3.7L15 11H9l-1.9 2.1a2.6 2.6 0 0 1-4.3-.7L1.4 9A5 5 0 0 1 6 2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M6.5 5.5v3M5 7h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="16.5" cy="6" r="1" fill="currentColor"/><circle cx="18.5" cy="8" r="1" fill="currentColor"/></svg> <b>Left stick</b> pan · <b>Right stick</b> rotate · <b>LT/RT</b> zoom · <b>A</b> walk · <b>◀▶</b> sites · <b>Y</b> map',
@@ -3599,7 +3599,7 @@ addEventListener('keydown', e => {
     else if ((e.code === 'BracketLeft' || e.code === 'BracketRight') && (mode === 'drive' || (RADIO && RADIO.anywhere))) { if (RADIO) RADIO.step(e.code === 'BracketRight' ? 1 : -1); }
     else if (mode === 'drive') {
       if (e.code === 'KeyV') cycleDriveCam();
-      else if (e.code === 'KeyR') resetTruck();
+      else if (e.code === 'KeyR') { if (e.shiftKey || (truck && truck.rolled)) resetTruck(); else if (RADIO) RADIO.cycle(); }
       else if (e.code === 'KeyE') setMode('walk');
     } else if (mode === 'heli' && (e.code === 'KeyE' || e.code === 'KeyV' || e.code === 'KeyR')) {
       if (e.code === 'KeyE') { if (heli && heli.landed) setMode('walk'); }   // in the air, E is yaw right
@@ -3962,7 +3962,7 @@ function makeTruck({ paint = '#f1f2ee', stripe = '#3aa0e0' } = {}) {
     [.5, .3, .36, .45, 1.5, 2.3, '#d9483b'], [.52, .06, .38, .45, 1.68, 2.3, '#f1f2ee'],
     [.09, .09, .34, 0, .56, 3.18, K], [.12, .12, .12, 0, .64, 3.32, S], [.04, .06, .04, 0, .58, 3.32, S],               // receiver + hitch ball
     ...[-1, 1].flatMap(sx => [[.26, .3, .03, sx * .86, .5, -1.3, K], [.26, .3, .03, sx * .86, .5, 2.42, K]]),
-    [1.82, .22, .38, 0, 1.44, -1.12, '#2d3338'],                                                                         // lower dash core
+    [1.82, .22, .32, 0, 1.44, -1.16, '#2d3338'],                                                                         // lower dash core (recessed behind screens)
     // bolstered front bucket seats, headrests, & B-pillar seatbelts
     ...[-1, 1].flatMap(sx => [
       [.56, .13, .52, sx * .45, .94, -.20, I], [.56, .68, .13, sx * .45, 1.32, .14, I], [.30, .16, .11, sx * .45, 1.76, .16, '#2d3439'],
@@ -3990,24 +3990,24 @@ function makeTruck({ paint = '#f1f2ee', stripe = '#3aa0e0' } = {}) {
   ]), glass, false));
   g.add(lit(lampMat, [[.36, .16, .05, -.74, 1.15, -2.96], [.36, .16, .05, .74, 1.15, -2.96]]), lit(amberMat, [[.12, .08, .05, -.96, .98, -2.94], [.12, .08, .05, .96, .98, -2.94]]),
         lit(redMat, [[.12, .34, .05, -.92, 1.5, 2.93], [.12, .34, .05, .92, 1.5, 2.93]]));
-  const swl = mesh(new THREE.TorusGeometry(.19, .035, 6, 16), new THREE.MeshLambertMaterial({ color: '#1d2124' })); swl.position.set(-.45, 1.56, -.88); swl.rotation.x = -1.05; g.add(swl);
+  const swl = mesh(new THREE.TorusGeometry(.19, .03, 6, 18), new THREE.MeshLambertMaterial({ color: '#1d2124' })); swl.position.set(-.45, 1.50, -.76); swl.rotation.x = -.36; g.add(swl);
   swl.add(mesh(cached('swSpk', () => vox([[.34, .03, .03, 0, 0, 0, '#1d2124'], [.03, .2, .03, 0, -.09, 0, '#1d2124'], [.1, .1, .05, 0, 0, .01, '#2e3438']]))));   // spokes + hub
   // cab interior: sculpted dash, footwell pedals, centre stack + 4x4 dial + trailer brake controller, console + cupholders + travel mug, VHF field radio, door cards + switches, overhead map console, visors, mirrors, passenger hard hat & clipboard
-  g.add(mesh(cached('truckCab2', () => vox([
-    [1.84, .06, .46, 0, 1.56, -1.12, '#2a2f33'], [.48, .055, .16, -.45, 1.63, -.99, '#23272b'],                          // dash top + gauge hood
-    [.42, .42, .08, 0, 1.36, -1.05, '#2b3035'], [.32, .03, .012, 0, 1.29, -1.006, '#4fd1c5'],                            // centre stack bezel + climate bar
-    ...[-.09, 0, .09].map(x => [.038, .038, .03, x, 1.23, -1.008, '#8d969b']),                                           // climate knobs
-    [.05, .05, .03, -.17, 1.38, -1.005, '#b9bec2'], [.075, .04, .04, -.26, 1.27, -1.01, '#1a1e22'], [.045, .016, .01, -.26, 1.275, -.988, '#4fd1c5'],   // 4x4 selector dial + trailer brake controller
-    ...[-.76, .76, -.18, .18].map(x => [.12, .055, .022, x, 1.50, -.90, '#16191c']),                                     // dash air vents
-    [.44, .20, .04, .54, 1.28, -1.02, '#33393e'], [.12, .025, .02, .54, 1.36, -.995, '#8d969b'],                         // passenger glovebox + latch
+  g.add(mesh(cached('truckCab4', () => vox([
+    [1.84, .055, .38, 0, 1.56, -1.15, '#2a2f33'], [.48, .04, .14, -.45, 1.675, -1.01, '#23272b'],                        // dash top + gauge hood (recessed cleanly behind live displays)
+    [.44, .40, .06, 0, 1.39, -.99, '#23282d'], [.32, .026, .012, 0, 1.32, -.958, '#4fd1c5'],                             // centre stack bezel + climate bar
+    ...[-.09, 0, .09].map(x => [.038, .038, .03, x, 1.26, -.952, '#8d969b']),                                            // climate knobs
+    [.048, .048, .03, -.17, 1.39, -.955, '#b9bec2'], [.075, .04, .04, -.26, 1.28, -.96, '#1a1e22'], [.045, .016, .01, -.26, 1.285, -.938, '#4fd1c5'],   // 4x4 selector dial + trailer brake controller
+    ...[-.76, .76, -.24, .24].map(x => [.11, .05, .022, x, 1.50, -.955, '#16191c']),                                     // dash air vents
+    [.44, .20, .04, .54, 1.28, -1.00, '#33393e'], [.12, .025, .02, .54, 1.36, -.975, '#8d969b'],                         // passenger glovebox + latch
     [.34, .26, .96, 0, 1.00, -.40, '#2c3135'], [.31, .06, .36, 0, 1.15, -.05, '#3d454b'],                                // centre console + padded armrest
     [.088, .015, .088, -.075, 1.135, -.42, '#14171a'], [.088, .015, .088, .075, 1.135, -.42, '#14171a'],                 // twin cupholders
     [.072, .16, .072, -.075, 1.21, -.42, '#aeb7bd'], [.078, .028, .078, -.075, 1.295, -.42, '#1c2024'],                  // stainless field travel mug
     // 2-way VHF field radio + speaker-mic handset clipped beside centre stack
-    [.15, .06, .15, .26, 1.25, -1.00, '#1c2024'], [.085, .026, .01, .26, 1.255, -.923, '#2aff6a'],
-    [.048, .088, .036, .22, 1.39, -.99, '#171a1d'], [.02, .02, .02, .22, 1.44, -.99, '#d8261d'],
+    [.15, .06, .14, .29, 1.25, -.96, '#1c2024'], [.085, .026, .01, .29, 1.255, -.888, '#2aff6a'],
+    [.048, .088, .036, .25, 1.39, -.94, '#171a1d'], [.02, .02, .02, .25, 1.44, -.94, '#d8261d'],
     // steering column + turn-signal & wiper stalks + footwell gas / brake / dead pedals
-    [.06, .06, .30, -.45, 1.50, -.98, '#1d2124'], [.16, .018, .018, -.58, 1.54, -.94, '#16191c'], [.14, .018, .018, -.32, 1.54, -.94, '#16191c'],
+    [.06, .06, .26, -.45, 1.50, -.88, '#1d2124'], [.16, .018, .018, -.58, 1.52, -.83, '#16191c'], [.14, .018, .018, -.32, 1.52, -.83, '#16191c'],
     [.11, .07, .025, -.43, .97, -1.16, '#1a1e22'], [.025, .24, .025, -.43, 1.10, -1.18, '#6a7278'],                      // hanging brake pedal
     [.055, .14, .02, -.28, .94, -1.18, '#1a1e22'], [.10, .18, .03, -.76, .91, -1.18, '#23282d'],                         // accelerator pedal + left dead-pedal footrest
     // door cards, padded armrests, silver latches, window switch pods, speaker grilles
@@ -4038,12 +4038,12 @@ function makeTruck({ paint = '#f1f2ee', stripe = '#3aa0e0' } = {}) {
   // live instrument cluster (speedo + tach + gear/4WD) + live center field GPS/inclinometer screen
   const gc = document.createElement('canvas'); gc.width = 384; gc.height = 112; const gg = gc.getContext('2d');
   const gtex = new THREE.CanvasTexture(gc); gtex.colorSpace = THREE.SRGBColorSpace;
-  const gauges = new THREE.Mesh(cached('truckGaugeG', () => new THREE.PlaneGeometry(.45, .132)), new THREE.MeshBasicMaterial({ map: gtex, toneMapped: false }));
-  gauges.position.set(-.45, 1.585, -.936); gauges.rotation.x = -.25; g.add(gauges);
+  const gauges = new THREE.Mesh(cached('truckGaugeG', () => new THREE.PlaneGeometry(.45, .135)), new THREE.MeshBasicMaterial({ map: gtex, toneMapped: false }));
+  gauges.position.set(-.45, 1.585, -.952); gauges.rotation.x = -.16; g.add(gauges);
   const sc = document.createElement('canvas'); sc.width = 384; sc.height = 224; const sg = sc.getContext('2d');
   const stex = new THREE.CanvasTexture(sc); stex.colorSpace = THREE.SRGBColorSpace;
-  const screen = new THREE.Mesh(cached('truckScrG2', () => new THREE.PlaneGeometry(.31, .18)), new THREE.MeshBasicMaterial({ map: stex, toneMapped: false }));
-  screen.position.set(0, 1.44, -1.005); screen.rotation.x = -.14; g.add(screen);
+  const screen = new THREE.Mesh(cached('truckScrG3', () => new THREE.PlaneGeometry(.33, .19)), new THREE.MeshBasicMaterial({ map: stex, toneMapped: false }));
+  screen.position.set(0, 1.45, -.955); screen.rotation.x = -.12; g.add(screen);
   // real-time working mirrors (rearview + L/R tow mirrors) and live reverse / trailer backup camera PIP on center screen
   const mirRear = new THREE.Mesh(cached('trkMirR', () => new THREE.PlaneGeometry(.20, .052)), new THREE.MeshBasicMaterial({ color: '#9cb6c7' }));
   mirRear.position.set(0, 2.08, -1.024); g.add(mirRear);
@@ -4052,9 +4052,9 @@ function makeTruck({ paint = '#f1f2ee', stripe = '#3aa0e0' } = {}) {
   mirLeft.position.set(-1.14, 1.75, -.993); g.add(mirLeft);
   const mirRight = new THREE.Mesh(mirSideG, new THREE.MeshBasicMaterial({ color: '#a8c2d4' }));
   mirRight.position.set(1.14, 1.75, -.993); g.add(mirRight);
-  const backCam = new THREE.Mesh(cached('truckScrG2', () => new THREE.PlaneGeometry(.31, .18)), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
-  backCam.position.set(0, 1.44, -1.002); backCam.rotation.x = -.14; backCam.visible = false; g.add(backCam);
-  const backHud = new THREE.Mesh(cached('truckScrG2', () => new THREE.PlaneGeometry(.31, .18)), cached('trkBackHudM', () => {
+  const backCam = new THREE.Mesh(cached('truckScrG3', () => new THREE.PlaneGeometry(.33, .19)), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+  backCam.position.set(0, 1.45, -.952); backCam.rotation.x = -.12; backCam.visible = false; g.add(backCam);
+  const backHud = new THREE.Mesh(cached('truckScrG3', () => new THREE.PlaneGeometry(.33, .19)), cached('trkBackHudM', () => {
     const c = document.createElement('canvas'); c.width = 384; c.height = 224; const x = c.getContext('2d');
     x.fillStyle = 'rgba(8,14,20,.65)'; x.fillRect(0, 0, 384, 26);
     x.fillStyle = '#4fd1c5'; x.font = '700 13px monospace'; x.textAlign = 'left'; x.fillText('REAR / TRAILER CAM', 10, 18);
@@ -4072,7 +4072,7 @@ function makeTruck({ paint = '#f1f2ee', stripe = '#3aa0e0' } = {}) {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false });
   }));
-  backHud.position.set(0, 1.44, -1.000); backHud.rotation.x = -.14; backHud.visible = false; g.add(backHud);
+  backHud.position.set(0, 1.45, -.950); backHud.rotation.x = -.12; backHud.visible = false; g.add(backHud);
   const mirrors = { rear: mirRear, left: mirLeft, right: mirRight, back: backCam, backHud };
   function drawTruckDash(st) {
     const kmh = Math.abs(st.speed || 0) * 3.6, v = st.speed || 0, gear = Math.abs(v) < 0.25 ? 'P' : v < 0 ? 'R' : 'D';
@@ -10784,7 +10784,7 @@ const SIM = (() => {
 // ---------- Settings → Controls: mouse, keys, controller ----------
 const CTRLUI = (() => {
   const ACTIONS = [['KeyW', 'Forward'], ['KeyS', 'Back'], ['KeyA', 'Left'], ['KeyD', 'Right'], ['Space', 'Jump / up'], ['KeyC', 'Down (fly / heli)'], ['ShiftLeft', 'Run / fast'],
-    ['KeyE', 'Interact / get in or out'], ['KeyF', 'Drop a pin'], ['KeyT', 'Measuring tape'], ['KeyV', 'Change view'], ['KeyB', 'Rear / Belly PIP camera'], ['KeyU', 'Truck ramp / Heli sling'], ['BracketRight', 'Truck radio next station'], ['KeyL', 'Lamp / lights'], ['KeyH', 'Recenter head tracking'], ['KeyM', 'Map (2D) ⇄ 3D'], ['Tab', 'LiDAR map (2D) ⇄ 3D'], ['KeyG', 'Ping (in a room)']];
+    ['KeyE', 'Interact / get in or out'], ['KeyF', 'Drop a pin'], ['KeyT', 'Measuring tape'], ['KeyV', 'Change view'], ['KeyB', 'Rear / Belly PIP camera'], ['KeyU', 'Truck ramp / Heli sling'], ['KeyR', 'Truck radio (Shift+R reset)'], ['KeyL', 'Lamp / lights'], ['KeyH', 'Recenter head tracking'], ['KeyM', 'Map (2D) ⇄ 3D'], ['Tab', 'LiDAR map (2D) ⇄ 3D'], ['KeyG', 'Ping (in a room)']];
   const PADB = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L-stick', 'R-stick', 'D-pad ▲', 'D-pad ▼', 'D-pad ◀', 'D-pad ▶'];
   const PADA = [[0, 'Jump · walk · get in/out'], [1, 'Orbit · handbrake'], [2, 'Colour · lights'], [3, 'Map · camera'], [4, 'Sun earlier'], [5, 'Sun later'], [12, 'Patrol (heli)'], [13, 'Reset vehicle']];
   const nice = code => code.replace(/^Key/, '').replace(/^Digit/, '').replace('ShiftLeft', 'Shift').replace('ShiftRight', 'R-Shift').replace('ControlLeft', 'Ctrl').replace('Space', 'Space').replace('Arrow', '');
@@ -12005,6 +12005,17 @@ RADIO = (() => {
     tune(p.name, p.url, k, quiet);
   }
 
+  function cycle() {
+    if (localTracks.length && localIdx >= 0 && active) {
+      if (localIdx + 1 >= localTracks.length) return stop(true);
+      localIdx++;
+      return tune(localTracks[localIdx].name, localTracks[localIdx].url, -2, false);
+    }
+    if (!active) return tunePreset(0, false);
+    if (curIdx < 0 || curIdx + 1 >= PRESETS.length) return stop(true);
+    tunePreset(curIdx + 1, false);
+  }
+
   function step(dir) {
     if (localTracks.length && localIdx >= 0 && active) {
       localIdx = (localIdx + dir + localTracks.length) % localTracks.length;
@@ -12115,7 +12126,7 @@ RADIO = (() => {
   updateUI();
 
   return {
-    frame, step, stop, tunePreset,
+    frame, step, cycle, stop, tunePreset,
     get active() { return active; },
     get anywhere() { return !!cfg.anywhere; },
     get label() { return active && targetGain() > 0 ? curName : ''; },
