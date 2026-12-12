@@ -4782,7 +4782,7 @@ function buildTruckModel(kind) {                         // voxel pickup or Argo
   if (driveKind === 'argo') for (let i = 0; i < 4; i++) { const st = new THREE.Group(), sp = new THREE.Group(); st.add(sp); truckModel.root.add(st); wheelSteer.push(st); wheelSpin.push(sp); }   // the tracks run by speed
   else { wheelSteer.push(...truckModel.parts.steer); wheelSpin.push(...truckModel.parts.spin); }
   truckGroup.add(truckModel.root);
-  if (truckModel.parts.glass) truckModel.parts.glass.opacity = DCAM.view === 'cab' ? 0.06 : 0.3;
+  if (truckModel.parts.glass && DCAM) truckModel.parts.glass.opacity = DCAM.view === 'cab' ? 0.06 : 0.3;
 }
 buildTruckModel(ME.veh);
 // soft ground shadow under the truck (helps judge height and slope)
@@ -4924,7 +4924,7 @@ function poseTruck(s) {
 }
 
 // ---------- third-person camera ----------
-const DCAM = { yawOff: 0, pitch: 0.3, dist: 13, view: 'chase', lastInput: 0, look: new THREE.Vector3() };
+var DCAM = { yawOff: 0, pitch: 0.3, dist: 13, view: 'chase', lastInput: 0, look: new THREE.Vector3() };
 function towCam() { if (DCAM.view !== 'cab' && ME.tow && driveKind === 'truck') { DCAM.dist = Math.max(DCAM.dist, DCAM.view === 'high' ? 40 : 21); DCAM.pitch = Math.max(DCAM.pitch, DCAM.view === 'high' ? 0.9 : 0.34); } }   // towing: back far enough to see truck and trailer
 const DCAM_VIEWS = { chase: { pitch: 0.3, dist: 13 }, high: { pitch: 0.9, dist: 34 }, cab: { pitch: 0.06, dist: 0 } };
 function cycleDriveCam() {
