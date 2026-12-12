@@ -326,6 +326,8 @@
   #info.min #infoHd b{transform:rotate(180deg)}
   #read{border-radius:14px;background:rgba(16,22,27,.84);backdrop-filter:blur(10px)}
   body.bigmap #read{right:calc(14px + 56px + 10px);bottom:calc(14px + 26px);z-index:23}   /* map open: sits inside the map frame, left of the peel corner, level with its bottom controls */
+  body.bigmap #busy{z-index:35} body.bigmap #toast{z-index:36}
+  body.bigmap.lidarMap #legend{right:26px;top:128px;z-index:23}
   #toast{top:calc(80px + env(safe-area-inset-top))}
   #followBar{top:calc(80px + env(safe-area-inset-top))}
   #sayPop,#mpQR{top:calc(80px + env(safe-area-inset-top))}
@@ -489,6 +491,7 @@
   #simHint kbd{flex:none;width:24px;height:24px;display:grid;place-items:center;border-radius:7px;background:linear-gradient(180deg,#f3f6f7,#cfd8dc);color:#1d2a31;font:700 12px system-ui;box-shadow:0 2px 0 #7d898f}
   #simHint::before{content:'';position:absolute;left:-6px;top:22px;width:10px;height:10px;background:inherit;border-left:1px solid rgba(255,255,255,.14);border-bottom:1px solid rgba(255,255,255,.14);transform:rotate(45deg)}
   .swSel .pinGo{border:0;border-radius:999px;padding:3px 10px;background:#4fd1c5;color:#0d1418;font:600 12px system-ui;cursor:pointer;margin-right:4px}
+  .swSel .pinChg{border:0;border-radius:999px;padding:3px 10px;background:#ff9f6b;color:#0d1418;font:600 12px system-ui;cursor:pointer}
   .swSel .pinR{background:#1b2328;color:#eef2f4;border:1px solid rgba(255,255,255,.2);border-radius:8px;font:12px system-ui;padding:1px 3px}
   .swSel{pointer-events:auto}
   #m2dPin{position:fixed;z-index:31;width:30px;height:40px;transform:translate(-50%,-95%);cursor:pointer} #m2dPin::after{content:'Click to load';position:absolute;left:50%;bottom:44px;transform:translateX(-50%);white-space:nowrap;font:11px system-ui;color:#e6ecef;background:rgba(14,20,25,.85);padding:2px 8px;border-radius:999px;opacity:0;transition:opacity .2s} #m2dPin:hover::after{opacity:1}
@@ -2304,12 +2307,14 @@ async function applyColour(kind) {
     renderInfo();
     busy('Colouring wetness…'); await tick();
     try { const old = texture; texture = makeTexture('wet'); setMap(texture); old.dispose(); renderLegend('wet'); } finally { busy(null); }
+    if (typeof LMAP !== 'undefined' && LMAP.on) LMAP.refresh();
     return;
   }
   if (kind === 'chg' && !T.CH && CHG.files.length) { const myT = T; await CHG.compute(); if (req !== colourReq || T !== myT) return; }
   if (texture.userData.kind !== texKey(kind)) { const old = texture; texture = makeTexture(kind); setMap(texture); old.dispose(); }
   else setMap(texture);
   renderLegend(kind);
+  if (typeof LMAP !== 'undefined' && LMAP.on) LMAP.refresh();
 }
 
 function renderInfo() {
@@ -2661,26 +2666,63 @@ const PIN = (() => {
   function refresh() {
     if (!mk) return; const [E, N] = pos(), R = +$('radius').value, ok = covered(E, N);
     sq.setLatLngs(sqLatLngs(E, N, R)).setStyle({ color: ok ? '#ffffff' : '#ff8a7a', dashArray: ok ? null : '4 5' }); if (!map.hasLayer(sq)) sq.addTo(map);
-    const opts = [...$('radius').options].map(o => `<option value="${o.value}"${o.value === $('radius').value ? ' selected' : ''}>${o.textContent}</option>`).join('');
-    mk.setTooltipContent(here ? 'Loaded area' : 'No LiDAR here'); if (ok && !here) mk.closeTooltip(); else mk.openTooltip();   // a plain white pin: click it to load
+    const lid = typeof LMAP !== 'undefined' && LMAP.on;
+    if (lid && ok) {
+      const chgBtn = '<button type="button" class="pinChg" title="Load &amp; view Change Detection directly in 2D LiDAR">Change 2D</button>';
+      mk.setTooltipContent(here
+        ? ($('colour').value === 'chg' ? 'Loaded area · Change 2D' : `Loaded area <span style="display:inline-block;width:4px"></span>${chgBtn}`)
+        : `<button type="button" class="pinGo">Load 3D</button>${chgBtn}`);
+      mk.openTooltip();
+    } else {
+      mk.setTooltipContent(here ? 'Loaded area' : 'No LiDAR here');
+      if (ok && !here) mk.closeTooltip(); else mk.openTooltip();   // a plain white pin: click it to load
+    }
     const el = mk.getTooltip()?.getElement(); if (el && !el._wired) { el._wired = true; L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el);
-      el.addEventListener('click', e => { if (e.target.closest('.pinGo')) { e.target.blur(); go(); } });
+      el.addEventListener('click', e => {
+        if (e.target.closest('.pinGo')) { e.target.blur(); go(); }
+        else if (e.target.closest('.pinChg')) { e.target.blur(); go({ stay2d: true, change: true }); }
+      });
       el.addEventListener('change', e => { if (e.target.classList.contains('pinR')) { $('radius').value = e.target.value; $('radius').onchange(); } }); }
   }
-  async function go() { if (!mk || loading || here) return; const [E, N] = pos(); if (!covered(E, N)) return toast('No LiDAR here', 1200); hide(); if (goMarker) { map.removeLayer(goMarker); goMarker = null; } if (document.body.classList.contains('bigmap')) toggleBig(false); await loadArea(E, N, +$('radius').value); }
+  async function go(opts = {}) {
+    if (!mk || loading) return;
+    const stay2d = !!opts.stay2d, change = !!opts.change;
+    if (here && !change) return;
+    const [E, N] = pos(); if (!covered(E, N)) return toast('No LiDAR here', 1200);
+    if (here && change) {
+      $('colour').value = 'chg';
+      if (!CHG.files.length) { toast('Choose a comparison LiDAR folder for Change Detection', 3200); CHG.pick('dir'); return; }
+      await applyColour('chg');
+      if (typeof LMAP !== 'undefined' && LMAP.on) LMAP.refresh();
+      refresh();
+      return;
+    }
+    const wasChg = $('colour').value === 'chg';
+    hide(); if (goMarker) { map.removeLayer(goMarker); goMarker = null; }
+    if (!stay2d && document.body.classList.contains('bigmap')) toggleBig(false);
+    const loadedOk = await loadArea(E, N, +$('radius').value);
+    if (!loadedOk) return;
+    if (change) {
+      $('colour').value = 'chg';
+      if (!CHG.files.length) { toast('Choose a comparison LiDAR folder for Change Detection', 3200); CHG.pick('dir'); }
+      else if (!wasChg) await applyColour('chg');
+    }
+    if (stay2d && typeof LMAP !== 'undefined' && LMAP.on) { LMAP.refresh(); PIN.here(); }
+  }
+  const defaultGo = () => (typeof LMAP !== 'undefined' && LMAP.on && $('colour').value === 'chg') ? go({ stay2d: true, change: true }) : go();
   function place(latlng, isHere) {
     here = !!isHere; if (goMarker) { map.removeLayer(goMarker); goMarker = null; }
     if (!mk) {
       mk = L.marker(latlng, { icon, draggable: true, autoPan: true, keyboard: false }).bindTooltip('', { permanent: true, interactive: true, direction: 'top', className: 'swSel', offset: [0, -2] }).addTo(map);
       mk.on('drag', () => { here = false; const [E, N] = pos(); sq.setLatLngs(sqLatLngs(E, N, +$('radius').value)); });
       mk.on('dragstart', () => { dragged = performance.now(); }); mk.on('dragend', () => { dragged = performance.now(); refresh(); });
-      mk.on('click', e => { L.DomEvent.stopPropagation(e); if (performance.now() - dragged > 250) go(); });
+      mk.on('click', e => { L.DomEvent.stopPropagation(e); if (performance.now() - dragged > 250) defaultGo(); });
     } else mk.setLatLng(latlng);
     map.removeLayer(hoverSq); refresh();
   }
   function hide() { if (mk) { map.removeLayer(mk); mk = null; } map.removeLayer(sq); }
   map.doubleClickZoom.disable();
-  map.on('dblclick', e => { if (!INDEX) return; place(e.latlng); go(); });
+  map.on('dblclick', e => { if (!INDEX) return; place(e.latlng); defaultGo(); });
   return { place, hide, refresh, here: () => { if (T) place(ll((T.x0 + T.x1) / 2, (T.y0 + T.y1) / 2), true); } };
 })();
 map.on('click', e => {
@@ -2963,7 +3005,7 @@ const HELP = {
   walk: '<b>WASD</b> move · <b>Click</b> mouse look · <b>Space</b> jump · <b>V</b> view · <b>F</b> pin · <b>T</b> tape',
   fly: '<b>WASD</b> fly where you look · <b>Space/C</b> up/down · <b>Shift</b> fast · <b>V</b> view',
   heli: '<b>WASD</b> move · <b>Q/E</b> turn · <b>Space/C</b> up/down · <b>V</b> view · <b>E</b> exit',
-  drive: '<b>W/S</b> gas/brake · <b>A/D</b> steer · <b>Space</b> handbrake · <b>C</b> view · <b>E</b> exit',
+  drive: '<b>W/S</b> gas/brake · <b>A/D</b> steer · <b>Space</b> handbrake · <b>V</b> view · <b>E</b> exit',
 };
 const HELP_PAD = {
   orbit: '<svg class="ico" viewBox="0 0 24 16" aria-hidden="true"><path d="M6 2h12a5 5 0 0 1 4.6 7l-1.4 3.4a2.6 2.6 0 0 1-4.3.7L15 11H9l-1.9 2.1a2.6 2.6 0 0 1-4.3-.7L1.4 9A5 5 0 0 1 6 2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M6.5 5.5v3M5 7h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="16.5" cy="6" r="1" fill="currentColor"/><circle cx="18.5" cy="8" r="1" fill="currentColor"/></svg> <b>Left stick</b> pan · <b>Right stick</b> rotate · <b>LT/RT</b> zoom · <b>A</b> walk · <b>◀▶</b> sites · <b>Y</b> map',
@@ -3057,7 +3099,13 @@ const keys = {};
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
   if (!plc.isLocked) {
-    if (e.code === 'KeyM') { toggleBig(); return; }
+    if (e.code === 'KeyM') {
+      if (typeof MAP2D !== 'undefined' && MAP2D.on) { MAP2D.exit(); return; }
+      if (document.body.classList.contains('bigmap')) toggleBig(false);
+      else if (typeof LAYOUT !== 'undefined' && LAYOUT.openMap) LAYOUT.openMap();
+      else toggleBig(true);
+      return;
+    }
     if (e.key === '/') { e.preventDefault(); $('go').focus(); return; }
     if (e.key === 'Escape' && !$('more').classList.contains('hidden')) { toggleMore(false); return; }
     if (e.key === 'Escape' && document.body.classList.contains('bigmap')) { toggleBig(false); return; }
@@ -3066,7 +3114,7 @@ addEventListener('keydown', e => {
   if (!e.repeat && T) {
     if (e.code === 'KeyL') lampToggle();                         // all modes (headlamp / headlights)
     else if (mode === 'drive') {
-      if (e.code === 'KeyC') cycleDriveCam();
+      if (e.code === 'KeyV') cycleDriveCam();
       else if (e.code === 'KeyR') resetTruck();
       else if (e.code === 'KeyE') setMode('walk');
     } else if (mode === 'heli' && (e.code === 'KeyE' || e.code === 'KeyV' || e.code === 'KeyR')) {
@@ -6886,23 +6934,35 @@ const LAYOUT = (() => {
   // the LiDAR map (2D) uses the same header as the satellite map: switch, search, area size, close
   function head2d(v) { if (v) { head.classList.add('in2d'); document.body.appendChild(head); } else { head.classList.remove('in2d'); ov.appendChild(head); } }
   ov.appendChild($('mapWrap')); ov.appendChild(head); document.body.appendChild(ov);
-  const tb0 = toggleBig;
-  toggleBig = on => { if (body.classList.contains('mp-guest')) return; const was = body.classList.contains('bigmap'); tb0(on); const o = body.classList.contains('bigmap'); bM.classList.toggle('open', o); if (o) close(); if (o && !was && T) {   // open on the loaded area without a fly-in: keep your last view if the area is in it at a useful size
-      map.invalidateSize(false); const lb = L.latLngBounds([ll(T.x0, T.y0), ll(T.x1, T.y1)]), vb = map.getBounds();
-      const frac = ((lb.getEast() - lb.getWest()) * (lb.getNorth() - lb.getSouth())) / Math.max(1e-12, (vb.getEast() - vb.getWest()) * (vb.getNorth() - vb.getSouth()));
-      if (!vb.pad(-0.1).contains(lb.getCenter()) || frac < 0.04) map.fitBounds(lb.pad(0.9), { animate: false });
-    }
-    if (o && !was) setTimeout(() => { PIN.here(); LMAP.photos(); if (mapPref === 'lidar' && INDEX && !MP.active && !LMAP.on) { LMAP.setOn(true); sw(); } }, 80); };
   let mapPref = 'sat'; try { mapPref = localStorage.getItem('sw.mapPref') === 'lidar' ? 'lidar' : 'sat'; } catch (e) { }
+  const tb0 = toggleBig;
+  toggleBig = on => {
+    if (body.classList.contains('mp-guest')) return;
+    const was = body.classList.contains('bigmap'), next = on ?? !was;
+    if (was && !next && typeof LMAP !== 'undefined' && LMAP.on) { mapPref = 'lidar'; try { localStorage.setItem('sw.mapPref', 'lidar'); } catch (e) { } }
+    tb0(next);
+    const o = body.classList.contains('bigmap'); bM.classList.toggle('open', o); if (o) close();
+    if (o && !was) {
+      map.invalidateSize(false);
+      if (T) {   // open on the loaded area without a fly-in: keep your last view if the area is in it at a useful size
+        const lb = L.latLngBounds([ll(T.x0, T.y0), ll(T.x1, T.y1)]), vb = map.getBounds();
+        const frac = ((lb.getEast() - lb.getWest()) * (lb.getNorth() - lb.getSouth())) / Math.max(1e-12, (vb.getEast() - vb.getWest()) * (vb.getNorth() - vb.getSouth()));
+        if (!vb.pad(-0.1).contains(lb.getCenter()) || frac < 0.04) map.fitBounds(lb.pad(0.9), { animate: false });
+      }
+      const wantLid = mapPref === 'lidar' && INDEX && !MP.active;
+      if (wantLid && !LMAP.on) LMAP.setOn(true, true);
+      PIN.here(); LMAP.photos(); sw();
+      setTimeout(() => { map.invalidateSize(false); PIN.here(); LMAP.photos(); sw(); }, 80);
+    }
+  };
   function openMap(kind) {
-    kind = kind || mapPref;                                    // the Map button reopens whichever map you used last
+    kind = kind || mapPref;                                    // the Map button & M key reopen whichever map you used last
     if (MAP2D.on) MAP2D.exit(true);
-    if (!body.classList.contains('bigmap')) toggleBig(true);
-    LMAP.photos();
     const lid = kind === 'lidar' && INDEX && !MP.active;
     if (kind === 'lidar' && !lid) toast(MP.active ? 'The LiDAR map is off in a room' : 'Open a LiDAR folder first', 1600);
     if (kind === 'sat' || lid) mapPref = lid ? 'lidar' : 'sat'; try { localStorage.setItem('sw.mapPref', mapPref); } catch (e) { }
-    if (lid !== LMAP.on) setTimeout(() => LMAP.setOn(lid), body.classList.contains('bigmap') ? 0 : 90);   // same window, same view: only the layer changes
+    if (!body.classList.contains('bigmap')) toggleBig(true);
+    else { LMAP.photos(); if (lid !== LMAP.on) LMAP.setOn(lid); }
     sw();
   }
   const mapOpen = () => body.classList.contains('bigmap') || MAP2D.on;
@@ -7783,18 +7843,38 @@ const PHOTOS = (() => {
       } else if (r.lab) { group.remove(r.lab); r.lab.material.map.dispose(); r.lab.material.dispose(); r.lab = null; r.labFor = null; }
     }
     activeT = near ? t + 2 : activeT;
-    // walk / fly: aim at a bubble with the crosshair
-    if (aimMode()) { const h = hit(null); hovered = h; $('phHint').classList.toggle('hidden', !h || cur >= 0); $('phHint').textContent = PAD.idx != null ? 'A or click: open photo' : 'Click or Enter: open photo'; } else $('phHint').classList.add('hidden');
+    // walk / fly: aim at a bubble with the crosshair when pointer-locked or using a gamepad
+    if (aimMode() && (plc.isLocked || PAD.idx != null)) { const h = hit(null); hovered = h; $('phHint').classList.toggle('hidden', !h || cur >= 0); $('phHint').textContent = PAD.idx != null ? 'A or click: open photo' : 'Click or Enter: open photo'; } else $('phHint').classList.add('hidden');
     tagFor(hovered && hovered.sp ? hovered : null);
   }
   // ---------- picking ----------
-  const rc = new THREE.Raycaster(), v2 = new THREE.Vector2();
+  const rc = new THREE.Raycaster(), v2 = new THREE.Vector2(), projV = new THREE.Vector3();
   function hit(e) {
     if (!group.visible || !group.children.length) return null;
-    if (e) { const r = renderer.domElement.getBoundingClientRect(); v2.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); } else v2.set(0, 0);
+    const rect = renderer.domElement.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const mx = e ? e.clientX - rect.left : rect.width * 0.5, my = e ? e.clientY - rect.top : rect.height * 0.5;
+    v2.set(mx / rect.width * 2 - 1, -(my / rect.height) * 2 + 1);
+    const wide = mode === 'orbit' || mode === 'fly';
+    const span = T ? Math.hypot(T.x1 - T.x0, T.y1 - T.y0) : 2000;
+    const maxDist = wide ? Math.max(4000, span * 3) : 1200;
+    const active = list.filter(r => r.sp);
     rc.setFromCamera(v2, camera); rc.camera = camera;
-    const hs = rc.intersectObjects(list.filter(r => r.sp).map(r => r.sp), false);
-    return hs.length && hs[0].distance < 600 ? hs[0].object.userData.rec : null;
+    const hs = rc.intersectObjects(active.map(r => r.sp), false);
+    if (hs.length && hs[0].distance < maxDist) return hs[0].object.userData.rec;
+    // screen-space tolerance so zoomed-out bubbles remain easy to hover/click in Orbit and Fly
+    const tanHalf = Math.tan(THREE.MathUtils.degToRad((camera.fov || 55) * 0.5)), halfH = rect.height * 0.5, minR = wide ? 18 : 12;
+    let best = null, bestD = Infinity;
+    for (const r of active) {
+      const d = camera.position.distanceTo(r.sp.position);
+      if (d > maxDist || d < 0.01) continue;
+      projV.copy(r.sp.position).project(camera);
+      if (projV.z < -1 || projV.z > 1) continue;
+      const sx = (projV.x + 1) * 0.5 * rect.width, sy = (1 - projV.y) * 0.5 * rect.height;
+      const radPx = (r.sp.scale.x * 0.5 * halfH) / (d * tanHalf), hitR = Math.max(radPx * 1.15, minR);
+      if (Math.hypot(sx - mx, sy - my) <= hitR && d < bestD) { best = r; bestD = d; }
+    }
+    return best;
   }
   let down = null;
   renderer.domElement.addEventListener('pointermove', e => { if (plc.isLocked || e.buttons) return; const r = hit(e); if (r !== hovered) { hovered = r; renderer.domElement.style.cursor = r ? 'pointer' : ''; if (r) r.wob = Math.min(0.08, r.wob + 0.04); } });
@@ -7802,7 +7882,7 @@ const PHOTOS = (() => {
   const aimMode = () => mode === 'walk' || mode === 'fly';
   renderer.domElement.addEventListener('click', e => {
     if (plc.isLocked || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
-    const r = aimMode() ? hit(null) : hit(e); if (r) { e.stopImmediatePropagation(); open(list.indexOf(r)); }
+    const r = hit(e); if (r) { e.stopImmediatePropagation(); open(list.indexOf(r)); }
   }, true);
   document.addEventListener('click', e => { if (!plc.isLocked) return; const r = hit(null); if (r) { e.stopImmediatePropagation(); relock = true; plc.unlock(); open(list.indexOf(r)); } }, true);
   addEventListener('keydown', e => { if (e.key !== 'Enter' || cur >= 0 || !aimMode() || e.target.closest('input,textarea,select')) return; const r = hit(null); if (r) { e.preventDefault(); plc.unlock(); open(list.indexOf(r)); } });
@@ -9012,8 +9092,8 @@ const SIM = (() => {
 
 // ---------- Settings → Controls: mouse, keys, controller ----------
 const CTRLUI = (() => {
-  const ACTIONS = [['KeyW', 'Forward'], ['KeyS', 'Back'], ['KeyA', 'Left'], ['KeyD', 'Right'], ['Space', 'Jump / up'], ['KeyC', 'Down (fly) / camera (truck)'], ['ShiftLeft', 'Run / fast'],
-    ['KeyE', 'Interact / get in or out'], ['KeyF', 'Drop a pin'], ['KeyT', 'Measuring tape'], ['KeyV', 'Change view'], ['KeyL', 'Lamp / lights'], ['KeyM', 'Satellite map'], ['Tab', 'LiDAR map (2D) ⇄ 3D'], ['KeyG', 'Ping (in a room)']];
+  const ACTIONS = [['KeyW', 'Forward'], ['KeyS', 'Back'], ['KeyA', 'Left'], ['KeyD', 'Right'], ['Space', 'Jump / up'], ['KeyC', 'Down (fly / heli)'], ['ShiftLeft', 'Run / fast'],
+    ['KeyE', 'Interact / get in or out'], ['KeyF', 'Drop a pin'], ['KeyT', 'Measuring tape'], ['KeyV', 'Change view'], ['KeyL', 'Lamp / lights'], ['KeyM', 'Map (2D) ⇄ 3D'], ['Tab', 'LiDAR map (2D) ⇄ 3D'], ['KeyG', 'Ping (in a room)']];
   const PADB = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L-stick', 'R-stick', 'D-pad ▲', 'D-pad ▼', 'D-pad ◀', 'D-pad ▶'];
   const PADA = [[0, 'Jump · walk · get in/out'], [1, 'Orbit · handbrake'], [2, 'Colour · lights'], [3, 'Map · camera'], [4, 'Sun earlier'], [5, 'Sun later'], [12, 'Patrol (heli)'], [13, 'Reset vehicle']];
   const nice = code => code.replace(/^Key/, '').replace(/^Digit/, '').replace('ShiftLeft', 'Shift').replace('ShiftRight', 'R-Shift').replace('ControlLeft', 'Ctrl').replace('Space', 'Space').replace('Arrow', '');
@@ -9097,7 +9177,7 @@ addEventListener('mousemove', e => {
 //  per-tile affine transform from UTM to the screen, so grid convergence is honoured. Photos show as small dots.
 // ======================================================================
 const LMAP = (() => {
-  let on = false, loaded = null, building = false, pane = null, cv = null, ctx = null, phL = null, phFor = null, zooming = false, idxFor = null;
+  let on = false, loaded = null, building = false, dirty = false, pane = null, cv = null, ctx = null, phL = null, phFor = null, zooming = false, idxFor = null;
   const srcs = new Map();
   function mount() {
     if (pane) return;
@@ -9122,7 +9202,7 @@ const LMAP = (() => {
       const list = tilesIn(x0, y0, x1, y1).filter(t => !srcs.has(t)).sort((a, b) => Math.hypot((a.x0 + a.x1) / 2 - E, (a.y0 + a.y1) / 2 - N) - Math.hypot((b.x0 + b.x1) / 2 - E, (b.y0 + b.y1) / 2 - N)).slice(0, PHONE ? 60 : 160);
       for (let i = 0; i < list.length && on; i++) { try { const r = await MAP2D.ovRaster(list[i]); srcs.set(list[i], { cv: r.cv, x0: list[i].x0, y0: list[i].y0, x1: list[i].x1, y1: list[i].y1 }); redraw(); } catch (e) { console.warn('lidar map tile', list[i].name, e); } if (i % 2) await tick(); }
       draw();
-    } finally { building = false; }
+    } finally { building = false; if (dirty && on) { dirty = false; gather(); } }
   }
   function draw() {
     if (!on || !cv) return; const sz = map.getSize(), dpr = Math.min(2, devicePixelRatio || 1);
@@ -9156,13 +9236,15 @@ const LMAP = (() => {
   }
   let mt = 0; const redraw = () => { if (!on) return; cancelAnimationFrame(mt); mt = requestAnimationFrame(draw); };
   function covVis() { const want = !on || map.getZoom() < 11; if (want && !map.hasLayer(covLayer)) covLayer.addTo(map); else if (!want && map.hasLayer(covLayer)) map.removeLayer(covLayer); }
-  function setOn(v) {
+  function setOn(v, instant) {
     if (v && !INDEX) { toast('Open a LiDAR folder first', 1600); return; }
-    mount(); on = v; cv.style.opacity = v ? '1' : '0'; document.body.classList.toggle('lidarMap', v);
+    mount(); on = v; cv.style.transition = instant ? 'none' : 'opacity .25s'; cv.style.opacity = v ? '1' : '0'; document.body.classList.toggle('lidarMap', v);
     covVis();   // the LiDAR itself shows the coverage up close: outlines only when zoomed out too far to see it
+    if (typeof PIN !== 'undefined' && PIN.refresh) PIN.refresh();
     if (v) { draw(); gather().catch(e => console.warn('lidar map', e)); setTimeout(redraw, 300); }
+    if (instant) requestAnimationFrame(() => { if (cv) cv.style.transition = 'opacity .25s'; });
   }
-  return { setOn, photos, get on() { return on; }, get n() { return srcs.size; }, get busy() { return building; }, refresh: () => { loaded = null; if (on) gather(); } };
+  return { setOn, photos, get on() { return on; }, get n() { return srcs.size; }, get busy() { return building; }, refresh: () => { loaded = null; if (!on) return; if (building) dirty = true; else gather(); } };
 })();
 
 // Sites panel: one tab per kind of thing — Sites (KMZ), Pins, Instruments, Routes — with counts
