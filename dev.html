@@ -928,6 +928,7 @@
     <div id="htRead" class="k" style="font-variant-numeric:tabular-nums;margin-bottom:5px"></div>
     <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin:3px 0"><span class="k">Sensitivity</span><input type="range" id="htGain" min="0.8" max="3" step="0.1" value="1.8" style="width:92px"><span id="htGainV" style="width:32px;text-align:right">1.8×</span></div>
     <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin:3px 0"><span class="k">Roll</span><input type="range" id="htRoll" min="0" max="100" step="5" value="30" style="width:92px"><span id="htRollV" style="width:32px;text-align:right">30%</span></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin:3px 0" title="6-DOF cockpit peek: lean left/right/forward in Truck, Argo, and Heli cab views"><span class="k">Lean 6-DOF</span><input type="range" id="htLean" min="0" max="100" step="5" value="50" style="width:92px"><span id="htLeanV" style="width:32px;text-align:right">50%</span></div>
     <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin:3px 0"><span class="k">Deadzone</span><input type="range" id="htDead" min="0" max="5" step="0.5" value="1.5" style="width:92px"><span id="htDeadV" style="width:32px;text-align:right">1.5°</span></div>
     <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin:3px 0"><span class="k">Smooth</span><input type="range" id="htSmooth" min="0" max="90" step="5" value="40" style="width:92px"><span id="htSmoothV" style="width:32px;text-align:right">40%</span></div>
     <div style="display:flex;gap:10px;margin-top:4px;font-size:11px" class="k">
@@ -3914,7 +3915,8 @@ function makeTruck({ paint = '#f1f2ee', stripe = '#3aa0e0' } = {}) {
     [1.84, .22, .36, 0, 1.42, -1.12, I], [1.8, .06, 1.9, 0, .74, -.35, D],
     ...[-1, 1].flatMap(sx => [[.56, .14, .52, sx * .45, .93, -.2, I], [.56, .7, .14, sx * .45, 1.32, .14, I], [.32, .16, .12, sx * .45, 1.76, .16, I]]),
   ], paintMat));
-  g.add(mesh(plain([[1.88, .6, 1.92, 0, 1.87, -.35]]), glassMat, false));
+  const glass = glassMat.clone();
+  g.add(mesh(plain([[1.88, .6, 1.92, 0, 1.87, -.35]]), glass, false));
   g.add(lit(lampMat, [[.36, .16, .05, -.74, 1.15, -2.96], [.36, .16, .05, .74, 1.15, -2.96]]), lit(amberMat, [[.12, .08, .05, -.96, .98, -2.94], [.12, .08, .05, .96, .98, -2.94]]),
         lit(redMat, [[.12, .34, .05, -.92, 1.5, 2.93], [.12, .34, .05, .92, 1.5, 2.93]]));
   const swl = mesh(new THREE.TorusGeometry(.19, .035, 6, 16), new THREE.MeshLambertMaterial({ color: '#1d2124' })); swl.position.set(-.45, 1.56, -.88); swl.rotation.x = -1.05; g.add(swl);
@@ -3952,7 +3954,7 @@ function makeTruck({ paint = '#f1f2ee', stripe = '#3aa0e0' } = {}) {
   // amber light bar on the roof: its own material so it can flash (beacon.at = glow anchors in the body frame)
   const barMat = new THREE.MeshBasicMaterial({ color: '#ffb020' }); g.add(lit(barMat, [-.42, -.14, .14, .42].map(x => [.24, .08, .2, x, 2.41, -.95])));
   const beacon = { mat: barMat, at: [-.42, -.14, .14, .42].map(x => [x, 2.45 - TRK_D.cgH, -.95]) };
-  return vehicle(root, -TRK_D.cgH, seats, doors, paintMat, { steer, spin, swl, flag, beacon }, (dt, { speed = 0, steer: a = 0, wheels = true } = {}) => {
+  return vehicle(root, -TRK_D.cgH, seats, doors, paintMat, { steer, spin, swl, flag, beacon, glass }, (dt, { speed = 0, steer: a = 0, wheels = true } = {}) => {
     t += dt; if (wheels) { roll -= speed * dt / TRK_D.wheelR; spin.forEach(s => { s.rotation.x = roll; }); steer[0].rotation.y = steer[1].rotation.y = -a * .47; }
     swl.rotation.z = a * 1.6; needle.rotation.z = 2.35 - Math.min(1, Math.abs(speed) / 33) * 4.7; flag.rotation.y = Math.sin(t * 3.3) * .3 + Math.min(.8, Math.abs(speed) * .05); });
 }
@@ -4391,6 +4393,7 @@ function buildTruckModel(kind) {                         // voxel pickup or Argo
   if (driveKind === 'argo') for (let i = 0; i < 4; i++) { const st = new THREE.Group(), sp = new THREE.Group(); st.add(sp); truckModel.root.add(st); wheelSteer.push(st); wheelSpin.push(sp); }   // the tracks run by speed
   else { wheelSteer.push(...truckModel.parts.steer); wheelSpin.push(...truckModel.parts.spin); }
   truckGroup.add(truckModel.root);
+  if (truckModel.parts.glass) truckModel.parts.glass.opacity = DCAM.view === 'cab' ? 0.06 : 0.3;
 }
 buildTruckModel(ME.veh);
 // soft ground shadow under the truck (helps judge height and slope)
@@ -4539,6 +4542,7 @@ function cycleDriveCam() {
   if (mode === 'heli') { const o = HCAM.order; return setHeliView(o[(o.indexOf(HCAM.view) + 1) % o.length]); }
   DCAM.view = DCAM.view === 'chase' ? 'cab' : DCAM.view === 'cab' ? 'high' : 'chase';
   Object.assign(DCAM, DCAM_VIEWS[DCAM.view]); DCAM.yawOff = 0; towCam();
+  if (truckModel && truckModel.parts.glass) truckModel.parts.glass.opacity = DCAM.view === 'cab' ? 0.06 : 0.3;
   camera.near = DCAM.view === 'cab' ? 0.05 : 0.3; camera.updateProjectionMatrix();
   toast({ chase: 'Camera: chase', cab: 'Camera: driver', high: 'Camera: high chase' }[DCAM.view], 1200);
 }
@@ -4546,8 +4550,10 @@ const CAB_EYE = new THREE.Vector3(), _cq = new THREE.Quaternion(), _ce = new THR
 function driveCamera(s, h, snap) {
   if (DCAM.view === 'cab' && truckModel) {                         // driver's seat: eyes over the wheel; drag looks around the cab
     truckGroup.updateMatrixWorld();
-    const st = truckModel.seats[0].p; CAB_EYE.set(st.x, st.y + 0.92, st.z - 0.04); truckGroup.localToWorld(CAB_EYE); camera.position.copy(CAB_EYE);
     const htOn = HEADTRACK && HEADTRACK.streaming;
+    const st = truckModel.seats[0].p;
+    CAB_EYE.set(st.x + (htOn ? HEADTRACK.tx : 0), st.y + 0.92 + (htOn ? HEADTRACK.ty : 0), st.z - 0.04 + (htOn ? HEADTRACK.tz : 0));
+    truckGroup.localToWorld(CAB_EYE); camera.position.copy(CAB_EYE);
     if (!htOn && performance.now() - DCAM.lastInput > 2500) { DCAM.yawOff *= Math.exp(-h * 2); DCAM.pitch += (0.06 - DCAM.pitch) * (1 - Math.exp(-h * 2)); }
     bodyQuat(s, _cq);
     _ce.set(-DCAM.pitch + (htOn ? HEADTRACK.pitch : 0), -DCAM.yawOff + (htOn ? HEADTRACK.yaw : 0), htOn ? HEADTRACK.roll : 0, 'YXZ');
@@ -4597,6 +4603,7 @@ renderer.domElement.addEventListener('wheel', e => {
 function enterDrive(prev, at) {
   if (vex !== 1) { driveVexSaved = vex; $('vex').value = 1; $('vex').oninput({ target: $('vex'), internal: true }); toast('Vertical exaggeration set to 1× while driving', 2500); }
   camera.near = DCAM.view === 'cab' ? 0.05 : 0.3; camera.far = 8000; camera.updateProjectionMatrix();
+  if (truckModel && truckModel.parts.glass) truckModel.parts.glass.opacity = DCAM.view === 'cab' ? 0.06 : 0.3;
   const spanF = Math.max(T.x1 - T.x0, T.y1 - T.y0);
   scene.fog = new THREE.Fog(SKY, Math.max(1200, spanF * 1.5), Math.max(6000, spanF * 5)); TOD.fogFix();
   if (!truck || truck.T !== T || truck.rolled) {
@@ -4980,8 +4987,11 @@ function heliCamera(s, h, snap) {
   if (HCAM.view === 'cockpit' || HCAM.view === 'belly') {
     heliGroup.updateMatrixWorld();
     if (HCAM.view === 'cockpit') {
-      camera.position.copy(COCKPIT_EYE); heliGroup.localToWorld(camera.position);
-      if (HEADTRACK && HEADTRACK.streaming) {
+      const htOn = HEADTRACK && HEADTRACK.streaming;
+      camera.position.copy(COCKPIT_EYE);
+      if (htOn) { camera.position.x += HEADTRACK.tx; camera.position.y += HEADTRACK.ty; camera.position.z += HEADTRACK.tz; }
+      heliGroup.localToWorld(camera.position);
+      if (htOn) {
         // Compose pilot head look directly on top of the 3D helicopter airframe quaternion so looking out left/right/chin windows stays locked to the cockpit
         _ce.set(-DCAM.pitch + HEADTRACK.pitch, -DCAM.yawOff + HEADTRACK.yaw, HEADTRACK.roll, 'YXZ');
         camera.quaternion.copy(heliGroup.quaternion).multiply(new THREE.Quaternion().setFromEuler(_ce));
@@ -10877,7 +10887,7 @@ const START = (() => {
 //  Applies smooth head orientation in Walk, Fly, Truck/Argo Cab, and Heli Cockpit.
 // ======================================================================
 HEADTRACK = (() => {
-  const DEF = { enabled: false, gain: 1.8, roll: 30, dead: 1.5, smooth: 40, invY: false, invP: false, invR: false };
+  const DEF = { enabled: false, gain: 1.8, roll: 30, lean: 50, dead: 1.5, smooth: 40, invY: false, invP: false, invR: false };
   let cfg = { ...DEF };
   try {
     const raw = JSON.parse(localStorage.getItem('sw.ht') || '{}');
@@ -10888,9 +10898,10 @@ HEADTRACK = (() => {
   const save = () => { try { localStorage.setItem('sw.ht', JSON.stringify(cfg)); } catch (e) {} };
 
   let connected = false, lastPkt = 0, hz = 0, errMsg = '', pktTimes = [];
-  let hasRaw = false, rawY = 0, rawP = 0, rawR = 0;
-  let zeroed = false, zeroY = 0, zeroP = 0, zeroR = 0;
+  let hasRaw = false, rawY = 0, rawP = 0, rawR = 0, rawTx = 0, rawTy = 0, rawTz = 0;
+  let zeroed = false, zeroY = 0, zeroP = 0, zeroR = 0, zeroTx = 0, zeroTy = 0, zeroTz = 0;
   let tgtY = 0, tgtP = 0, tgtR = 0, curY = 0, curP = 0, curR = 0;
+  let tgtTx = 0, tgtTy = 0, tgtTz = 0, curTx = 0, curTy = 0, curTz = 0;
   let lastUI = 0;
 
   let camStream = null, camVid = null, camLandmarker = null, camLoading = false, camLastT = -1, camLastMs = 0;
@@ -10902,7 +10913,7 @@ HEADTRACK = (() => {
   const applyDead = (v, dz) => Math.abs(v) <= dz ? 0 : Math.sign(v) * (Math.abs(v) - dz);
 
   const sel = $('htMode'), box = $('htBox'), stat = $('htStat'), read = $('htRead'), actB = $('htAct');
-  const gIn = $('htGain'), gV = $('htGainV'), rIn = $('htRoll'), rV = $('htRollV'), dIn = $('htDead'), dV = $('htDeadV'), sIn = $('htSmooth'), sV = $('htSmoothV');
+  const gIn = $('htGain'), gV = $('htGainV'), rIn = $('htRoll'), rV = $('htRollV'), lIn = $('htLean'), lV = $('htLeanV'), dIn = $('htDead'), dV = $('htDeadV'), sIn = $('htSmooth'), sV = $('htSmoothV');
   const iy = $('htInvY'), ip = $('htInvP'), ir = $('htInvR');
 
   function syncUI() {
@@ -10910,6 +10921,7 @@ HEADTRACK = (() => {
     if (box) box.classList.toggle('hidden', !cfg.enabled);
     if (gIn) { gIn.value = String(cfg.gain); gV.textContent = cfg.gain.toFixed(1) + '×'; }
     if (rIn) { rIn.value = String(cfg.roll); rV.textContent = cfg.roll + '%'; }
+    if (lIn) { lIn.value = String(cfg.lean); lV.textContent = cfg.lean + '%'; }
     if (dIn) { dIn.value = String(cfg.dead); dV.textContent = cfg.dead.toFixed(1) + '°'; }
     if (sIn) { sIn.value = String(cfg.smooth); sV.textContent = cfg.smooth + '%'; }
     if (iy) iy.checked = !!cfg.invY;
@@ -10942,10 +10954,11 @@ HEADTRACK = (() => {
 
   function isStreaming() { return cfg.enabled && connected && (performance.now() - lastPkt < 2000); }
 
-  function pushSample(yawDeg, pitchDeg, rollDeg) {
+  function pushSample(yawDeg, pitchDeg, rollDeg, txCm = 0, tyCm = 0, tzCm = 0) {
     rawY = yawDeg; rawP = pitchDeg; rawR = rollDeg;
+    rawTx = txCm; rawTy = tyCm; rawTz = tzCm;
     hasRaw = true;
-    if (!zeroed) { zeroY = rawY; zeroP = rawP; zeroR = rawR; zeroed = true; }
+    if (!zeroed) { zeroY = rawY; zeroP = rawP; zeroR = rawR; zeroTx = rawTx; zeroTy = rawTy; zeroTz = rawTz; zeroed = true; }
     const now = performance.now();
     lastPkt = now;
     pktTimes.push(now);
@@ -10964,6 +10977,7 @@ HEADTRACK = (() => {
     camLoading = false; camLastT = -1;
     connected = false; lastPkt = 0; errMsg = ''; pktTimes = [];
     curY = curP = curR = tgtY = tgtP = tgtR = 0;
+    curTx = curTy = curTz = tgtTx = tgtTy = tgtTz = 0;
     updateStatus();
   }
 
@@ -11017,8 +11031,8 @@ HEADTRACK = (() => {
       camMat.decompose(camPos, camQuat, camScale);
       camEul.setFromQuaternion(camQuat, 'YXZ');
       const R2D = 180 / Math.PI;
-      // Right-handed camera space: turn head right -> -Y, look up -> -X, tilt right ear down -> +Z
-      pushSample(-camEul.y * R2D, -camEul.x * R2D, camEul.z * R2D);
+      // Right-handed camera space: turn head right -> -Y, look up -> -X, tilt right ear down -> +Z; camPos is in cm
+      pushSample(-camEul.y * R2D, -camEul.x * R2D, camEul.z * R2D, camPos.x, camPos.y, camPos.z);
     } catch (e) {}
   }
 
@@ -11033,11 +11047,20 @@ HEADTRACK = (() => {
     const pDeg = clamp(dp * cfg.gain * (cfg.invP ? -1 : 1), -80, 80);
     const rDeg = clamp(-dr * (cfg.roll / 100) * (cfg.invR ? -1 : 1), -45, 45);
     tgtY = yDeg * D2R_L; tgtP = pDeg * D2R_L; tgtR = rDeg * D2R_L;
+    // 6-DOF cockpit lean (clamped metres in vehicle local frame: +X right, +Y up, -Z forward toward windscreen)
+    const ls = (cfg.lean / 100) * 0.014;   // 100% -> ~1.4× real head motion in metres (camPos is in cm)
+    const lx = applyDead(-(rawTx - zeroTx), 1.0) * ls;
+    const ly = applyDead((rawTy - zeroTy), 1.0) * ls * 0.7;
+    const lz = applyDead(-(rawTz - zeroTz), 1.5) * ls * 0.85;
+    tgtTx = clamp(lx, -0.16, 0.16);
+    tgtTy = clamp(ly, -0.07, 0.08);
+    tgtTz = clamp(lz, -0.12, 0.10);
   }
 
   function recenter(announce) {
-    if (hasRaw) { zeroY = rawY; zeroP = rawP; zeroR = rawR; zeroed = true; }
+    if (hasRaw) { zeroY = rawY; zeroP = rawP; zeroR = rawR; zeroTx = rawTx; zeroTy = rawTy; zeroTz = rawTz; zeroed = true; }
     tgtY = tgtP = tgtR = 0; curY = curP = curR = 0;
+    tgtTx = tgtTy = tgtTz = 0; curTx = curTy = curTz = 0;
     if (mode === 'drive' || mode === 'heli') DCAM.yawOff = 0;
     kick();
     if (announce) toast('Head view recentered (H)', 1200);
@@ -11050,7 +11073,9 @@ HEADTRACK = (() => {
     const rate = live ? (4 + (1 - cfg.smooth / 100) * 32) : 6;
     const k = 1 - Math.exp(-Math.min(dt, 0.05) * rate);
     const wy = live ? tgtY : 0, wp = live ? tgtP : 0, wr = live ? tgtR : 0;
+    const wx = live ? tgtTx : 0, wty = live ? tgtTy : 0, wz = live ? tgtTz : 0;
     curY += (wy - curY) * k; curP += (wp - curP) * k; curR += (wr - curR) * k;
+    curTx += (wx - curTx) * k; curTy += (wty - curTy) * k; curTz += (wz - curTz) * k;
     const now = performance.now();
     if (now - lastUI > 120) { lastUI = now; updateStatus(); }
   }
@@ -11081,6 +11106,7 @@ HEADTRACK = (() => {
   if ($('htRecenter')) $('htRecenter').onclick = e => { e.currentTarget.blur(); recenter(true); };
   if (gIn) gIn.oninput = e => { cfg.gain = +e.target.value; gV.textContent = cfg.gain.toFixed(1) + '×'; save(); recomputeTarget(); };
   if (rIn) rIn.oninput = e => { cfg.roll = +e.target.value; rV.textContent = cfg.roll + '%'; save(); recomputeTarget(); };
+  if (lIn) lIn.oninput = e => { cfg.lean = +e.target.value; lV.textContent = cfg.lean + '%'; save(); recomputeTarget(); };
   if (dIn) dIn.oninput = e => { cfg.dead = +e.target.value; dV.textContent = cfg.dead.toFixed(1) + '°'; save(); recomputeTarget(); };
   if (sIn) sIn.oninput = e => { cfg.smooth = +e.target.value; sV.textContent = cfg.smooth + '%'; save(); };
   if (iy) iy.onchange = e => { cfg.invY = e.target.checked; save(); recomputeTarget(); };
@@ -11097,6 +11123,9 @@ HEADTRACK = (() => {
     get yaw() { return curY; },
     get pitch() { return curP; },
     get roll() { return curR; },
+    get tx() { return curTx; },
+    get ty() { return curTy; },
+    get tz() { return curTz; },
     recenter, frame, applyQuat, beforeRender, afterRender, setEnabled,
   };
 })();
