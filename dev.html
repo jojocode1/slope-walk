@@ -1415,7 +1415,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-var STREAM, PROF2D, BOX2D, HEADTRACK;   // hoisted module bindings (no TDZ when referenced by earlier callbacks or startup hooks)
+var STREAM, PROF2D, BOX2D, HEADTRACK, MIRRORS;   // hoisted module bindings (no TDZ when referenced by earlier callbacks or startup hooks)
 // ======================================================================
 //  CONTROLS: your own keys, mouse and controller settings (Settings → Controls). Saved in this browser.
 //  Keys: a remapped key is translated, before anything else sees it, into the key the app expects, so every part of
@@ -3453,8 +3453,8 @@ const HELP = {
   orbit: '<b>Drag</b> pan · <b>Right-drag</b> rotate · <b>Wheel</b> zoom · <b>Double-click</b> walk here',
   walk: '<b>WASD</b> move · <b>Click</b> mouse look · <b>Space</b> jump · <b>V</b> view · <b>F</b> pin · <b>T</b> tape',
   fly: '<b>WASD</b> fly where you look · <b>Space/C</b> up/down · <b>Shift</b> fast · <b>V</b> view',
-  heli: '<b>WASD</b> move · <b>Q/E</b> turn · <b>Space/C</b> up/down · <b>V</b> view · <b>E</b> exit',
-  drive: '<b>W/S</b> gas/brake · <b>A/D</b> steer · <b>Space</b> handbrake · <b>V</b> view · <b>E</b> exit',
+  heli: '<b>WASD</b> move · <b>Q/E</b> turn · <b>Space/C</b> up/down · <b>V</b> view · <b>B</b> belly cam · <b>E</b> exit',
+  drive: '<b>W/S</b> gas/brake · <b>A/D</b> steer · <b>Space</b> handbrake · <b>V</b> view · <b>B</b> rear cam · <b>E</b> exit',
 };
 const HELP_PAD = {
   orbit: '<svg class="ico" viewBox="0 0 24 16" aria-hidden="true"><path d="M6 2h12a5 5 0 0 1 4.6 7l-1.4 3.4a2.6 2.6 0 0 1-4.3.7L15 11H9l-1.9 2.1a2.6 2.6 0 0 1-4.3-.7L1.4 9A5 5 0 0 1 6 2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M6.5 5.5v3M5 7h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="16.5" cy="6" r="1" fill="currentColor"/><circle cx="18.5" cy="8" r="1" fill="currentColor"/></svg> <b>Left stick</b> pan · <b>Right stick</b> rotate · <b>LT/RT</b> zoom · <b>A</b> walk · <b>◀▶</b> sites · <b>Y</b> map',
@@ -3563,6 +3563,7 @@ addEventListener('keydown', e => {
   if (!e.repeat && T) {
     if (e.code === 'KeyL') lampToggle();                         // all modes (headlamp / headlights)
     else if (e.code === 'KeyH') { if (HEADTRACK && HEADTRACK.enabled) HEADTRACK.recenter(true); }
+    else if (e.code === 'KeyB' && (mode === 'drive' || mode === 'heli')) { if (MIRRORS) MIRRORS.toggle(); }
     else if (mode === 'drive') {
       if (e.code === 'KeyV') cycleDriveCam();
       else if (e.code === 'KeyR') resetTruck();
@@ -3986,11 +3987,8 @@ function makeTruck({ paint = '#f1f2ee', stripe = '#3aa0e0' } = {}) {
     [1.78, .02, 1.62, 0, 2.185, -.21, '#cfcbc0'], [.22, .045, .36, 0, 2.16, -.78, '#2c3237'],
     ...[-.05, .05].map(x => [.04, .015, .04, x, 2.135, -.84, '#fff0c2']),
     ...[-.45, .45].map(x => [.46, .02, .18, x, 2.165, -.96, '#cfc8b5']),
-    [.22, .06, .022, 0, 2.08, -1.04, '#16191c'], [.20, .048, .006, 0, 2.08, -1.026, '#9cb6c7'], [.025, .08, .025, 0, 2.14, -1.04, '#16191c'],
-    ...[-1, 1].flatMap(sx => [
-      [.14, .18, .012, sx * 1.14, 1.75, -.996, '#a8c2d4'],                                                               // main tow-mirror reflective glass
-      [.13, .055, .014, sx * 1.14, 1.64, -.994, '#87a8be'],                                                              // lower convex blind-spot mirror
-    ]),
+    [.22, .06, .022, 0, 2.08, -1.04, '#16191c'], [.025, .08, .025, 0, 2.14, -1.04, '#16191c'],
+    ...[-1, 1].map(sx => [.13, .055, .014, sx * 1.14, 1.64, -.994, '#87a8be']),                                          // lower convex blind-spot mirror strips
     // rubber floor mats, dash notebook, passenger-seat hard hat + wooden field clipboard
     ...[-.45, .45].map(x => [.62, .016, .74, x, .79, -.76, '#1a1d20']), [.13, .02, .28, -.20, 1.59, -1.18, '#f2c300'],
     [.22, .04, .26, .46, 1.03, -.24, '#f2c300'], [.18, .10, .20, .46, 1.09, -.24, '#f2c300'],                            // yellow hard hat on passenger seat
@@ -4013,6 +4011,36 @@ function makeTruck({ paint = '#f1f2ee', stripe = '#3aa0e0' } = {}) {
   const stex = new THREE.CanvasTexture(sc); stex.colorSpace = THREE.SRGBColorSpace;
   const screen = new THREE.Mesh(cached('truckScrG2', () => new THREE.PlaneGeometry(.31, .18)), new THREE.MeshBasicMaterial({ map: stex, toneMapped: false }));
   screen.position.set(0, 1.44, -1.005); screen.rotation.x = -.14; g.add(screen);
+  // real-time working mirrors (rearview + L/R tow mirrors) and live reverse / trailer backup camera PIP on center screen
+  const mirRear = new THREE.Mesh(cached('trkMirR', () => new THREE.PlaneGeometry(.20, .052)), new THREE.MeshBasicMaterial({ color: '#9cb6c7' }));
+  mirRear.position.set(0, 2.08, -1.024); g.add(mirRear);
+  const mirSideG = cached('trkMirS', () => new THREE.PlaneGeometry(.145, .185));
+  const mirLeft = new THREE.Mesh(mirSideG, new THREE.MeshBasicMaterial({ color: '#a8c2d4' }));
+  mirLeft.position.set(-1.14, 1.75, -.993); g.add(mirLeft);
+  const mirRight = new THREE.Mesh(mirSideG, new THREE.MeshBasicMaterial({ color: '#a8c2d4' }));
+  mirRight.position.set(1.14, 1.75, -.993); g.add(mirRight);
+  const backCam = new THREE.Mesh(cached('truckScrG2', () => new THREE.PlaneGeometry(.31, .18)), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+  backCam.position.set(0, 1.44, -1.002); backCam.rotation.x = -.14; backCam.visible = false; g.add(backCam);
+  const backHud = new THREE.Mesh(cached('truckScrG2', () => new THREE.PlaneGeometry(.31, .18)), cached('trkBackHudM', () => {
+    const c = document.createElement('canvas'); c.width = 384; c.height = 224; const x = c.getContext('2d');
+    x.fillStyle = 'rgba(8,14,20,.65)'; x.fillRect(0, 0, 384, 26);
+    x.fillStyle = '#4fd1c5'; x.font = '700 13px monospace'; x.textAlign = 'left'; x.fillText('REAR / TRAILER CAM', 10, 18);
+    x.fillStyle = '#ffd27a'; x.textAlign = 'right'; x.fillText('B · TOGGLE', 374, 18);
+    const guide = (y0, y1, w0, w1, col) => {
+      x.strokeStyle = col; x.lineWidth = 3;
+      x.beginPath(); x.moveTo(192 - w0, y0); x.lineTo(192 - w1, y1); x.moveTo(192 + w0, y0); x.lineTo(192 + w1, y1); x.stroke();
+      x.lineWidth = 2; x.beginPath(); x.moveTo(192 - w1, y1); x.lineTo(192 - w1 + 22, y1); x.moveTo(192 + w1, y1); x.lineTo(192 + w1 - 22, y1); x.stroke();
+    };
+    guide(216, 178, 138, 114, 'rgba(255,90,58,.9)');
+    guide(174, 134, 111, 86, 'rgba(255,210,122,.85)');
+    guide(130, 88, 84, 60, 'rgba(79,209,197,.8)');
+    x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 1.5; x.setLineDash([5, 5]);
+    x.beginPath(); x.moveTo(192, 214); x.lineTo(192, 92); x.stroke();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false });
+  }));
+  backHud.position.set(0, 1.44, -1.000); backHud.rotation.x = -.14; backHud.visible = false; g.add(backHud);
+  const mirrors = { rear: mirRear, left: mirLeft, right: mirRight, back: backCam, backHud };
   function drawTruckDash(st) {
     const kmh = Math.abs(st.speed || 0) * 3.6, v = st.speed || 0, gear = Math.abs(v) < 0.25 ? 'P' : v < 0 ? 'R' : 'D';
     const rpm = Math.min(6, 0.8 + (kmh / 18) % 3.2 + (kmh > 60 ? 1.4 : 0));
@@ -4075,7 +4103,7 @@ function makeTruck({ paint = '#f1f2ee', stripe = '#3aa0e0' } = {}) {
   // amber light bar on the roof: its own material so it can flash (beacon.at = glow anchors in the body frame)
   const barMat = new THREE.MeshBasicMaterial({ color: '#ffb020' }); g.add(lit(barMat, [-.42, -.14, .14, .42].map(x => [.24, .08, .2, x, 2.41, -.78])));
   const beacon = { mat: barMat, at: [-.42, -.14, .14, .42].map(x => [x, 2.45 - TRK_D.cgH, -.78]) };
-  return vehicle(root, -TRK_D.cgH, seats, doors, paintMat, { steer, spin, swl, flag, beacon, glass }, (dt, st = {}) => {
+  return vehicle(root, -TRK_D.cgH, seats, doors, paintMat, { steer, spin, swl, flag, beacon, glass, mirrors }, (dt, st = {}) => {
     const { speed = 0, steer: a = 0, wheels = true, rain = false } = st;
     t += dt; if (wheels) { roll -= speed * dt / TRK_D.wheelR; spin.forEach(s => { s.rotation.x = roll; }); steer[0].rotation.y = steer[1].rotation.y = -a * .47; }
     swl.rotation.z = a * 1.6;
@@ -4190,6 +4218,26 @@ function makeHeli({ paint = '#d8453c', trim = '#f1f2ee' } = {}) {
   const pc = document.createElement('canvas'); pc.width = 1024; pc.height = 176; const pg = pc.getContext('2d');
   const ptex = new THREE.CanvasTexture(pc); ptex.colorSpace = THREE.SRGBColorSpace; ptex.anisotropy = 4;
   const face = new THREE.Mesh(new THREE.PlaneGeometry(1.02, .252), new THREE.MeshBasicMaterial({ map: ptex, toneMapped: false })); face.position.set(.04, 1.72, -1.348); g.add(face);
+  // live belly / skid-landing PIP camera inset cleanly inside the left MFD bezel (auto on low-AGL approach or press B)
+  const bellyPipMesh = new THREE.Mesh(cached('heliBellyG', () => new THREE.PlaneGeometry(.285, .220)), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+  bellyPipMesh.position.set(-.315, 1.72, -1.345); bellyPipMesh.visible = false; g.add(bellyPipMesh);
+  const bellyPipHud = new THREE.Mesh(cached('heliBellyG', () => new THREE.PlaneGeometry(.285, .220)), cached('heliBellyHudM', () => {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256; const x = c.getContext('2d');
+    x.fillStyle = 'rgba(6,12,16,.68)'; x.fillRect(0, 0, 256, 26);
+    x.fillStyle = '#4fd1c5'; x.font = '700 13px monospace'; x.textAlign = 'left'; x.fillText('BELLY CAM', 10, 18);
+    x.fillStyle = '#ffd27a'; x.textAlign = 'right'; x.fillText('B · MAP', 246, 18);
+    x.strokeStyle = 'rgba(79,209,197,.82)'; x.lineWidth = 2;
+    x.beginPath(); x.arc(128, 134, 34, 0, 7); x.stroke();
+    x.beginPath(); x.moveTo(128, 86); x.lineTo(128, 114); x.moveTo(128, 154); x.lineTo(128, 182);
+    x.moveTo(80, 134); x.lineTo(108, 134); x.moveTo(148, 134); x.lineTo(176, 134); x.stroke();
+    // skid alignment guide rails
+    x.strokeStyle = 'rgba(255,210,122,.72)'; x.lineWidth = 2; x.setLineDash([6, 5]);
+    x.beginPath(); x.moveTo(46, 54); x.lineTo(46, 224); x.moveTo(210, 54); x.lineTo(210, 224); x.stroke();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false });
+  }));
+  bellyPipHud.position.set(-.315, 1.72, -1.343); bellyPipHud.visible = false; g.add(bellyPipHud);
+  const bellyPip = { mesh: bellyPipMesh, hud: bellyPipHud };
   const gc2 = document.createElement('canvas'); gc2.width = 512; gc2.height = 48; const gg2 = gc2.getContext('2d');
   const gtex = new THREE.CanvasTexture(gc2); gtex.colorSpace = THREE.SRGBColorSpace;
   const glareLed = new THREE.Mesh(new THREE.PlaneGeometry(.50, .042), new THREE.MeshBasicMaterial({ map: gtex, toneMapped: false }));
@@ -4250,7 +4298,7 @@ function makeHeli({ paint = '#d8453c', trim = '#f1f2ee' } = {}) {
   const lights = [[-.98, .1, .1], [.98, .1, .1], [0, .51, 7.42], [0, 1.7, 1.45]];
   let a = 0, t = 0;
   const controls = { cyclic, cyclicCo, collective, pedalL, pedalR, pedalCL, pedalCR };
-  return vehicle(root, -HELI_D.skidH, seats, doors, paintMat, { rotor: blades, disc, tail, tailLight, beacon, lights, glass, panel, controls }, (dt, { rotor = 1 } = {}) => {
+  return vehicle(root, -HELI_D.skidH, seats, doors, paintMat, { rotor: blades, disc, tail, tailLight, beacon, lights, glass, panel, controls, bellyPip }, (dt, { rotor = 1 } = {}) => {
     t += dt; a += dt * rotor * 26; blades.rotation.y = -a; tail.rotation.x = a * 4.5; disc.material.opacity = .14 * rotor; beacon.visible = (t * 1.6) % 1 < .15; });
 }
 // auxiliary cockpit displays: glareshield annunciators, standby whiskey compass, center pedestal GPS/comm stack
@@ -8163,6 +8211,7 @@ function loop(now) {
   lastDraw = t;
   const tp3 = MYCREW.tpBefore();
   const ht3 = HEADTRACK ? HEADTRACK.beforeRender() : false;
+  if (MIRRORS) MIRRORS.render();
   renderer.render(scene, camera);
   labels.render(scene, camera);
   if (ht3) HEADTRACK.afterRender();
@@ -10694,7 +10743,7 @@ const SIM = (() => {
 // ---------- Settings → Controls: mouse, keys, controller ----------
 const CTRLUI = (() => {
   const ACTIONS = [['KeyW', 'Forward'], ['KeyS', 'Back'], ['KeyA', 'Left'], ['KeyD', 'Right'], ['Space', 'Jump / up'], ['KeyC', 'Down (fly / heli)'], ['ShiftLeft', 'Run / fast'],
-    ['KeyE', 'Interact / get in or out'], ['KeyF', 'Drop a pin'], ['KeyT', 'Measuring tape'], ['KeyV', 'Change view'], ['KeyL', 'Lamp / lights'], ['KeyH', 'Recenter head tracking'], ['KeyM', 'Map (2D) ⇄ 3D'], ['Tab', 'LiDAR map (2D) ⇄ 3D'], ['KeyG', 'Ping (in a room)']];
+    ['KeyE', 'Interact / get in or out'], ['KeyF', 'Drop a pin'], ['KeyT', 'Measuring tape'], ['KeyV', 'Change view'], ['KeyB', 'Rear / Belly PIP camera'], ['KeyL', 'Lamp / lights'], ['KeyH', 'Recenter head tracking'], ['KeyM', 'Map (2D) ⇄ 3D'], ['Tab', 'LiDAR map (2D) ⇄ 3D'], ['KeyG', 'Ping (in a room)']];
   const PADB = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L-stick', 'R-stick', 'D-pad ▲', 'D-pad ▼', 'D-pad ◀', 'D-pad ▶'];
   const PADA = [[0, 'Jump · walk · get in/out'], [1, 'Orbit · handbrake'], [2, 'Colour · lights'], [3, 'Map · camera'], [4, 'Sun earlier'], [5, 'Sun later'], [12, 'Patrol (heli)'], [13, 'Reset vehicle']];
   const nice = code => code.replace(/^Key/, '').replace(/^Digit/, '').replace('ShiftLeft', 'Shift').replace('ShiftRight', 'R-Shift').replace('ControlLeft', 'Ctrl').replace('Space', 'Space').replace('Arrow', '');
@@ -11488,7 +11537,132 @@ HEADTRACK = (() => {
   };
 })();
 
-window.__slopeWalk = { DCAM, TAPE, CHG, SIM, LMAP, STREAM, PROF2D, BOX2D, HEADTRACK, tilesIn: (...a) => tilesIn(...a), SNOW, WALKS, INSTR, MAP2D, applyColour: k => applyColour(k), busy: m => busy(m), CREW, TOW, MYCREW, PINS, ME, get truckModel() { return truckModel; }, get heliModel() { return heliModel; }, get driveKind() { return driveKind; }, orbit, PHOTOS, MP, AREA, JUMP, TP, get mode() { return mode; }, get truck() { return truck; }, get heli() { return heli; }, HELI, stepHeli, TRK, stepTruck, spawnTruck, groundY: (x, z) => groundY(x, z), setMode, renderer, pick, scene, cam: camera, parseGo, contourGroup, heightAt, get mesh() { return mesh; }, get T() { return T; }, get SITES() { return SITES; }, get INDEX() { return INDEX; }, indexEntries, goSite, loadArea, loadKmz };
+// ======================================================================
+//  MIRRORS: Real-time working Truck mirrors (rearview + L/R tow mirrors),
+//  live Truck reverse/trailer backup camera, and Heli belly landing cam PIP.
+//  Zero cost outside Truck cab / Heli cockpit; staggered 30 Hz low-res RTs.
+// ======================================================================
+MIRRORS = (() => {
+  const vCam = new THREE.PerspectiveCamera(48, 1, 0.15, 2500);
+  const vPos = new THREE.Vector3(), vQuat = new THREE.Quaternion(), vEul = new THREE.Euler(0, 0, 0, 'YXZ');
+  let rtRear = null, rtMirL = null, rtMirR = null, rtBack = null, rtBelly = null;
+  let boundTruck = null, boundHeli = null, tick = 0, warmT = false, warmH = false;
+  let backMode = 'auto';    // 'auto' (on in Reverse) | 'on' (always on) | 'off'
+  let bellyMode = 'auto';   // 'auto' (on when AGL < 35 m / landing) | 'on' | 'off'
+
+  function makeRT(w, h, flipX) {
+    const rt = new THREE.WebGLRenderTarget(w, h, { depthBuffer: true, stencilBuffer: false });
+    rt.texture.minFilter = THREE.LinearFilter; rt.texture.magFilter = THREE.LinearFilter;
+    if (flipX) { rt.texture.wrapS = THREE.RepeatWrapping; rt.texture.repeat.x = -1; rt.texture.offset.x = 1; }
+    return rt;
+  }
+  function ensureTruckRTs(m) {
+    if (!rtRear) {
+      rtRear = makeRT(256, 96, true);
+      rtMirL = makeRT(160, 224, true);
+      rtMirR = makeRT(160, 224, true);
+      rtBack = makeRT(384, 224, true);
+    }
+    if (boundTruck !== m) {
+      boundTruck = m; warmT = false;
+      m.rear.material.map = rtRear.texture; m.rear.material.color.setHex(0xffffff); m.rear.material.needsUpdate = true;
+      m.left.material.map = rtMirL.texture; m.left.material.color.setHex(0xffffff); m.left.material.needsUpdate = true;
+      m.right.material.map = rtMirR.texture; m.right.material.color.setHex(0xffffff); m.right.material.needsUpdate = true;
+      m.back.material.map = rtBack.texture; m.back.material.color.setHex(0xffffff); m.back.material.needsUpdate = true;
+    }
+  }
+  function ensureHeliRT(pip) {
+    if (!rtBelly) rtBelly = makeRT(256, 256, false);
+    if (boundHeli !== pip) {
+      boundHeli = pip; warmH = false;
+      pip.mesh.material.map = rtBelly.texture; pip.mesh.material.color.setHex(0xffffff); pip.mesh.material.needsUpdate = true;
+    }
+  }
+  function snapCam(group, lx, ly, lz, rx, ry, rz, fov, aspect, rt) {
+    vCam.fov = fov; vCam.aspect = aspect; vCam.updateProjectionMatrix();
+    vPos.set(lx, ly, lz); group.localToWorld(vPos); vCam.position.copy(vPos);
+    vEul.set(rx, ry, rz, 'YXZ'); vQuat.setFromEuler(vEul);
+    vCam.quaternion.copy(group.quaternion).multiply(vQuat);
+    vCam.updateMatrixWorld();
+    renderer.setRenderTarget(rt);
+    renderer.render(scene, vCam);
+  }
+  function render() {
+    if (!T) return;
+    tick++;
+    const inTruckCab = mode === 'drive' && DCAM.view === 'cab' && driveKind === 'truck' && truck && truckModel && truckModel.parts && truckModel.parts.mirrors;
+    const inHeliCockpit = mode === 'heli' && HCAM.view === 'cockpit' && heli && heliModel && heliModel.parts && heliModel.parts.bellyPip;
+    if (!inTruckCab) {
+      if (truckModel && truckModel.parts && truckModel.parts.mirrors) {
+        truckModel.parts.mirrors.back.visible = false;
+        truckModel.parts.mirrors.backHud.visible = false;
+      }
+      warmT = false;
+    }
+    if (!inHeliCockpit) {
+      if (heliModel && heliModel.parts && heliModel.parts.bellyPip) {
+        heliModel.parts.bellyPip.mesh.visible = false;
+        heliModel.parts.bellyPip.hud.visible = false;
+      }
+      warmH = false;
+    }
+    if (!inTruckCab && !inHeliCockpit) return;
+
+    const prevRT = renderer.getRenderTarget();
+    try {
+      if (inTruckCab) {
+        const m = truckModel.parts.mirrors;
+        ensureTruckRTs(m);
+        truckGroup.updateMatrixWorld();
+        const reversing = truck.v < -0.15 || ((keys.KeyS || keys.ArrowDown) && truck.v < 0.25);
+        const wantBack = backMode === 'on' || (backMode === 'auto' && reversing);
+        // Hide mirror/backup planes during sub-passes to prevent self-sampling
+        m.rear.visible = m.left.visible = m.right.visible = m.back.visible = m.backHud.visible = false;
+        const doA = !warmT || (tick & 1) === 0;
+        const doB = !warmT || (tick & 1) === 1;
+        if (doA) {
+          snapCam(truckGroup, 0, 2.02 - TRK_D.cgH, 0.62, -0.10, Math.PI, 0, 48, 256 / 96, rtRear);
+          if (wantBack) snapCam(truckGroup, 0, 1.52 - TRK_D.cgH, 2.94, -0.38, Math.PI, 0, 74, 384 / 224, rtBack);
+        }
+        if (doB) {
+          snapCam(truckGroup, -1.18, 1.74 - TRK_D.cgH, -0.94, -0.08, Math.PI - 0.08, 0, 44, 160 / 224, rtMirL);
+          snapCam(truckGroup, 1.18, 1.74 - TRK_D.cgH, -0.94, -0.08, Math.PI + 0.08, 0, 44, 160 / 224, rtMirR);
+        }
+        m.rear.visible = m.left.visible = m.right.visible = true;
+        m.back.visible = wantBack; m.backHud.visible = wantBack;
+        warmT = true;
+      } else if (inHeliCockpit) {
+        const pip = heliModel.parts.bellyPip;
+        ensureHeliRT(pip);
+        const wantBelly = bellyMode === 'on' || (bellyMode === 'auto' && (heli.landed || heli.agl < 35 || heli.vel.y < -1.5));
+        if (wantBelly && (!warmH || (tick & 1) === 0)) {
+          heliGroup.updateMatrixWorld();
+          pip.mesh.visible = pip.hud.visible = false;
+          snapCam(heliGroup, 0, 0.84 - HELI_D.skidH, -0.35, -1.38, 0, 0, 78, 1, rtBelly);
+          warmH = true;
+        }
+        pip.mesh.visible = wantBelly; pip.hud.visible = wantBelly;
+      }
+    } finally {
+      renderer.setRenderTarget(prevRT);
+    }
+  }
+  function toggle() {
+    if (mode === 'drive' && driveKind === 'truck') {
+      backMode = backMode === 'on' ? 'auto' : 'on';
+      warmT = false; kick();
+      toast(backMode === 'on' ? 'Rear / Trailer camera: On (B)' : 'Rear camera: Auto in Reverse (B)', 1600);
+    } else if (mode === 'heli') {
+      const showing = bellyMode === 'on' || (bellyMode === 'auto' && heli && (heli.landed || heli.agl < 35 || heli.vel.y < -1.5));
+      bellyMode = showing ? 'off' : 'on';
+      warmH = false; kick();
+      toast(bellyMode === 'on' ? 'MFD: Belly landing camera (B)' : 'MFD: Moving map (B)', 1600);
+    }
+  }
+  return { render, toggle, get backMode() { return backMode; }, get bellyMode() { return bellyMode; } };
+})();
+
+window.__slopeWalk = { DCAM, TAPE, CHG, SIM, LMAP, STREAM, PROF2D, BOX2D, HEADTRACK, MIRRORS, tilesIn: (...a) => tilesIn(...a), SNOW, WALKS, INSTR, MAP2D, applyColour: k => applyColour(k), busy: m => busy(m), CREW, TOW, MYCREW, PINS, ME, get truckModel() { return truckModel; }, get heliModel() { return heliModel; }, get driveKind() { return driveKind; }, orbit, PHOTOS, MP, AREA, JUMP, TP, get mode() { return mode; }, get truck() { return truck; }, get heli() { return heli; }, HELI, stepHeli, TRK, stepTruck, spawnTruck, groundY: (x, z) => groundY(x, z), setMode, renderer, pick, scene, cam: camera, parseGo, contourGroup, heightAt, get mesh() { return mesh; }, get T() { return T; }, get SITES() { return SITES; }, get INDEX() { return INDEX; }, indexEntries, goSite, loadArea, loadKmz };
 </script>
 </body>
 </html>
