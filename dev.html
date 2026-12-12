@@ -4640,7 +4640,7 @@ function makeTrailer({ paint = '#3b4248', argoPaint = '#5c625f', cargo = true } 
     r.rotation.set(Math.atan2(yf - yb, 2 * AH), 0, 0);                                      // front higher → nose up
     strapsM.visible = u < .02;
   }
-  return { root, wheels, argo, paintMat, ramp, cargoAt, setRamp: k => { ramp.rotation.x = RAMP_DOWN * k; }, setPaint: c => paintMat.color.set(c),
+  return { root, wheels, argo, paintMat, ramp, cargoAt, dispose() { disposeObj(root); }, setRamp: k => { ramp.rotation.x = RAMP_DOWN * k; }, setPaint: c => paintMat.color.set(c),
     update(dt, { speed = 0 } = {}) { roll -= speed * dt / TRAILER_D.wheelR; for (const w of wheels) w.rotation.x = roll; } };
 }
 // trailer kinematics: the axle can't slide sideways, so each step it is pulled straight toward the hitch (a tractrix).
@@ -4808,7 +4808,7 @@ function makeInstrument(type, opts = {}) {
   if (t.includes('survey') || t.includes('pin')) return makeSurveyPin();
   return makeSI();
 }
-  return { makeInstrument, INSTR_TYPES, makeTrailer, towStep, poseTrailer, TRAILER_D, makeCharacter, makeTruck, makeHeli, makeArgo, boardPose, HATS, GESTURES, TRK_D, HELI_D, ARGO_D, vox, plain, bodyMat };
+  return { makeInstrument, INSTR_TYPES, makeTrailer, towStep, poseTrailer, TRAILER_D, makeCharacter, makeTruck, makeHeli, makeArgo, boardPose, HATS, GESTURES, TRK_D, HELI_D, ARGO_D, vox, plain, bodyMat, disposeObj };
 })();
 const PAINT0 = { truck: '#f1f2ee', heli: '#d8453c', argo: '#5c625f' };
 const ME = (() => {                                       // my crew member and vehicles (kept in this browser only)
@@ -7121,7 +7121,7 @@ const MP = (() => {
   // their trailer: the same no-slip follow, worked out here from their truck's motion (nothing extra is sent)
   const _H = new THREE.Vector3(), _F = new THREE.Vector3(), HITCH_L = new THREE.Vector3(0, -0.32, 3.32);
   function towFor(a, v, dt) {
-    if (v.k !== 'truck' || !a.prof.tw) { if (a.trl) { scene.remove(a.trl.tr.root); a.trl = null; } return; }
+    if (v.k !== 'truck' || !a.prof.tw) { if (a.trl) { scene.remove(a.trl.tr.root); a.trl.tr.dispose && a.trl.tr.dispose(); a.trl = null; } return; }
     if (!a.trl) { a.trl = { tr: CREW.makeTrailer({}), st: null }; scene.add(a.trl.tr.root); }
     v.g.updateMatrixWorld(true); _H.copy(HITCH_L); v.g.localToWorld(_H); _F.set(0, 0, -1).transformDirection(v.g.matrixWorld);
     const S = a.trl.st = CREW.towStep(a.trl.st, _H, _F), R = CREW.TRAILER_D.half, px = -S.dz, pz = S.dx;
@@ -7130,10 +7130,10 @@ const MP = (() => {
     a.trl.tr.update(dt, { speed: a.spd });
   }
   function dropVeh(a) {
-    if (a.trl) { scene.remove(a.trl.tr.root); a.trl = null; }
+    if (a.trl) { scene.remove(a.trl.tr.root); a.trl.tr.dispose && a.trl.tr.dispose(); a.trl = null; }
     if (!a.veh) return;
     if (a.ch && a.ch.root.parent === a.veh.g) { a.body.add(a.ch.root); a.ch.root.position.set(0, 0, 0); a.ch.root.rotation.set(0, Math.PI, 0); }
-    a.veh.g.removeFromParent(); a.veh = null; a.exit = null;
+    a.veh.g.removeFromParent(); a.veh.v && a.veh.v.dispose && a.veh.v.dispose(); a.veh = null; a.exit = null;
   }
   function dropAvatar(id) {
     const a = avatars.get(id); if (!a) return;
@@ -10096,7 +10096,7 @@ const INSTR = (() => {
     }
     return [...by.values()].map(o => { o.main = RANK.find(t => o.items.some(x => x.t === t)) || 'SI'; return o; });
   }
-  function clear() { for (const o of st) { if (o.m) group.remove(o.m.root); if (o.lbl) o.lbl.element.remove(); if (o.mk) map.removeLayer(o.mk); } st = []; }
+  function clear() { for (const o of st) { if (o.m) { group.remove(o.m.root); CREW.disposeObj(o.m.root); } if (o.lbl) o.lbl.element.remove(); if (o.mk) map.removeLayer(o.mk); } st = []; }
   function build(text, nm, quiet) {
     let list; try { list = parse(text); } catch (e) { return toast('Instruments: ' + e.message, 3500); }
     clear(); name = nm; st = list;
@@ -10389,9 +10389,13 @@ const MAP2D = (() => {
     const m = new THREE.Mesh(geo, mat); m.renderOrder = -2; m.raycast = () => {}; OV.g.add(m); kick();
   };
   // LiDAR tiles around the loaded square, outlined (the loaded square brighter)
+  const _m2v = new THREE.Vector3();
   function drawFoot() {
     if (!T || !INDEX) return; if (footFor === T && foot) { foot.visible = true; return; }
-    if (foot) { scene.remove(foot); foot.geometry.dispose(); }
+    if (foot) {
+      foot.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+      scene.remove(foot);
+    }
     const y = (T.zmin - T.z0) * vex, pts = [], R = 12000, cx = (T.x0 + T.x1) / 2, cy = (T.y0 + T.y1) / 2;
     const P = (E, N) => pts.push(new THREE.Vector3(E - T.cx, y, T.cy - N));
     for (const t of tilesIn(cx - R, cy - R, cx + R, cy + R)) { P(t.x0, t.y0); P(t.x1, t.y0); P(t.x1, t.y0); P(t.x1, t.y1); P(t.x1, t.y1); P(t.x0, t.y1); P(t.x0, t.y1); P(t.x0, t.y0); }
@@ -10412,8 +10416,11 @@ const MAP2D = (() => {
     if (!on) return;
     if (MP.active) { toast('Back to 3D: multiplayer room', 1600); return exit(true); }
     if (T !== footFor) { drawFoot(); OV.build(); }
-    if (gC) { const r = renderer.domElement.getBoundingClientRect(), sp = (E, N) => { const v = new THREE.Vector3(E - T.cx, boxY(), T.cy - N).project(camera); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; };
-      const [px, py] = sp(gC[0], gC[1]); pin2.style.left = px + 'px'; pin2.style.top = py + 'px'; }
+    if (gC) {
+      const w = renderer.domElement.clientWidth, h = renderer.domElement.clientHeight;
+      _m2v.set(gC[0] - T.cx, boxY(), T.cy - gC[1]).project(camera);
+      pin2.style.left = ((_m2v.x + 1) * 0.5 * w) + 'px'; pin2.style.top = ((1 - _m2v.y) * 0.5 * h) + 'px';
+    }
     OV.place();
     const dist = camera.position.distanceTo(orbit.target);
     if (Math.abs(dist - (frame.d || 0)) > dist * 1e-3) { frame.d = dist;
@@ -10639,7 +10646,8 @@ const SIM = (() => {
   function stop() {
     if (!st) return; beep(false);
     if (!st.swapped) st.o.m.root.children.forEach(c => { if (!c.isCSS2DObject && 'simHid' in c.userData) { c.visible = c.userData.simHid; delete c.userData.simHid; } });
-    if (st.tab) st.tab.removeFromParent(); if (st.ham) st.ham.removeFromParent();
+    if (st.tab) { st.tab.removeFromParent(); g.add(st.tab); }
+    if (st.ham) { st.ham.removeFromParent(); g.add(st.ham); }
     st.ch.dispose && st.ch.dispose(); st.ch.root.removeFromParent();       // the crew's materials are shared: never dispose them here
     const keep = new Set([...Object.values(mats), MET, WOOD, GALVM, SAAC]);
     g.traverse(m => { if (m.geometry && m.geometry !== UNIT) m.geometry.dispose(); for (const x of [].concat(m.material || [])) if (!keep.has(x)) { x.map && x.map !== PUFF && x.map.dispose(); x.dispose(); } });
@@ -10651,7 +10659,7 @@ const SIM = (() => {
   function swapToSAA() {
     const o = st.o, old = o.m.root, par = old.parent, lb = o.lbl; if (!par) return;
     const m = CREW.makeInstrument('SAA'); m.root.userData.st = o; m.root.position.copy(old.position); m.root.rotation.y = Math.PI;
-    par.remove(old); par.add(m.root); if (lb) { m.root.add(lb); lb.position.y = 3.95; }
+    par.remove(old); CREW.disposeObj(old); par.add(m.root); if (lb) { m.root.add(lb); lb.position.y = 3.95; }
     o.m = m; o.main = 'SAA'; o.items.push({ n: o.items[0].n, t: 'SAA', raw: 'SAA (simulated install)' }); st.swapped = true;
   }
   const STEP = { saa0: 'Setting up: casing cap on, SAA reel on the sawhorse', saa1: 'Feeding the SAA down the casing', saa2: 'Compression test', saa3: 'Green cap on', saa4: 'Building the station' };
@@ -10700,11 +10708,13 @@ const SIM = (() => {
 
   // ---- per frame ----
   let hintT = 0;
+  const _simV = new THREE.Vector3();
   function frame(dt) {
     if (!S.on) {
       if (hintO && hintO.m) {                                   // the card sits beside the instrument, about head height
-        const v = hintO.m.root.position.clone(); v.y += 1.1 * vex; v.project(camera); const r = renderer.domElement.getBoundingClientRect();
-        const on = v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1, x = r.left + (v.x + 1) / 2 * r.width + 22, y = r.top + (1 - v.y) / 2 * r.height - 26;
+        _simV.copy(hintO.m.root.position); _simV.y += 1.1 * vex; _simV.project(camera);
+        const w = renderer.domElement.clientWidth, h = renderer.domElement.clientHeight;
+        const on = _simV.z < 1 && Math.abs(_simV.x) < 1 && Math.abs(_simV.y) < 1, x = (_simV.x + 1) * 0.5 * w + 22, y = (1 - _simV.y) * 0.5 * h - 26;
         hint.style.transform = on ? `translate(${Math.min(x, innerWidth - 200).toFixed(0)}px, ${Math.max(70, Math.min(y, innerHeight - 140)).toFixed(0)}px)` : `translate(${(innerWidth / 2 - 90).toFixed(0)}px, ${(innerHeight - 190).toFixed(0)}px)`;
       }
       if ((hintT -= dt) > 0) return; hintT = .2;
