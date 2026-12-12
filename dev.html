@@ -544,14 +544,21 @@
   .swSel .pinX{border:0;background:none;color:rgba(230,236,239,.65);font:700 12px system-ui;cursor:pointer;padding:2px 4px 2px 6px} .swSel .pinX:hover{color:#fff}
   #profBox{position:fixed;left:24px;bottom:24px;z-index:33;width:min(560px,calc(100vw - 320px));background:rgba(14,20,25,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:10px 12px 8px;color:#e6ecef;box-shadow:0 16px 36px rgba(0,0,0,.5);font:12px/1.4 system-ui}
   html.phone #profBox{left:12px;right:12px;bottom:14px;width:auto}
-  #profBox .phd{display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+  #profBox .phd{display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;cursor:grab;user-select:none} #profBox .phd:active{cursor:grabbing}
   #profBox .phd b{font-size:13px} #profBox .phd .pmeta{color:#9fb0ba;font-size:11px}
   #profBox .phd .pbtns{margin-left:auto;display:flex;gap:6px}
   #profBox .phd button{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);color:#e6ecef;border-radius:999px;padding:2px 9px;font:11px system-ui;cursor:pointer}
   #profBox .phd button:hover{background:rgba(255,255,255,.15)}
-  #profBox svg{display:block;width:100%;height:152px;cursor:crosshair;user-select:none}
+  #profBox svg{display:block;width:100%;height:176px;cursor:crosshair;user-select:none}
   #profBox .pread{margin-top:4px;font-size:11.5px;color:#cfd8dc;font-variant-numeric:tabular-nums;min-height:17px}
   body:not(.bigmap) #profBox{display:none!important}
+  #legend .chgDrag{display:flex;align-items:center;gap:6px;cursor:grab;user-select:none;margin:-2px -2px 4px;padding:2px 2px 4px;border-bottom:1px solid rgba(255,255,255,.08)}
+  #legend .chgDrag:active{cursor:grabbing}
+  #legend .chgGrip{color:#6f808a;font-size:12px;letter-spacing:-1px;line-height:1}
+  #legend .chgMin{margin-left:auto;border:0;background:none;color:#9fb0ba;cursor:pointer;font:700 12px system-ui;padding:0 4px}
+  #legend .chgMin:hover{color:#fff}
+  #legend.chMin .chgBody{display:none}
+  #legend #chPr.on{background:#4fd1c5;color:#0d1418;border-color:#4fd1c5;font-weight:600}
   #read #info{position:static;display:block;background:none;border:0;border-top:1px solid rgba(255,255,255,.1);border-radius:0;padding:4px 0 0;margin-top:6px;min-width:0;backdrop-filter:none;font-size:11px}
   #read #info.hidden{display:none} #read #infoHd{display:none}
   #read .rhd{display:flex;justify-content:space-between;align-items:center;gap:10px} #rMoreB{border:0;background:none;color:var(--mute);font-size:11px;padding:0 2px;cursor:pointer}
@@ -2170,6 +2177,7 @@ function makeTexture(kind) {
 }
 function renderLegend(kind) {
   const L = $('legend');
+  if (kind !== 'chg') { L.classList.remove('chMin'); L.style.left = L.style.top = L.style.right = L.style.bottom = ''; }
   if (kind === 'slope') {
     L.innerHTML = '<div class="k" style="margin-bottom:4px">Slope angle</div>' +
       SLOPE_CLASSES.map(c => `<div class="lr"><i style="background:rgb(${c[2]})"></i>${c[3]}</div>`).join('');
@@ -2467,18 +2475,22 @@ const CHG = (() => {
     const newer = C.sign > 0 ? { y: yL, n: curN, w: 'loaded' } : { y: yC, n: cmpN, w: 'comparison' }, older = C.sign > 0 ? { y: yC, n: cmpN, w: 'comparison' } : { y: yL, n: curN, w: 'loaded' };
     const nm = o => o.y ? `<b>${o.y}</b>` : `<b>${o.n}</b>`, sub = o => `<span class="k">${o.y ? o.n + ' · ' : ''}${o.w}</span>`;
     const filtOn = C.thr > 0 || C.slopeAware || C.smooth || C.minA || C.align;
-    return `<div style="font-size:14px;margin-bottom:2px">${nm(newer)} <span class="k">vs</span> ${nm(older)}</div>
+    return `<div class="chgDrag" title="Drag to move"><span class="chgGrip">⋮⋮</span><span style="font-size:13.5px">${nm(newer)} <span class="k">vs</span> ${nm(older)}</span><button type="button" class="chgMin" id="chMin" title="Collapse / expand">${C.min ? '▸' : '▾'}</button></div>
+      <div class="chgBody">
       <div style="font-size:11px;line-height:1.35;margin-bottom:6px">${nm(newer)} ${sub(newer)}<br>${nm(older)} ${sub(older)}</div>
       ${C.style === 'class' ? `<div style="display:flex;width:210px;height:10px;border-radius:3px;overflow:hidden">${[...CHG_CLS.loss].reverse().map(c => `<i style="flex:1;background:${c}"></i>`).join('')}<i style="flex:1;background:#fff"></i>${CHG_CLS.gain.map(c => `<i style="flex:1;background:${c}"></i>`).join('')}</div>
       <div style="display:flex;justify-content:space-between;font-size:11px;width:210px" class="k"><span>−${L} m lost</span><span>±${CHG_B0.toFixed(2)}</span><span>+${L} m gained</span></div>`
       : `<div style="width:210px;height:10px;border-radius:3px;background:linear-gradient(90deg,${grad})"></div>
       <div style="display:flex;justify-content:space-between;font-size:11px;width:210px" class="k"><span>−${L} m lost</span><span>0</span><span>+${L} m gained</span></div>`}
-      <div class="lr" style="font-size:12px"><i style="background:rgb(10,65,180)"></i>Lost ${fm(st.cut)} m³ over ${fm(st.ac)} m²</div>
-      <div class="lr" style="font-size:12px"><i style="background:rgb(180,20,20)"></i>Gained ${fm(st.fill)} m³ over ${fm(st.af)} m²</div>
-      <div class="k" style="font-size:11px">Net ${st.fill - st.cut >= 0 ? '+' : '−'}${fm(Math.abs(st.fill - st.cut))} m³ · both years cover ${(H.cover * 100).toFixed(0)}% of the loaded area${H.mism ? ' · <b style="color:#ff9c94">CRS differs</b>' : ''}</div>
+      ${H.mism ? '<div style="font-size:11px;color:#ff9c94;margin-top:3px"><b>CRS differs</b></div>' : ''}
       <div class="row" style="gap:6px;margin-top:6px;align-items:center;font-size:12px"><span class="k">Colour range ±</span><select id="chLim">${[0.5, 1, 1.5, 2, 3, 5, 10].map(v => `<option${v === L ? ' selected' : ''}>${v}</option>`).join('')}</select><span class="k">m</span><select id="chSty" title="Colour classes like the usual LiDAR change legend, or a smooth ramp"><option value="class"${C.style === 'class' ? ' selected' : ''}>Classes</option><option value="smooth"${C.style === 'smooth' ? ' selected' : ''}>Smooth</option></select></div>
       ${H.shift ? `<label style="display:flex;gap:6px;align-items:center;font-size:12px;margin-top:4px" title="The flights are offset sideways; lining them up removes change that only follows the slope direction"><input type="checkbox" id="chCo" ${C.coreg ? 'checked' : ''}>Line up the flights (${Math.abs(H.shift.E).toFixed(2)} m ${H.shift.E >= 0 ? 'E' : 'W'}, ${Math.abs(H.shift.N).toFixed(2)} m ${H.shift.N >= 0 ? 'N' : 'S'})</label>` : ''}
-      <details id="chFil" style="font-size:12px;margin-top:6px"${C.openF ? ' open' : ''}><summary style="cursor:pointer" class="k">Noise filters${filtOn ? ' · on' : ''}</summary>
+      <details id="chVol" style="font-size:12px;margin-top:6px"${C.openV ? ' open' : ''}><summary style="cursor:pointer" class="k">Volumes · ${(H.cover * 100).toFixed(0)}% overlap</summary>
+        <div class="lr" style="font-size:11.5px;margin-top:4px"><i style="background:rgb(10,65,180)"></i>Lost ${fm(st.cut)} m³ over ${fm(st.ac)} m²</div>
+        <div class="lr" style="font-size:11.5px"><i style="background:rgb(180,20,20)"></i>Gained ${fm(st.fill)} m³ over ${fm(st.af)} m²</div>
+        <div class="k" style="font-size:11px;margin-top:2px">Net ${st.fill - st.cut >= 0 ? '+' : '−'}${fm(Math.abs(st.fill - st.cut))} m³</div>
+      </details>
+      <details id="chFil" style="font-size:12px;margin-top:4px"${C.openF ? ' open' : ''}><summary style="cursor:pointer" class="k">Noise filters${filtOn ? ' · on' : ''}</summary>
         <div class="row" style="gap:6px;align-items:center;margin-top:4px"><span class="k" title="Smaller changes count as none${H.lod ? ` (set from the data: ±${H.lod.toFixed(2)} m)` : ''}">Ignore changes under ±</span><input type="range" id="chThr" min="0" max="0.5" step="0.05" value="${C.thr}" style="width:64px"><span id="chThrV">${C.thr.toFixed(2)}</span><span class="k">m</span></div>
         <div class="row" style="gap:6px;align-items:center"><label style="display:flex;gap:6px;align-items:center" title="A small sideways offset between the flights looks like a big height change on steep ground"><input type="checkbox" id="chSl" ${C.slopeAware ? 'checked' : ''}>More on steep slopes</label><span class="k">±</span><select id="chHe">${[0.1, 0.15, 0.3, 0.5].map(v => `<option${v === C.hErr ? ' selected' : ''}>${v}</option>`).join('')}</select><span class="k">m</span></div>
         <div class="row" style="gap:6px;align-items:center"><span class="k">Ignore patches under</span><select id="chMa">${[0, 5, 20, 50, 100].map(v => `<option${v === C.minA ? ' selected' : ''}>${v}</option>`).join('')}</select><span class="k">m²</span></div>
@@ -2486,7 +2498,8 @@ const CHG = (() => {
         <label style="display:flex;gap:6px;align-items:center" title="Only for a known datum shift between the two flights"><input type="checkbox" id="chAl" ${C.align ? 'checked' : ''}>Remove overall offset (${H.med >= 0 ? '+' : '−'}${Math.abs(H.med).toFixed(2)} m)</label>
       </details>
       <details style="font-size:11px;margin-top:2px" class="k"><summary style="cursor:pointer">Projection</summary>${curN}: ${crs(WORK_EPSG)}<br>${cmpN}: ${H.ep ? H.ep.split(', ').map(crs).join('; ') : 'not in the file'}${H.ep && H.ep.split(', ').some(e => String(e) !== String(WORK_EPSG)) ? (H.mism ? '<br><b style="color:#ff9c94">Not lined up (unknown CRS)</b>' : '<br>Reprojected to match') : '<br>Same CRS'} · heights as stored</details>
-      <div class="row" style="gap:6px;margin-top:6px"><button type="button" id="chPr" title="Both years' elevations at one point">Probe a point</button>${C.years ? '' : `<button type="button" id="chSw" title="No year in the names: say which is newer">Swap newer ⇄</button>`}<button type="button" id="chD" class="lnk" title="Compare with a different set">Other set</button></div>`;
+      <div class="row" style="gap:6px;margin-top:6px"><button type="button" id="chPr" class="${armed ? 'on' : ''}" title="Click any point on the 3D terrain or 2D map to inspect both years' elevations">${armed ? 'Info (click map)' : 'Info'}</button>${C.years ? '' : `<button type="button" id="chSw" title="No year in the names: say which is newer">Swap newer ⇄</button>`}</div>
+      </div>`;
   }
 
   // Probe: raw elevations of both sets at one Easting/Northing, read from the native rasters (no averaging), next to
@@ -2533,28 +2546,56 @@ const CHG = (() => {
     el.querySelector('#chPx').onclick = () => { clearProbeMk(); el.remove(); };
   }
   function setCursor(c) { renderer.domElement.style.cursor = c; if (typeof map !== 'undefined' && map.getContainer) map.getContainer().style.cursor = c; }
+  function syncPrBtn() {
+    const bp = $('legend')?.querySelector('#chPr');
+    if (bp) { bp.classList.toggle('on', armed); bp.textContent = armed ? 'Info (click map)' : 'Info'; }
+  }
   function arm(force) {
     armed = force !== undefined ? !!force : !armed;
     setCursor(armed ? 'crosshair' : '');
-    if (armed) toast('Click any point on the 3D terrain or 2D LiDAR map to probe both years', 2200);
-    else if (force === undefined) toast('Probe off', 1200);
+    syncPrBtn();
+    if (armed) toast('Click any point on the 3D terrain or 2D LiDAR map to inspect both years', 2200);
+    else if (force === undefined) toast('Point info off', 1200);
   }
   async function probeAt(E, N) {
-    armed = false; setCursor('');
-    busy('Probing…'); try { const o = await probe(E, N); if (o) showProbe(o); } finally { busy(null); }
+    armed = false; setCursor(''); syncPrBtn();
+    busy('Reading point info…'); try { const o = await probe(E, N); if (o) showProbe(o); } finally { busy(null); }
   }
   renderer.domElement.addEventListener('pointerdown', async e => {
     if (!armed || e.button !== 0) return; const h = pick(e.clientX, e.clientY); if (!h) return;
     e.stopImmediatePropagation();
     await probeAt(h.x + T.cx, T.cy - h.z);
   }, true);
-  let thrT = 0;
+  let thrT = 0, legPos = null;
+  function wireDrag(el, handle, onMove) {
+    if (!handle || handle._dragWired) return;
+    handle._dragWired = true;
+    handle.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || e.target.closest('button,input,select')) return;
+      e.preventDefault(); e.stopPropagation();
+      const r = el.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top;
+      const move = ev => {
+        const w = el.offsetWidth, h = el.offsetHeight;
+        const x = Math.max(8, Math.min(innerWidth - w - 8, ev.clientX - ox));
+        const y = Math.max(8, Math.min(innerHeight - h - 8, ev.clientY - oy));
+        el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.right = 'auto'; el.style.bottom = 'auto';
+        if (onMove) onMove(x, y);
+      };
+      const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); };
+      addEventListener('pointermove', move); addEventListener('pointerup', up);
+    });
+  }
   function wire() {
     const L = $('legend'); L.style.pointerEvents = 'auto';
+    L.classList.toggle('chMin', !!C.min);
+    if (legPos) { L.style.left = Math.min(innerWidth - 160, Math.max(8, legPos[0])) + 'px'; L.style.top = Math.min(innerHeight - 60, Math.max(8, legPos[1])) + 'px'; L.style.right = 'auto'; L.style.bottom = 'auto'; }
+    wireDrag(L, L.querySelector('.chgDrag'), (x, y) => { legPos = [x, y]; });
     const b = id => L.querySelector('#' + id);
+    if (b('chMin')) b('chMin').onclick = e => { e.stopPropagation(); C.min = !C.min; L.classList.toggle('chMin', C.min); b('chMin').textContent = C.min ? '▸' : '▾'; };
     if (b('chF')) b('chF').onclick = () => inF.click();
     if (b('chD')) b('chD').onclick = () => inD.click();
-    if (b('chPr')) b('chPr').onclick = arm;
+    if (b('chPr')) b('chPr').onclick = () => arm();
+    if (b('chVol')) b('chVol').ontoggle = e => { C.openV = e.target.open; };
     if (b('chFil')) b('chFil').ontoggle = e => { C.openF = e.target.open; };
     if (b('chSw')) b('chSw').onclick = () => { C.sign = -C.sign; applyColour('chg'); };
     if (b('chThr')) b('chThr').oninput = e => { C.thr = +e.target.value; b('chThrV').textContent = C.thr.toFixed(2); clearTimeout(thrT); thrT = setTimeout(() => applyColour('chg'), 120); };
@@ -10168,12 +10209,11 @@ PROF2D = (() => {
   }
   function closeBox() {
     if (box) { box.remove(); box = null; }
-    pts = [];
   }
   function setCursor(c) { if (map.getContainer) map.getContainer().style.cursor = c; }
   function cancel() {
     armed = false; setCursor('');
-    clearMap(); closeBox();
+    clearMap(); closeBox(); pts = [];
   }
   function toggle(force) {
     const next = force !== undefined ? !!force : !armed;
@@ -10259,10 +10299,12 @@ PROF2D = (() => {
 
   function renderChart(len, zmin, zmax, hasCH, maxGain, maxLoss) {
     closeBox();
-    const W = 520, H = 152, pl = 44, pr = 12, pt = 10, pb = 22, pw = W - pl - pr, ph = H - pt - pb;
+    const W = 520, H = hasCH ? 176 : 152, pl = 44, pr = 12, pt = 10, pb = 22, pw = W - pl - pr;
+    const eH = hasCH ? 96 : (H - pt - pb);   // top elevation plot height
+    const dTop = pt + eH + 14, dH = hasCH ? (H - dTop - pb) : 0;   // bottom Δz strip when Change Detection is active
     const zPad = Math.max(0.5, (zmax - zmin) * 0.1), lo = zmin - zPad, hi = zmax + zPad, zSpan = Math.max(1e-3, hi - lo);
     const sx = d => pl + (d / Math.max(1e-3, len)) * pw;
-    const sy = z => pt + (1 - (z - lo) / zSpan) * ph;
+    const sy = z => pt + (1 - (z - lo) / zSpan) * eH;
 
     // Build SVG polylines & cut/fill polygons
     const pathFor = getZ => {
@@ -10275,19 +10317,34 @@ PROF2D = (() => {
       }
       return s;
     };
-    let bands = '';
+    let bands = '', dzSvg = '';
     if (hasCH) {
+      const dMax = Math.max(0.25, Math.abs(maxGain), Math.abs(maxLoss));
+      const dMid = dTop + dH * 0.5;
+      const syD = dz => dMid - (Math.max(-dMax, Math.min(dMax, dz)) / dMax) * (dH * 0.46);
       for (let i = 0; i < pts.length - 1; i++) {
         const a = pts[i], b = pts[i + 1];
-        if (!isFinite(a.zNew) || !isFinite(a.zOld) || !isFinite(b.zNew) || !isFinite(b.zOld)) continue;
-        const avgD = ((a.zNew - a.zOld) + (b.zNew - b.zOld)) * 0.5;
-        if (Math.abs(avgD) < 0.02) continue;
-        const fill = avgD > 0 ? 'rgba(232,96,60,.36)' : 'rgba(74,168,255,.36)';
-        bands += `<polygon points="${sx(a.d).toFixed(1)},${sy(a.zNew).toFixed(1)} ${sx(b.d).toFixed(1)},${sy(b.zNew).toFixed(1)} ${sx(b.d).toFixed(1)},${sy(b.zOld).toFixed(1)} ${sx(a.d).toFixed(1)},${sy(a.zOld).toFixed(1)}" fill="${fill}"/>`;
+        if (isFinite(a.zNew) && isFinite(a.zOld) && isFinite(b.zNew) && isFinite(b.zOld)) {
+          const avgD = ((a.zNew - a.zOld) + (b.zNew - b.zOld)) * 0.5;
+          if (Math.abs(avgD) >= 0.02) {
+            const fill = avgD > 0 ? 'rgba(232,96,60,.4)' : 'rgba(74,168,255,.4)';
+            bands += `<polygon points="${sx(a.d).toFixed(1)},${sy(a.zNew).toFixed(1)} ${sx(b.d).toFixed(1)},${sy(b.zNew).toFixed(1)} ${sx(b.d).toFixed(1)},${sy(b.zOld).toFixed(1)} ${sx(a.d).toFixed(1)},${sy(a.zOld).toFixed(1)}" fill="${fill}"/>`;
+          }
+        }
+        if (isFinite(a.dz) && isFinite(b.dz)) {
+          const avg = (a.dz + b.dz) * 0.5;
+          const col = avg >= 0 ? 'rgba(232,96,60,.72)' : 'rgba(74,168,255,.72)';
+          dzSvg += `<polygon points="${sx(a.d).toFixed(1)},${dMid.toFixed(1)} ${sx(a.d).toFixed(1)},${syD(a.dz).toFixed(1)} ${sx(b.d).toFixed(1)},${syD(b.dz).toFixed(1)} ${sx(b.d).toFixed(1)},${dMid.toFixed(1)}" fill="${col}"/>`;
+        }
       }
+      dzSvg = `<line x1="${pl}" y1="${dMid.toFixed(1)}" x2="${W - pr}" y2="${dMid.toFixed(1)}" stroke="rgba(255,255,255,.22)" stroke-width="1"/>` +
+        `<text x="${pl - 5}" y="${(dTop + 7).toFixed(1)}" text-anchor="end" fill="#ff9c8c" font-size="9">+${dMax.toFixed(1)}</text>` +
+        `<text x="${pl - 5}" y="${(dMid + 3).toFixed(1)}" text-anchor="end" fill="#8f9ba2" font-size="9">Δz</text>` +
+        `<text x="${pl - 5}" y="${(dTop + dH).toFixed(1)}" text-anchor="end" fill="#8fb4ff" font-size="9">−${dMax.toFixed(1)}</text>` + dzSvg;
     }
     const pNew = pathFor(p => p.zNew), pOld = hasCH ? pathFor(p => p.zOld) : '';
-    const fillArea = !hasCH && pNew ? `${pNew}L${sx(pts[pts.length - 1].d).toFixed(1)},${(pt + ph).toFixed(1)}L${sx(0).toFixed(1)},${(pt + ph).toFixed(1)}Z` : '';
+    let firstValid = pts.find(p => isFinite(p.zNew)), lastValid = [...pts].reverse().find(p => isFinite(p.zNew));
+    const fillArea = !hasCH && pNew && firstValid && lastValid ? `${pNew}L${sx(lastValid.d).toFixed(1)},${(pt + eH).toFixed(1)}L${sx(firstValid.d).toFixed(1)},${(pt + eH).toFixed(1)}Z` : '';
 
     const yr = CHG.years ? [Math.max(...CHG.years), Math.min(...CHG.years)] : null;
     const lblNew = yr ? String(yr[0]) : 'Newer', lblOld = yr ? String(yr[1]) : 'Older';
@@ -10303,18 +10360,33 @@ PROF2D = (() => {
 
     box = document.createElement('div');
     box.id = 'profBox';
-    box.innerHTML = `<div class="phd"><b>Profile · ${len < 1000 ? len.toFixed(0) + ' m' : (len / 1000).toFixed(2) + ' km'}</b><span class="pmeta">${meta}</span><div class="pbtns"><button type="button" id="profNew">New line</button><button type="button" id="profX">✕</button></div></div>
+    box.innerHTML = `<div class="phd" title="Drag to move"><span style="color:#6f808a;letter-spacing:-1px">⋮⋮</span><b>Profile · ${len < 1000 ? len.toFixed(0) + ' m' : (len / 1000).toFixed(2) + ' km'}</b><span class="pmeta">${meta}</span><div class="pbtns"><button type="button" id="profNew">New line</button><button type="button" id="profX">✕</button></div></div>
       <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
         ${yTicks}${xTicks}
-        ${fillArea ? `<path d="${fillArea}" fill="rgba(79,209,197,.14)"/>` : ''}
+        ${fillArea ? `<path d="${fillArea}" fill="rgba(79,209,197,.16)"/>` : ''}
         ${bands}
-        ${pOld ? `<path d="${pOld}" fill="none" stroke="rgba(220,232,240,.6)" stroke-width="1.6" stroke-dasharray="4 3"/>` : ''}
-        <path d="${pNew}" fill="none" stroke="#4fd1c5" stroke-width="2"/>
-        <line id="profCur" x1="-10" y1="${pt}" x2="-10" y2="${pt + ph}" stroke="rgba(255,210,122,.8)" stroke-width="1.2"/>
+        ${pOld ? `<path d="${pOld}" fill="none" stroke="rgba(220,232,240,.65)" stroke-width="1.6" stroke-dasharray="4 3"/>` : ''}
+        <path d="${pNew}" fill="none" stroke="#4fd1c5" stroke-width="2.2"/>
+        ${dzSvg}
+        <line id="profCur" x1="-10" y1="${pt}" x2="-10" y2="${H - pb}" stroke="rgba(255,210,122,.85)" stroke-width="1.2"/>
         <circle id="profDot" cx="-10" cy="-10" r="3.8" fill="#ffd27a" stroke="#0d1418" stroke-width="1.2"/>
       </svg>
       <div class="pread" id="profRead">Hover along the profile to inspect distance, elevation, slope${hasCH ? ', and Before/After Δz' : ''}.</div>`;
     document.body.appendChild(box);
+    // make profile panel draggable by its header
+    const phd = box.querySelector('.phd');
+    phd.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || e.target.closest('button')) return;
+      e.preventDefault(); e.stopPropagation();
+      const r = box.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top;
+      const move = ev => {
+        const x = Math.max(8, Math.min(innerWidth - box.offsetWidth - 8, ev.clientX - ox));
+        const y = Math.max(8, Math.min(innerHeight - box.offsetHeight - 8, ev.clientY - oy));
+        box.style.left = x + 'px'; box.style.top = y + 'px'; box.style.right = 'auto'; box.style.bottom = 'auto';
+      };
+      const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); };
+      addEventListener('pointermove', move); addEventListener('pointerup', up);
+    });
 
     box.querySelector('#profX').onclick = () => cancel();
     box.querySelector('#profNew').onclick = () => toggle(true);
