@@ -1119,9 +1119,11 @@ self.onmessage = async e => {
     }
 
     // Build chunk mesh buffers (local coords centred at chunk centre so Float32 precision stays sub-mm anywhere)
+    const lod = m.lod || 0;
     const vx = Math.floor(N / step) + 1, vy = Math.floor(N / step) + 1;
     const cx = x0 + size * 0.5, cy = y0 + size * 0.5;
-    const pos = new Float32Array(vx * vy * 3), norm = new Float32Array(vx * vy * 3), uv = new Float32Array(vx * vy * 2), ok = new Uint8Array(vx * vy);
+    const baseV = vx * vy, perim = lod > 0 ? (2 * vx + 2 * vy) : 0;
+    const pos = new Float32Array((baseV + perim) * 3), norm = new Float32Array((baseV + perim) * 3), uv = new Float32Array((baseV + perim) * 2), ok = new Uint8Array(baseV);
     const texW = N + 1, texH = N + 1;
     for (let j = 0; j < vy; j++) {
       const v = Math.min(N, j * step), r = v + 1;
@@ -1140,10 +1142,33 @@ self.onmessage = async e => {
         ok[k] = z === z ? 1 : 0;
       }
     }
-    const idx = new Uint32Array((vx - 1) * (vy - 1) * 6); let ni = 0;
+    const maxTris = (vx - 1) * (vy - 1) + (lod > 0 ? 2 * (vx - 1) + 2 * (vy - 1) : 0);
+    const idx = new Uint32Array(maxTris * 6); let ni = 0;
     for (let j = 0; j < vy - 1; j++) for (let i = 0; i < vx - 1; i++) {
       const a = j * vx + i, b = a + 1, c = a + vx, d = c + 1;
       if (ok[a] && ok[b] && ok[c] && ok[d]) { idx[ni++] = a; idx[ni++] = c; idx[ni++] = b; idx[ni++] = b; idx[ni++] = c; idx[ni++] = d; }
+    }
+    // Outer-ring coarse LOD chunks add a subtle downward perimeter skirt so T-junctions against inner full-detail chunks never crack
+    if (lod > 0) {
+      const drop = Math.max(1.5, cell * step * 0.8);
+      let sv = baseV;
+      const addEdge = indices => {
+        const start = sv;
+        for (let t = 0; t < indices.length; t++) {
+          const src = indices[t], dst = sv++;
+          pos[dst * 3] = pos[src * 3]; pos[dst * 3 + 1] = pos[src * 3 + 1] - drop; pos[dst * 3 + 2] = pos[src * 3 + 2];
+          norm[dst * 3] = norm[src * 3]; norm[dst * 3 + 1] = norm[src * 3 + 1]; norm[dst * 3 + 2] = norm[src * 3 + 2];
+          uv[dst * 2] = uv[src * 2]; uv[dst * 2 + 1] = uv[src * 2 + 1];
+        }
+        for (let t = 0; t < indices.length - 1; t++) {
+          const a = indices[t], b = indices[t + 1], sa = start + t, sb = start + t + 1;
+          if (ok[a] && ok[b]) { idx[ni++] = a; idx[ni++] = sa; idx[ni++] = b; idx[ni++] = b; idx[ni++] = sa; idx[ni++] = sb; }
+        }
+      };
+      const top = [], bot = [], lft = [], rgt = [];
+      for (let i = 0; i < vx; i++) { top.push(i); bot.push((vy - 1) * vx + i); }
+      for (let j = 0; j < vy; j++) { lft.push(j * vx); rgt.push(j * vx + (vx - 1)); }
+      addEdge(top); addEdge(bot); addEdge(lft); addEdge(rgt);
     }
     const idxOut = idx.slice(0, ni);
 
@@ -1206,7 +1231,7 @@ self.onmessage = async e => {
 
     const xfer = [H.buffer, GX.buffer, GY.buffer, pos.buffer, norm.buffer, uv.buffer, idxOut.buffer, rgba.buffer];
     if (C) xfer.push(C.buffer);
-    self.postMessage({ id, key, ix, iy, x0, y0, size, cell, N, nx, ny, vx, vy, step, cx, cy, valid, czmin, czmax, kind: kEff, H, GX, GY, C, pos, norm, uv, idx: idxOut, rgba }, xfer);
+    self.postMessage({ id, key, ix, iy, x0, y0, size, cell, N, nx, ny, vx, vy, step, lod, cx, cy, valid, czmin, czmax, kind: kEff, H, GX, GY, C, pos, norm, uv, idx: idxOut, rgba }, xfer);
   } catch (err) {
     self.postMessage({ id, key, error: String(err.message || err) });
   }
@@ -1901,6 +1926,11 @@ function cellVal(arr, E, N) {
   const c = Math.floor((E - T.x0) / T.cell), r = Math.floor((T.y1 - N) / T.cell);
   if (c < 0 || r < 0 || c >= T.nx || r >= T.ny) return NaN;
   return arr[r * T.nx + c];
+}
+function inTerrain(E, N) {
+  if (!T) return false;
+  if (STREAM && STREAM.active && STREAM.hasPoint(E, N)) return true;
+  return E > T.x0 && E < T.x1 && N > T.y0 && N < T.y1;
 }
 const toWorld = (E, N, z) => new THREE.Vector3(E - T.cx, (z - T.z0), -(N - T.cy));
 
@@ -2689,7 +2719,7 @@ function renderInfo() {
     ['Imagery', T.imgZ ? `Esri z${T.imgZ} (~${(156543.03 * Math.cos(ll(T.cx, T.cy)[0] * Math.PI / 180) / 2 ** T.imgZ).toFixed(2)} m/px)` : '–'],
     ['Load time', T.loadMs ? `${(T.loadMs / 1000).toFixed(1)} s` : '–'],
     ['Tile cache', (() => { const c = TILECACHE.stats; return TILECACHE.budget ? `${c.n} tiles · ${c.mb.toFixed(0)} / ${(TILECACHE.budget / 2 ** 20).toFixed(0)} MB${T_cacheLast && T_cacheLast.n ? ` · last load ${T_cacheLast.hits}/${T_cacheLast.n} cached` : ''}` : 'off'; })()],
-    ['Streaming', (() => { if (typeof STREAM === 'undefined' || !STREAM.enabled) return 'off (fixed area)'; if (STREAM.locked) return `paused (${STREAM.lockReason})`; const s = STREAM.stats; return `${s.ready}/${s.total} chunks · ${s.size} m`; })()],
+    ['Streaming', (() => { if (!STREAM || !STREAM.enabled) return 'off (fixed area)'; if (STREAM.locked) return `paused (${STREAM.lockReason})`; const s = STREAM.stats; return `${s.ready}/${s.total} chunks · ${s.size} m${s.lo ? ` (${s.hi} hi / ${s.lo} lod)` : ''}`; })()],
     ['Drainage', T.DR ? `${T.DR.ponds} pond${T.DR.ponds === 1 ? '' : 's'} · ${(T.DR.ms / 1000).toFixed(1)} s` : '–'],
   ];
   $('infoT').innerHTML = rows.map(r => `<tr><td class="k">${r[0]}</td><td>${esc(r[1])}</td></tr>`).join('');
@@ -5303,8 +5333,8 @@ STREAM = (() => {
   if (sel) sel.value = enabled ? '1' : '0';
 
   const chunks = new Map();     // "ix,iy" -> { ix, iy, key, state:'queued'|'loading'|'ready'|'empty', ... }
-  let worker = null, wUrl = null, epoch = 0, jobSeq = 0, inflight = null;
-  let S = 250, cell = 0.5, step = 2, gridR = PHONE ? 1 : 2;
+  let worker = null, wUrl = null, epoch = 0, jobSeq = 0, inflight = null, rev = 0, covTimer = 0;
+  let S = 250, cell = 0.5, step = 2, coarseStep = 4, gridR = PHONE ? 1 : 2;
   let anchorT = null, gZmin = 0, gZmax = 100, readyCount = 0, fading = false;
   let lastE = NaN, lastN = NaN, velE = 0, velN = 0, lastScan = 0, nudgeAt = -1e9;
   let wasLocked = false, recentring = false;
@@ -5350,6 +5380,19 @@ STREAM = (() => {
     let best = N;
     for (let s = want; s <= N; s++) if (N % s === 0) { best = s; break; }
     step = best;
+    const wantCoarse = Math.min(Math.max(step * 2, 2), Math.max(step, Math.floor(N / 10)));
+    let cBest = step;
+    for (let s = wantCoarse; s <= N; s++) if (N % s === 0) { cBest = s; break; }
+    coarseStep = cBest;
+  }
+  function scheduleOverlaySync() {
+    clearTimeout(covTimer);
+    covTimer = setTimeout(() => {
+      if (!streaming()) return;
+      if (SITES.length) buildOverlay();
+      if (typeof INSTR !== 'undefined' && INSTR.place) INSTR.place();
+      if (typeof PHOTOS !== 'undefined' && PHOTOS.syncStream) PHOTOS.syncStream();
+    }, 420);
   }
 
   function focusEN() {
@@ -5412,6 +5455,7 @@ STREAM = (() => {
       tx.colorSpace = THREE.SRGBColorSpace; tx.flipY = false; tx.channel = 1;
       tx.anisotropy = renderer.capabilities.getMaxAnisotropy();
       ch.imgTex = tx;
+      ch.imgMeta = { z: img.z, ox: img.ox, oy: img.oy, canvas: { width: img.canvas.width, height: img.canvas.height } };
       ch.mesh.geometry.setAttribute('uv1', new THREE.BufferAttribute(chunkImageryUVs(ch, img), 2).onUpload(dropCPU));
       if ($('colour').value === 'img') { ch.mesh.material.map = tx; ch.mesh.material.needsUpdate = true; kick(); }
     } catch (e) { /* keep hillshade fallback */ }
@@ -5500,6 +5544,19 @@ STREAM = (() => {
     g.setIndex(new THREE.BufferAttribute(d.idx, 1).onUpload(dropCPU));
     g.computeBoundingSphere(); g.computeBoundingBox();
 
+    // In-place LOD upgrade (outer coarse chunk moved into inner 3×3): swap geometry seamlessly with zero flicker
+    if (ch.state === 'ready' && ch.mesh) {
+      ch.mesh.geometry.dispose();
+      ch.mesh.geometry = g;
+      ch.vx = d.vx; ch.vy = d.vy; ch.step = d.step; ch.lod = d.lod || 0; ch.lodPending = false;
+      if (ch.imgMeta) g.setAttribute('uv1', new THREE.BufferAttribute(chunkImageryUVs(ch, ch.imgMeta), 2).onUpload(dropCPU));
+      rev++;
+      renderInfo();
+      kick();
+      pump();
+      return;
+    }
+
     const texW = d.N + 1, texH = d.N + 1;
     const tex = new THREE.DataTexture(d.rgba, texW, texH, THREE.RGBAFormat);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -5518,15 +5575,17 @@ STREAM = (() => {
 
     Object.assign(ch, {
       state: 'ready', x0: d.x0, y0: d.y0, size: d.size, cell: d.cell, N: d.N, nx: d.nx, ny: d.ny,
-      vx: d.vx, vy: d.vy, step: d.step, cx: d.cx, cy: d.cy,
+      vx: d.vx, vy: d.vy, step: d.step, lod: d.lod || 0, lodPending: false, cx: d.cx, cy: d.cy,
       H: d.H, GX: d.GX, GY: d.GY, C: d.C || null, curvScale: d.C ? +$('curvScale').value : 0,
-      rgba: d.rgba, tex, mesh: m, opacity: 0, imgTex: null, imgLoading: false,
+      rgba: d.rgba, tex, mesh: m, opacity: 0, imgTex: null, imgMeta: null, imgLoading: false,
     });
     readyCount++;
+    rev++;
     fading = true;
     if (d.czmin < gZmin) gZmin = d.czmin;
     if (d.czmax > gZmax) gZmax = d.czmax;
     if ($('colour').value === 'img') loadChunkImagery(ch);
+    scheduleOverlaySync();
     renderInfo();
     kick();
     pump();
@@ -5537,20 +5596,27 @@ STREAM = (() => {
     const f = focusEN(); if (!f) return;
     const [E, N] = f, curIx = Math.floor(E / S), curIy = Math.floor(N / S);
     const lookE = E + velE * 4, lookN = N + velN * 4;
-    let best = null, bestScore = Infinity;
+    let best = null, bestScore = Infinity, isUpgrade = false;
     for (const ch of chunks.values()) {
-      if (ch.state !== 'queued') continue;
+      const wantLoad = ch.state === 'queued';
+      const wantUp = ch.state === 'ready' && ch.lodPending;
+      if (!wantLoad && !wantUp) continue;
       const cx = (ch.ix + 0.5) * S, cy = (ch.iy + 0.5) * S;
-      const isCur = ch.ix === curIx && ch.iy === curIy;
-      const sc = isCur ? -1e9 : Math.hypot(cx - lookE, cy - lookN) + Math.hypot(cx - E, cy - N) * 0.35;
-      if (sc < bestScore) { bestScore = sc; best = ch; }
+      const cheb = Math.max(Math.abs(ch.ix - curIx), Math.abs(ch.iy - curIy));
+      const isCur = cheb === 0;
+      const sc = isCur && wantLoad ? -1e9
+        : (wantUp ? 4000 : (cheb <= 1 ? 0 : 1200)) + Math.hypot(cx - lookE, cy - lookN) + Math.hypot(cx - E, cy - N) * 0.35;
+      if (sc < bestScore) { bestScore = sc; best = ch; isUpgrade = wantUp; }
     }
     if (!best) return;
-    best.state = 'loading';
+    const cheb = Math.max(Math.abs(best.ix - curIx), Math.abs(best.iy - curIy));
+    const jobLod = isUpgrade || cheb <= 1 ? 0 : 1;
+    const jobStep = jobLod === 0 ? step : coarseStep;
+    if (!isUpgrade) best.state = 'loading';
     const x0 = best.ix * S, y0 = best.iy * S;
     const padWin = [x0 - cell * 2, y0 - cell * 2, x0 + S + cell * 2, y0 + S + cell * 2];
     const hitTiles = tilesIn(...padWin);
-    if (!hitTiles.length) { best.state = 'empty'; pump(); return; }
+    if (!hitTiles.length) { if (!isUpgrade) best.state = 'empty'; else best.lodPending = false; pump(); return; }
 
     const jobEpoch = epoch, jobId = ++jobSeq;
     inflight = { id: jobId, key: best.key, epoch: jobEpoch };
@@ -5568,14 +5634,14 @@ STREAM = (() => {
       const kind = $('colour').value;
       const curvLim = (T && T.curv && T.curv[+$('curvScale').value]?.lim) || 5;
       w.postMessage({
-        op: 'chunk', id: jobId, key: best.key, ix: best.ix, iy: best.iy, x0, y0, size: S, cell, step,
+        op: 'chunk', id: jobId, key: best.key, ix: best.ix, iy: best.iy, x0, y0, size: S, cell, step: jobStep, lod: jobLod,
         z0: T.z0, zmin: gZmin, zmax: gZmax, kind, sun: { az: SUN.az, alt: SUN.alt, multi: SUN.multi },
         curvScale: +$('curvScale').value, curvLim, tiles: tileSpecs,
       });
     } catch (err) {
       console.warn('stream prepare', err);
       if (inflight && inflight.id === jobId) inflight = null;
-      best.state = 'empty';
+      if (!isUpgrade) best.state = 'empty'; else best.lodPending = false;
       pump();
     }
   }
@@ -5590,18 +5656,24 @@ STREAM = (() => {
     // dispose trailing chunks beyond hysteresis margin
     for (const [k, ch] of chunks) {
       if (Math.max(Math.abs(ch.ix - curIx), Math.abs(ch.iy - curIy)) > keepR) {
-        disposeChunk(ch); chunks.delete(k); changed = true;
+        disposeChunk(ch); chunks.delete(k); rev++; changed = true;
       }
     }
-    // queue missing chunks inside sliding grid that overlap indexed LiDAR coverage
+    // queue missing chunks & mark coarse outer chunks entering inner 3×3 for seamless LOD upgrade
     for (let dy = -gridR; dy <= gridR; dy++) {
       for (let dx = -gridR; dx <= gridR; dx++) {
         const ix = curIx + dx, iy = curIy + dy, k = `${ix},${iy}`;
-        if (chunks.has(k)) continue;
+        const existing = chunks.get(k);
+        if (existing) {
+          if (existing.state === 'ready' && existing.lod > 0 && Math.max(Math.abs(dx), Math.abs(dy)) <= 1 && !existing.lodPending) {
+            existing.lodPending = true; changed = true;
+          }
+          continue;
+        }
         const x0 = ix * S, y0 = iy * S;
         const hasCov = tilesIn(x0, y0, x0 + S, y0 + S).length > 0;
-        chunks.set(k, { ix, iy, key: k, epoch, state: hasCov ? 'queued' : 'empty' });
-        if (hasCov) changed = true;
+        chunks.set(k, { ix, iy, key: k, epoch, state: hasCov ? 'queued' : 'empty', lod: Math.max(Math.abs(dx), Math.abs(dy)) <= 1 ? 0 : 1 });
+        if (hasCov) { rev++; changed = true; }
       }
     }
     // once the chunk directly under the user is fully faded in, hide the static monolithic mesh underneath
@@ -5611,7 +5683,7 @@ STREAM = (() => {
       if (readyHere && mesh.visible) { mesh.visible = false; kick(); }
       else if (!readyHere && !mesh.visible && readyCount === 0) { mesh.visible = true; kick(); }
     }
-    if (changed || force) { pump(); if (changed) renderInfo(); }
+    if (changed || force) { pump(); if (changed) { scheduleOverlaySync(); renderInfo(); } }
   }
 
   function frame(dt) {
@@ -5757,7 +5829,21 @@ STREAM = (() => {
     get streaming() { return streaming(); },
     get active() { return streaming() && readyCount > 0; },
     get fading() { return fading; },
-    get stats() { return { ready: readyCount, total: [...chunks.values()].filter(c => c.state !== 'empty').length, size: S, cell, step }; },
+    get rev() { return rev; },
+    get stats() {
+      let hi = 0, lo = 0, tot = 0;
+      for (const c of chunks.values()) { if (c.state === 'empty') continue; tot++; if (c.state === 'ready') { if (c.lod > 0) lo++; else hi++; } }
+      return { ready: readyCount, hi, lo, total: tot, size: S, cell, step, coarseStep };
+    },
+    hasPoint(E, N) {
+      const ch = chunks.get(`${Math.floor(E / S)},${Math.floor(N / S)}`);
+      return !!(ch && ch.state === 'ready');
+    },
+    chunksForMap() {
+      const out = [];
+      for (const c of chunks.values()) if (c.state !== 'empty') out.push({ x0: c.ix * S, y0: c.iy * S, size: S, state: c.state, lod: c.lod || 0 });
+      return out;
+    },
     setEnabled,
     frame,
     heightAt: heightAtChunk,
@@ -7959,12 +8045,32 @@ const LAYOUT = (() => {
     camera.getWorldDirection(fwd);
     const hd = veh ? veh.yaw : mode === 'orbit' ? Math.atan2(fwd.x, -fwd.z) : Math.atan2(fwd.x, -fwd.z);
     const E = pp.x + T.cx, N = T.cy - pp.z;
-    const sig = `${E.toFixed(1)},${N.toFixed(1)},${hd.toFixed(3)},${MP.active ? Math.round(now / 250) : 0}`;
+    const sig = `${E.toFixed(1)},${N.toFixed(1)},${hd.toFixed(3)},${MP.active ? Math.round(now / 250) : 0},${STREAM && STREAM.active ? STREAM.rev : 0}`;
     if (!fresh && sig === lastSig && now - last < 1000) return; lastSig = sig; last = now;
     cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = '#0c1114'; cx.fillRect(0, 0, W, W);
     cx.translate(W / 2, W / 2); cx.rotate(-hd); cx.scale(k, k);
     cx.drawImage(img, T.x0 - E, -(T.y1 - N), T.x1 - T.x0, T.y1 - T.y0);       // map metres: +x east, +y south
-    cx.strokeStyle = 'rgba(224,164,58,.85)'; cx.lineWidth = 2 / k; cx.strokeRect(T.x0 - E, -(T.y1 - N), T.x1 - T.x0, T.y1 - T.y0);
+    if (STREAM && STREAM.active) {
+      for (const c of STREAM.chunksForMap()) {
+        const rx = c.x0 - E, ry = -(c.y0 + c.size - N);
+        if (c.state === 'ready') {
+          cx.fillStyle = c.lod === 0 ? 'rgba(79,209,197,.14)' : 'rgba(79,209,197,.05)';
+          cx.fillRect(rx, ry, c.size, c.size);
+          cx.strokeStyle = c.lod === 0 ? 'rgba(79,209,197,.55)' : 'rgba(79,209,197,.24)';
+          cx.lineWidth = (c.lod === 0 ? 1.6 : 1) / k;
+          cx.setLineDash([]);
+          cx.strokeRect(rx, ry, c.size, c.size);
+        } else {
+          cx.strokeStyle = 'rgba(255,210,122,.42)';
+          cx.lineWidth = 1.2 / k;
+          cx.setLineDash([6 / k, 5 / k]);
+          cx.strokeRect(rx, ry, c.size, c.size);
+        }
+      }
+      cx.setLineDash([]);
+    } else {
+      cx.strokeStyle = 'rgba(224,164,58,.85)'; cx.lineWidth = 2 / k; cx.strokeRect(T.x0 - E, -(T.y1 - N), T.x1 - T.x0, T.y1 - T.y0);
+    }
     const dot = (e, n, r, fill, ring) => { cx.beginPath(); cx.arc(e - E, -(n - N), r / k, 0, 7); cx.fillStyle = fill; cx.fill(); if (ring) { cx.lineWidth = 1.5 / k; cx.strokeStyle = ring; cx.stroke(); } };
     for (const s of SITES) { if (!s.box) continue; const e = (s.box[0] + s.box[2]) / 2, n = (s.box[1] + s.box[3]) / 2; if (Math.abs(e - E) < R_M() * 1.5 && Math.abs(n - N) < R_M() * 1.5) dot(e, n, 5, '#3aa0e0', '#fff'); }
     try { for (const a of MP._avatars) if (a.vis) dot(a.x + T.cx, T.cy - a.z, 6, '#ffffff', '#0009'); } catch (e) {}
@@ -8493,7 +8599,7 @@ const PINS = (() => {
     hover();
     if (cur && mode === 'walk' && document.activeElement !== $('pcNote') && Math.hypot(camera.position.x - (cur.E - T.cx), camera.position.z - (T.cy - cur.N)) > 10) closeCard();   // walked on: put the card away
     for (const p of list) {
-      const inA = p.E > T.x0 && p.E < T.x1 && p.N > T.y0 && p.N < T.y1; p.obj.visible = inA; if (!inA) continue;
+      const inA = inTerrain(p.E, p.N); p.obj.visible = inA; if (!inA) continue;
       p.obj.position.set(p.E - T.cx, (p.z - T.z0) * vex, T.cy - p.N);
       p.obj.scale.setScalar(Math.max(1, camera.position.distanceTo(p.obj.position) / 40));   // stays visible from orbit height
     }
@@ -8650,7 +8756,7 @@ const PHOTOS = (() => {
     placedFor = T;
     dropBubbles(L);
     for (const r of list) {
-      [r.E, r.N] = utm(r.lat, r.lon); r.in = !!T && r.E > T.x0 && r.E < T.x1 && r.N > T.y0 && r.N < T.y1 && shows(r);
+      [r.E, r.N] = utm(r.lat, r.lon); r.in = inTerrain(r.E, r.N) && shows(r);
       r.base = null; r.o = new THREE.Vector3(); r.v = new THREE.Vector3(); r.ph = Math.random() * 6.28; r.wob = 0.05; r.hov = 0; r.pop = 0;
     }
     renderList();
@@ -9016,8 +9122,33 @@ const PHOTOS = (() => {
     else if (p.pressed(2)) setPip(!pip);
     return true;
   }
+  async function syncStream() {
+    if (!T || !list.length || reading) return;
+    const my = gen, L = list, addList = [], dropList = [];
+    for (const r of list) {
+      if (!isFinite(r.E)) [r.E, r.N] = utm(r.lat, r.lon);
+      const want = inTerrain(r.E, r.N) && shows(r);
+      r.in = want;
+      if (want && !r.sp) { r.base = null; r.o = r.o || new THREE.Vector3(); r.v = r.v || new THREE.Vector3(); addList.push(r); }
+      else if (!want && r.sp) dropList.push(r);
+    }
+    if (dropList.length) dropBubbles(dropList);
+    if (addList.length || dropList.length) renderList();
+    if (!addList.length) return;
+    await pool(addList, 3, async r => {
+      if (my !== gen || L !== list || !r.in || r.sp) return;
+      const tex = await bubbleTex(r);
+      if (my !== gen || L !== list || !r.in || r.sp) { tex.dispose(); return; }
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
+      r.sp = new THREE.Sprite(mat); r.sp.renderOrder = 5; r.sp.userData.rec = r; group.add(r.sp);
+      r.line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 12 }, () => new THREE.Vector3())), new THREE.LineBasicMaterial({ color: 0xf4f8fa, transparent: true, opacity: 0.8, depthWrite: false })); r.line.frustumCulled = false; group.add(r.line);
+      r.pin = new THREE.Sprite(pinMat); r.pin.renderOrder = 4; group.add(r.pin);
+      listThumb(r);
+      kick();
+    });
+  }
   LAYOUT.dots(() => shown ? list.filter(r => r.in).map(r => [r.E, r.N, 4, r.aerial ? '#bfe3ff' : '#ffffff', '#0009']) : []);
-  return { frame, get active() { return performance.now() / 1000 < activeT || (shown && onScreen > 0 && !!T); }, get list() { return list; }, open, exif, aimOpen, padView, camStep, get viewing() { return cur >= 0; } };
+  return { frame, syncStream, get active() { return performance.now() / 1000 < activeT || (shown && onScreen > 0 && !!T); }, get list() { return list; }, open, exif, aimOpen, padView, camStep, get viewing() { return cur >= 0; } };
 })();
 // ======================================================================
 //  TAPE: a measuring tape. Click points on the ground in any view, or pull it out in walk mode: it's anchored at your
@@ -9324,7 +9455,7 @@ const INSTR = (() => {
   }
   $('inList').onclick = e => { const r = e.target.closest('.pn'); if (r) go(st[+r.dataset.i]); };
   function go(o) {
-    const inT = T && o.E > T.x0 && o.E < T.x1 && o.N > T.y0 && o.N < T.y1;
+    const inT = inTerrain(o.E, o.N);
     LAYOUT.close?.(); if (document.body.classList.contains('bigmap')) toggleBig(false);
     if (inT) return focus(o);
     if (!INDEX) return flyToLL(o.lat, o.lon, label(o)[0]);
@@ -9340,7 +9471,7 @@ const INSTR = (() => {
   // models only for stations in the loaded area; labels with the names
   function place() {
     for (const o of st) {
-      const inT = !!T && o.E > T.x0 && o.E < T.x1 && o.N > T.y0 && o.N < T.y1; o.in = inT;
+      const inT = inTerrain(o.E, o.N); o.in = inT;
       if (!inT) { if (o.m) o.m.root.visible = false; if (o.lbl) o.lbl.visible = false; continue; }
       if (!o.m) {
         o.m = CREW.makeInstrument(o.main); o.m.root.userData.st = o; group.add(o.m.root);
