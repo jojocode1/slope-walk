@@ -893,6 +893,25 @@
     <select id="streamMode" autocomplete="off"><option value="0" selected>Off (fixed area)</option><option value="1">On (explore)</option></select>
   </div>
   <div id="streamNote" class="stat hidden" style="margin:-2px 0 4px 2px;font-size:11px;color:#ffd27a"></div>
+  <div class="group" id="htGrp" title="Sony WH-1000XM5 head tracking via tools/start-headtrack.cmd (ws://127.0.0.1:4244). Works in Walk, Fly, Truck/Argo Cab, and Heli Cockpit. Press H to recenter.">
+    <label>Head tracking</label>
+    <select id="htMode" autocomplete="off"><option value="0" selected>Off</option><option value="1">On (Sony XM5)</option></select>
+  </div>
+  <div id="htBox" class="hidden" style="margin:2px 0 6px;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);font-size:11.5px">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px">
+      <span id="htStat" class="k">Disconnected</span>
+      <button type="button" id="htRecenter" style="padding:2px 8px;font-size:11px" title="Zero current head position (H)">Recenter (H)</button>
+    </div>
+    <div id="htRead" class="k" style="font-variant-numeric:tabular-nums;margin-bottom:5px">Start tools/start-headtrack.cmd on your PC</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin:3px 0"><span class="k">Sensitivity</span><input type="range" id="htGain" min="0.8" max="3" step="0.1" value="1.8" style="width:92px"><span id="htGainV" style="width:32px;text-align:right">1.8×</span></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin:3px 0"><span class="k">Roll</span><input type="range" id="htRoll" min="0" max="100" step="5" value="30" style="width:92px"><span id="htRollV" style="width:32px;text-align:right">30%</span></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin:3px 0"><span class="k">Smooth</span><input type="range" id="htSmooth" min="0" max="90" step="5" value="40" style="width:92px"><span id="htSmoothV" style="width:32px;text-align:right">40%</span></div>
+    <div style="display:flex;gap:10px;margin-top:4px;font-size:11px" class="k">
+      <label style="display:inline-flex;align-items:center;gap:4px"><input type="checkbox" id="htInvY">Inv yaw</label>
+      <label style="display:inline-flex;align-items:center;gap:4px"><input type="checkbox" id="htInvP">Inv pitch</label>
+      <label style="display:inline-flex;align-items:center;gap:4px"><input type="checkbox" id="htInvR">Inv roll</label>
+    </div>
+  </div>
   <div class="group" title="Walk / Fly / Drive / Heli: when you get near the edge of the loaded area and the folder has LiDAR beyond it, load the next area (current Area size) centred on you. The truck and helicopter come with you.">
     <label>Auto-load next area</label>
     <select id="autoLoad" autocomplete="off"><option value="1" selected>On</option><option value="0">Off</option></select>
@@ -1370,7 +1389,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-var STREAM, PROF2D, BOX2D;   // hoisted module bindings (no TDZ when referenced by earlier callbacks or startup hooks)
+var STREAM, PROF2D, BOX2D, HEADTRACK;   // hoisted module bindings (no TDZ when referenced by earlier callbacks or startup hooks)
 // ======================================================================
 //  CONTROLS: your own keys, mouse and controller settings (Settings → Controls). Saved in this browser.
 //  Keys: a remapped key is translated, before anything else sees it, into the key the app expects, so every part of
@@ -3517,6 +3536,7 @@ addEventListener('keydown', e => {
   keys[e.code] = true; if (e.code === 'Space' && mode !== 'orbit') e.preventDefault();
   if (!e.repeat && T) {
     if (e.code === 'KeyL') lampToggle();                         // all modes (headlamp / headlights)
+    else if (e.code === 'KeyH') { if (HEADTRACK && HEADTRACK.enabled) HEADTRACK.recenter(true); }
     else if (mode === 'drive') {
       if (e.code === 'KeyV') cycleDriveCam();
       else if (e.code === 'KeyR') resetTruck();
@@ -4503,12 +4523,15 @@ function driveCamera(s, h, snap) {
   if (DCAM.view === 'cab' && truckModel) {                         // driver's seat: eyes over the wheel; drag looks around the cab
     truckGroup.updateMatrixWorld();
     const st = truckModel.seats[0].p; CAB_EYE.set(st.x, st.y + 0.92, st.z - 0.04); truckGroup.localToWorld(CAB_EYE); camera.position.copy(CAB_EYE);
-    if (performance.now() - DCAM.lastInput > 2500) { DCAM.yawOff *= Math.exp(-h * 2); DCAM.pitch += (0.06 - DCAM.pitch) * (1 - Math.exp(-h * 2)); }
-    bodyQuat(s, _cq); _ce.set(-DCAM.pitch, -DCAM.yawOff, 0, 'YXZ'); camera.quaternion.copy(_cq).multiply(new THREE.Quaternion().setFromEuler(_ce));
+    const htOn = HEADTRACK && HEADTRACK.streaming;
+    if (!htOn && performance.now() - DCAM.lastInput > 2500) { DCAM.yawOff *= Math.exp(-h * 2); DCAM.pitch += (0.06 - DCAM.pitch) * (1 - Math.exp(-h * 2)); }
+    bodyQuat(s, _cq);
+    _ce.set(-DCAM.pitch + (htOn ? HEADTRACK.pitch : 0), -DCAM.yawOff + (htOn ? HEADTRACK.yaw : 0), htOn ? HEADTRACK.roll : 0, 'YXZ');
+    camera.quaternion.copy(_cq).multiply(new THREE.Quaternion().setFromEuler(_ce));
     return;
   }
   // drift back behind the truck after ~1.5 s without camera input while moving
-  if (performance.now() - DCAM.lastInput > 1500 && Math.abs(s.v) > 1.5) DCAM.yawOff *= Math.exp(-h * 1.5);
+  if (!(HEADTRACK && HEADTRACK.streaming) && performance.now() - DCAM.lastInput > 1500 && Math.abs(s.v) > 1.5) DCAM.yawOff *= Math.exp(-h * 1.5);
   // panning: the view angles ease toward where the mouse put them, and the camera swings round on that arc
   // (instead of cutting a straight line toward it), so dragging round the truck glides
   const ke = snap ? 1 : 1 - Math.exp(-h * 12);
@@ -4526,6 +4549,7 @@ function driveCamera(s, h, snap) {
   tr.set(s.pos.x, s.pos.y + 1.1, s.pos.z);
   DCAM.look.lerp(tr, snap ? 1 : 1 - Math.exp(-h * 10));
   camera.lookAt(DCAM.look);
+  if (HEADTRACK && HEADTRACK.streaming) HEADTRACK.applyQuat(camera.quaternion, 0.7);
 }
 // mouse: drag to look around the truck, wheel to zoom
 let dDrag = null;
@@ -4933,17 +4957,24 @@ function heliCamera(s, h, snap) {
     heliGroup.updateMatrixWorld();
     if (HCAM.view === 'cockpit') {
       camera.position.copy(COCKPIT_EYE); heliGroup.localToWorld(camera.position);
-      te.set(s.pitch + s.gp - DCAM.pitch, -(s.yaw + DCAM.yawOff), -s.roll + s.gz, 'YXZ');
+      if (HEADTRACK && HEADTRACK.streaming) {
+        // Compose pilot head look directly on top of the 3D helicopter airframe quaternion so looking out left/right/chin windows stays locked to the cockpit
+        _ce.set(-DCAM.pitch + HEADTRACK.pitch, -DCAM.yawOff + HEADTRACK.yaw, HEADTRACK.roll, 'YXZ');
+        camera.quaternion.copy(heliGroup.quaternion).multiply(new THREE.Quaternion().setFromEuler(_ce));
+      } else {
+        te.set(s.pitch + s.gp - DCAM.pitch, -(s.yaw + DCAM.yawOff), -s.roll + s.gz, 'YXZ');
+        camera.quaternion.setFromEuler(te);
+      }
     } else {
       const gb = groundY(s.pos.x, s.pos.z);                          // under the cabin, never below 0.8 m above ground
       camera.position.set(s.pos.x, Math.max(s.pos.y - s.sink - 1.0, isFinite(gb) ? gb + 0.8 : -Infinity), s.pos.z);
       te.set(-Math.PI / 2, -s.yaw, 0, 'YXZ');                        // straight down, heading up the screen
+      camera.quaternion.setFromEuler(te);
     }
-    camera.quaternion.setFromEuler(te);
     return;
   }
   const vh = Math.hypot(s.vel.x, s.vel.z);
-  if (performance.now() - DCAM.lastInput > 1500 && vh > 2) DCAM.yawOff *= Math.exp(-h * 1.2);   // swing back behind when moving
+  if (!(HEADTRACK && HEADTRACK.streaming) && performance.now() - DCAM.lastInput > 1500 && vh > 2) DCAM.yawOff *= Math.exp(-h * 1.2);   // swing back behind when moving
   const a = s.yaw + DCAM.yawOff, back = Math.cos(DCAM.pitch) * DCAM.dist;
   tv.set(s.pos.x - Math.sin(a) * back, s.pos.y + 1.5 + Math.sin(DCAM.pitch) * DCAM.dist, s.pos.z + Math.cos(a) * back);
   const g = groundY(tv.x, tv.z);
@@ -4952,6 +4983,7 @@ function heliCamera(s, h, snap) {
   tr.set(s.pos.x, s.pos.y + 0.8, s.pos.z);
   DCAM.look.lerp(tr, snap ? 1 : 1 - Math.exp(-h * 10));
   camera.lookAt(DCAM.look);
+  if (HEADTRACK && HEADTRACK.streaming) HEADTRACK.applyQuat(camera.quaternion, 0.7);
 }
 
 // ---------- enter / leave ----------
@@ -7638,15 +7670,18 @@ function loop(now) {
   MYCREW.frame(dt); PINS.frame(); TAPE.frame(); WALKS.frame(dt); INSTR.frame(dt); MAP2D.frame(dt); SIM.frame(dt);
   if (T) { updateReadout(now || 0); updateCamMarker(now || 0); }
   TOD.frame(dt); WEATHER.frame(dt); SNOW.frame(dt); PHOTOS.frame(dt); WATER.frame(dt); MP.frame(now || 0);
-  if (typeof STREAM !== 'undefined') STREAM.frame(dt);
+  if (STREAM) STREAM.frame(dt);
+  if (HEADTRACK) HEADTRACK.frame(dt);
   const t = now || 0;
-  const animating = SIM.on || mode !== 'orbit' || PHOTOS.active || WATER.on || WEATHER.on || TOD.playing || MP.active || (typeof STREAM !== 'undefined' && STREAM.fading) || (t - PAD.lastUse < 1500);
+  const animating = SIM.on || mode !== 'orbit' || PHOTOS.active || WATER.on || WEATHER.on || TOD.playing || MP.active || (STREAM && STREAM.fading) || (HEADTRACK && HEADTRACK.streaming) || (t - PAD.lastUse < 1500);
   if (!(animating || dirty > 0 || t - lastInput < 1500 || t - lastDraw > 1000)) return;
   if (dirty > 0) dirty--;
   lastDraw = t;
   const tp3 = MYCREW.tpBefore();
+  const ht3 = HEADTRACK ? HEADTRACK.beforeRender() : false;
   renderer.render(scene, camera);
   labels.render(scene, camera);
+  if (ht3) HEADTRACK.afterRender();
   if (tp3) MYCREW.tpAfter();
 }
 resize();
@@ -10169,7 +10204,7 @@ const SIM = (() => {
 // ---------- Settings → Controls: mouse, keys, controller ----------
 const CTRLUI = (() => {
   const ACTIONS = [['KeyW', 'Forward'], ['KeyS', 'Back'], ['KeyA', 'Left'], ['KeyD', 'Right'], ['Space', 'Jump / up'], ['KeyC', 'Down (fly / heli)'], ['ShiftLeft', 'Run / fast'],
-    ['KeyE', 'Interact / get in or out'], ['KeyF', 'Drop a pin'], ['KeyT', 'Measuring tape'], ['KeyV', 'Change view'], ['KeyL', 'Lamp / lights'], ['KeyM', 'Map (2D) ⇄ 3D'], ['Tab', 'LiDAR map (2D) ⇄ 3D'], ['KeyG', 'Ping (in a room)']];
+    ['KeyE', 'Interact / get in or out'], ['KeyF', 'Drop a pin'], ['KeyT', 'Measuring tape'], ['KeyV', 'Change view'], ['KeyL', 'Lamp / lights'], ['KeyH', 'Recenter head tracking'], ['KeyM', 'Map (2D) ⇄ 3D'], ['Tab', 'LiDAR map (2D) ⇄ 3D'], ['KeyG', 'Ping (in a room)']];
   const PADB = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L-stick', 'R-stick', 'D-pad ▲', 'D-pad ▼', 'D-pad ◀', 'D-pad ▶'];
   const PADA = [[0, 'Jump · walk · get in/out'], [1, 'Orbit · handbrake'], [2, 'Colour · lights'], [3, 'Map · camera'], [4, 'Sun earlier'], [5, 'Sun later'], [12, 'Patrol (heli)'], [13, 'Reset vehicle']];
   const nice = code => code.replace(/^Key/, '').replace(/^Digit/, '').replace('ShiftLeft', 'Shift').replace('ShiftRight', 'R-Shift').replace('ControlLeft', 'Ctrl').replace('Space', 'Space').replace('Arrow', '');
@@ -10714,7 +10749,173 @@ const START = (() => {
   return { open: false, leave() {} };
 })();
 
-window.__slopeWalk = { DCAM, TAPE, CHG, SIM, LMAP, STREAM, PROF2D, BOX2D, tilesIn: (...a) => tilesIn(...a), SNOW, WALKS, INSTR, MAP2D, applyColour: k => applyColour(k), busy: m => busy(m), CREW, TOW, MYCREW, PINS, ME, get truckModel() { return truckModel; }, get heliModel() { return heliModel; }, get driveKind() { return driveKind; }, orbit, PHOTOS, MP, AREA, JUMP, TP, get mode() { return mode; }, get truck() { return truck; }, get heli() { return heli; }, HELI, stepHeli, TRK, stepTruck, spawnTruck, groundY: (x, z) => groundY(x, z), setMode, renderer, pick, scene, cam: camera, parseGo, contourGroup, heightAt, get mesh() { return mesh; }, get T() { return T; }, get SITES() { return SITES; }, get INDEX() { return INDEX; }, indexEntries, goSite, loadArea, loadKmz };
+// ======================================================================
+//  HEADTRACK: Sony WH-1000XM5 head tracking via local WebSocket bridge (tools/start-headtrack.cmd)
+//  Connects to ws://127.0.0.1:4244 (forwarded from sony-head-tracker.exe UDP 127.0.0.1:4243).
+//  Applies smooth 3-DOF head orientation in Walk, Fly, Truck/Argo Cab, and Heli Cockpit. Press H to recenter.
+// ======================================================================
+HEADTRACK = (() => {
+  const WS_URL = Q.get('ht') || 'ws://127.0.0.1:4244';
+  const DEF = { enabled: false, gain: 1.8, roll: 30, smooth: 40, invY: false, invP: false, invR: false };
+  let cfg = { ...DEF };
+  try { cfg = Object.assign({}, DEF, JSON.parse(localStorage.getItem('sw.ht') || '{}')); } catch (e) {}
+  const save = () => { try { localStorage.setItem('sw.ht', JSON.stringify(cfg)); } catch (e) {} };
+
+  let ws = null, retryT = 0, connected = false, lastPkt = 0, device = '', hz = 0;
+  let hasRaw = false, rawY = 0, rawP = 0, rawR = 0;
+  let zeroed = false, zeroY = 0, zeroP = 0, zeroR = 0;
+  let tgtY = 0, tgtP = 0, tgtR = 0, curY = 0, curP = 0, curR = 0;
+  let lastUI = 0;
+
+  const savedQ = new THREE.Quaternion(), tmpQ = new THREE.Quaternion(), tmpE = new THREE.Euler(0, 0, 0, 'YXZ');
+  const wrapDeg = a => { a = ((a + 180) % 360 + 360) % 360 - 180; return a; };
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+  const sel = $('htMode'), box = $('htBox'), stat = $('htStat'), read = $('htRead');
+  const gIn = $('htGain'), gV = $('htGainV'), rIn = $('htRoll'), rV = $('htRollV'), sIn = $('htSmooth'), sV = $('htSmoothV');
+  const iy = $('htInvY'), ip = $('htInvP'), ir = $('htInvR');
+
+  function syncUI() {
+    if (sel) sel.value = cfg.enabled ? '1' : '0';
+    if (box) box.classList.toggle('hidden', !cfg.enabled);
+    if (gIn) { gIn.value = String(cfg.gain); gV.textContent = cfg.gain.toFixed(1) + '×'; }
+    if (rIn) { rIn.value = String(cfg.roll); rV.textContent = cfg.roll + '%'; }
+    if (sIn) { sIn.value = String(cfg.smooth); sV.textContent = cfg.smooth + '%'; }
+    if (iy) iy.checked = !!cfg.invY;
+    if (ip) ip.checked = !!cfg.invP;
+    if (ir) ir.checked = !!cfg.invR;
+    updateStatus();
+  }
+
+  function updateStatus() {
+    if (!stat || !read) return;
+    const live = isStreaming();
+    if (!cfg.enabled) { stat.textContent = 'Off'; stat.style.color = ''; return; }
+    if (live) {
+      stat.textContent = `${device || 'Headset'} · ${hz ? Math.round(hz) + ' Hz' : 'live'}`;
+      stat.style.color = '#4fd1c5';
+      read.textContent = `Yaw ${(curY * 180 / Math.PI).toFixed(1)}° · Pitch ${(curP * 180 / Math.PI).toFixed(1)}° · Roll ${(curR * 180 / Math.PI).toFixed(1)}°`;
+    } else if (connected) {
+      stat.textContent = 'Bridge connected · waiting for headset…';
+      stat.style.color = '#ffd27a';
+      read.textContent = 'Open sony-head-tracker.exe and pair WH-1000XM5';
+    } else {
+      stat.textContent = 'Waiting for local bridge…';
+      stat.style.color = '#ff9f6b';
+      read.textContent = 'Run tools/start-headtrack.cmd on your PC';
+    }
+  }
+
+  function isStreaming() { return cfg.enabled && connected && (performance.now() - lastPkt < 2000); }
+
+  function disconnect() {
+    clearTimeout(retryT); retryT = 0;
+    if (ws) { try { ws.onclose = ws.onerror = ws.onmessage = null; ws.close(); } catch (e) {} ws = null; }
+    connected = false; lastPkt = 0; curY = curP = curR = tgtY = tgtP = tgtR = 0;
+    updateStatus();
+  }
+
+  function connect() {
+    if (!cfg.enabled || ws) return;
+    try { ws = new WebSocket(WS_URL); } catch (e) { scheduleRetry(); return; }
+    ws.onopen = () => { connected = true; updateStatus(); };
+    ws.onmessage = e => {
+      try {
+        const d = JSON.parse(e.data);
+        if (!Array.isArray(d.yprDegrees) || d.yprDegrees.length < 3) return;
+        rawY = +d.yprDegrees[0] || 0; rawP = +d.yprDegrees[1] || 0; rawR = +d.yprDegrees[2] || 0;
+        hasRaw = true;
+        if (!zeroed) { zeroY = rawY; zeroP = rawP; zeroR = rawR; zeroed = true; }
+        if (d.device) device = String(d.device);
+        if (Number.isFinite(d.packetsPerSecond)) hz = d.packetsPerSecond;
+        lastPkt = performance.now();
+        recomputeTarget();
+        kick();
+      } catch (err) {}
+    };
+    ws.onclose = () => { ws = null; connected = false; updateStatus(); if (cfg.enabled) scheduleRetry(); };
+    ws.onerror = () => { try { ws && ws.close(); } catch (e) {} };
+  }
+
+  function scheduleRetry() {
+    clearTimeout(retryT);
+    if (!cfg.enabled) return;
+    retryT = setTimeout(() => { retryT = 0; connect(); }, 2500);
+  }
+
+  function recomputeTarget() {
+    if (!hasRaw) return;
+    const dy = wrapDeg(rawY - zeroY), dp = wrapDeg(rawP - zeroP), dr = wrapDeg(rawR - zeroR);
+    const D2R_L = Math.PI / 180;
+    // Three.js camera local YXZ: +Y turns left, +X tilts up, -Z rolls right ear down
+    const yDeg = clamp(-dy * cfg.gain * (cfg.invY ? -1 : 1), -155, 155);
+    const pDeg = clamp(dp * cfg.gain * (cfg.invP ? -1 : 1), -80, 80);
+    const rDeg = clamp(-dr * (cfg.roll / 100) * (cfg.invR ? -1 : 1), -45, 45);
+    tgtY = yDeg * D2R_L; tgtP = pDeg * D2R_L; tgtR = rDeg * D2R_L;
+  }
+
+  function recenter(announce) {
+    if (hasRaw) { zeroY = rawY; zeroP = rawP; zeroR = rawR; zeroed = true; }
+    tgtY = tgtP = tgtR = 0; curY = curP = curR = 0;
+    if (mode === 'drive' || mode === 'heli') DCAM.yawOff = 0;
+    kick();
+    if (announce) toast('Head view recentered (H)', 1200);
+  }
+
+  function frame(dt) {
+    if (!cfg.enabled) return;
+    const live = isStreaming();
+    const rate = live ? (4 + (1 - cfg.smooth / 100) * 32) : 6;   // smooth=40% -> rate≈23/s (~43 ms settle, buttery at 60/120 fps)
+    const k = 1 - Math.exp(-Math.min(dt, 0.05) * rate);
+    const wy = live ? tgtY : 0, wp = live ? tgtP : 0, wr = live ? tgtR : 0;
+    curY += (wy - curY) * k; curP += (wp - curP) * k; curR += (wr - curR) * k;
+    const now = performance.now();
+    if (now - lastUI > 120) { lastUI = now; updateStatus(); }
+  }
+
+  function applyQuat(q, scale = 1) {
+    tmpE.set(curP * scale, curY * scale, curR * scale, 'YXZ');
+    tmpQ.setFromEuler(tmpE);
+    q.multiply(tmpQ);
+  }
+
+  function beforeRender() {
+    if (!isStreaming() || !(mode === 'walk' || mode === 'fly')) return false;
+    savedQ.copy(camera.quaternion);
+    applyQuat(camera.quaternion, 1);
+    return true;
+  }
+  function afterRender() { camera.quaternion.copy(savedQ); }
+
+  if (sel) sel.onchange = e => {
+    cfg.enabled = e.target.value === '1'; save(); syncUI();
+    if (cfg.enabled) { zeroed = false; connect(); toast('Head tracking on — press H to recenter', 2000); }
+    else { disconnect(); toast('Head tracking off', 1200); }
+  };
+  if ($('htRecenter')) $('htRecenter').onclick = e => { e.currentTarget.blur(); recenter(true); };
+  if (gIn) gIn.oninput = e => { cfg.gain = +e.target.value; gV.textContent = cfg.gain.toFixed(1) + '×'; save(); recomputeTarget(); };
+  if (rIn) rIn.oninput = e => { cfg.roll = +e.target.value; rV.textContent = cfg.roll + '%'; save(); recomputeTarget(); };
+  if (sIn) sIn.oninput = e => { cfg.smooth = +e.target.value; sV.textContent = cfg.smooth + '%'; save(); };
+  if (iy) iy.onchange = e => { cfg.invY = e.target.checked; save(); recomputeTarget(); };
+  if (ip) ip.onchange = e => { cfg.invP = e.target.checked; save(); recomputeTarget(); };
+  if (ir) ir.onchange = e => { cfg.invR = e.target.checked; save(); recomputeTarget(); };
+
+  syncUI();
+  if (cfg.enabled) connect();
+
+  return {
+    get enabled() { return cfg.enabled; },
+    get connected() { return connected; },
+    get streaming() { return isStreaming(); },
+    get yaw() { return curY; },
+    get pitch() { return curP; },
+    get roll() { return curR; },
+    recenter, frame, applyQuat, beforeRender, afterRender,
+    setEnabled(v) { if (sel) { sel.value = v ? '1' : '0'; sel.onchange({ target: sel }); } },
+  };
+})();
+
+window.__slopeWalk = { DCAM, TAPE, CHG, SIM, LMAP, STREAM, PROF2D, BOX2D, HEADTRACK, tilesIn: (...a) => tilesIn(...a), SNOW, WALKS, INSTR, MAP2D, applyColour: k => applyColour(k), busy: m => busy(m), CREW, TOW, MYCREW, PINS, ME, get truckModel() { return truckModel; }, get heliModel() { return heliModel; }, get driveKind() { return driveKind; }, orbit, PHOTOS, MP, AREA, JUMP, TP, get mode() { return mode; }, get truck() { return truck; }, get heli() { return heli; }, HELI, stepHeli, TRK, stepTruck, spawnTruck, groundY: (x, z) => groundY(x, z), setMode, renderer, pick, scene, cam: camera, parseGo, contourGroup, heightAt, get mesh() { return mesh; }, get T() { return T; }, get SITES() { return SITES; }, get INDEX() { return INDEX; }, indexEntries, goSite, loadArea, loadKmz };
 </script>
 </body>
 </html>
