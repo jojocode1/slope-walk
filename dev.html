@@ -631,6 +631,13 @@
   #p_mp #mpLive .row button.danger{color:#ffb4a8}
   #p_mp #mpLive .row button.danger:hover{border-color:rgba(255,140,120,.5)!important}
   #p_mp #mpHost{height:38px}
+  #p_mp #mpDiagBar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08)}
+  #p_mp #mpTest,#p_mp #mpDiagCopy{height:28px;padding:0 10px;border-radius:9px;font-size:11.5px}
+  #p_mp #mpDiag{margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);font-size:11.5px;line-height:1.45}
+  #p_mp .mpDRow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0;font-variant-numeric:tabular-nums}
+  #p_mp .mpDOk{color:#4fd1c5} #p_mp .mpDFail{color:#ff9f6b} #p_mp .mpDWait{color:#ffd27a}
+  #p_mp #mpDiagHint{margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.07);color:#c7d3da}
+  #p_mp #mpDiagMeta{margin-top:5px;display:flex;align-items:center;justify-content:space-between;gap:6px;color:#7f909a;font-size:10.5px}
   /* photos panel: just link + show/hide */
   #p_photos .group:not(#phYearsG),#phList{display:none!important}
   #phYearsG.hidden{display:none}
@@ -777,6 +784,16 @@
         <button id="mpLock" title="Stop new people joining (people already in can still reconnect)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Lock room</span></button>
         <button id="mpPresent" title="Big join card and message feed for the projector (Esc to exit)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Presenter</button>
       </div>
+    </div>
+    <div id="mpDiagBar">
+      <span class="k" style="font-size:11px">Office / firewall issues?</span>
+      <button type="button" id="mpTest" title="Check HTTPS & WebSocket reachability to the multiplayer relay (free, no room created)">Test relay</button>
+    </div>
+    <div id="mpDiag" class="hidden">
+      <div class="mpDRow"><span class="k">HTTPS (/health)</span><span id="mpDiagHttp" class="mpDWait">—</span></div>
+      <div class="mpDRow"><span class="k">WebSocket (wss://)</span><span id="mpDiagWs" class="mpDWait">—</span></div>
+      <div id="mpDiagHint"></div>
+      <div id="mpDiagMeta"><span id="mpDiagHost"></span><button type="button" id="mpDiagCopy">Copy report</button></div>
     </div>
   </div>
 
@@ -6373,7 +6390,7 @@ const MP = (() => {
     st.ws = ws;
     ws.onopen = () => { st.tries = 0; send({ t: 'hello', id: myId, name: myName(), role: st.role, ver: 1, have: T && T === st.areaT ? st.areaSig : '' }); net(true); };
     ws.onmessage = e => { try { onMsg(e.data); } catch (err) { console.error('mp', err); } };
-    ws.onclose = e => { if (st.ws === ws) { st.ws = null; if (st.want) { status('Connection lost — reconnecting…'); net(false); retry(); } } };
+    ws.onclose = e => { if (st.ws === ws) { st.ws = null; if (st.want) { status(st.tries >= 2 ? 'Cannot reach relay — try <b>Test relay</b> below' : 'Connection lost — reconnecting…'); net(false); retry(); } } };
     ws.onerror = () => {};
   }
   function retry() {
@@ -6889,6 +6906,104 @@ const MP = (() => {
       <div class="code">${esc(st.code)}</div><div class="url">${esc(url)}</div><div class="k" style="margin-top:6px">${st.players.size} in the room</div>`;
     $('mpQRx').onclick = () => $('mpQR').classList.add('hidden');
   }
+
+  // ---------- Phase C: Free one-click relay diagnostics (HTTPS + WebSocket probe) ----------
+  let diagBusy = false, diagReport = '';
+  async function runRelayDiag() {
+    if (diagBusy) return;
+    diagBusy = true;
+    const btn = $('mpTest'), box = $('mpDiag'), httpEl = $('mpDiagHttp'), wsEl = $('mpDiagWs'), hintEl = $('mpDiagHint'), hostEl = $('mpDiagHost');
+    if (btn) { btn.disabled = true; btn.textContent = 'Testing…'; }
+    if (box) box.classList.remove('hidden');
+    const httpBase = RELAY.replace(/^wss:/i, 'https:').replace(/^ws:/i, 'http:');
+    let relayHost = RELAY;
+    try { relayHost = new URL(httpBase).host; } catch (e) {}
+    if (hostEl) hostEl.textContent = relayHost;
+    if (httpEl) { httpEl.className = 'mpDWait'; httpEl.textContent = 'Checking…'; }
+    if (wsEl) { wsEl.className = 'mpDWait'; wsEl.textContent = 'Waiting…'; }
+    if (hintEl) hintEl.textContent = '';
+
+    // 1. HTTPS /health probe
+    const httpRes = { ok: false, status: 0, ms: 0, err: '' };
+    const t0 = performance.now();
+    try {
+      const ac = new AbortController();
+      const tm = setTimeout(() => ac.abort(), 6000);
+      const r = await fetch(`${httpBase}/health`, { method: 'GET', mode: 'cors', cache: 'no-store', signal: ac.signal });
+      clearTimeout(tm);
+      httpRes.ms = Math.round(performance.now() - t0);
+      httpRes.status = r.status;
+      const body = await r.json().catch(() => null);
+      httpRes.ok = !!(r.ok && body && body.ok);
+      if (!httpRes.ok) httpRes.err = `HTTP ${r.status}`;
+    } catch (err) {
+      httpRes.ms = Math.round(performance.now() - t0);
+      httpRes.err = err.name === 'AbortError' ? 'Timed out (6 s)' : String(err.message || err);
+    }
+    if (httpEl) {
+      httpEl.className = httpRes.ok ? 'mpDOk' : 'mpDFail';
+      httpEl.textContent = httpRes.ok ? `OK · ${httpRes.ms} ms` : `Blocked (${httpRes.err})`;
+    }
+
+    // 2. WebSocket upgrade probe (unique DIAGxxxx room, closed immediately before hello)
+    if (wsEl) { wsEl.className = 'mpDWait'; wsEl.textContent = 'Checking…'; }
+    const wsRes = { ok: false, code: 0, ms: 0, err: '' };
+    const t1 = performance.now();
+    await new Promise(resolve => {
+      let done = false, sock = null;
+      const finish = () => { if (done) return; done = true; clearTimeout(tm); wsRes.ms = Math.round(performance.now() - t1); resolve(); };
+      const tm = setTimeout(() => { wsRes.err = 'Timed out (6 s)'; try { sock && sock.close(); } catch (e) {} finish(); }, 6000);
+      try {
+        sock = new WebSocket(`${RELAY}/room/DIAG${rid(4)}`);
+        sock.onopen = () => { wsRes.ok = true; try { sock.close(1000, 'diag'); } catch (e) {} finish(); };
+        sock.onerror = () => { if (!wsRes.ok && !wsRes.err) wsRes.err = 'Upgrade failed'; };
+        sock.onclose = e => { wsRes.code = e.code || 0; if (!wsRes.ok && !wsRes.err) wsRes.err = `Closed (${e.code || 'err'})`; finish(); };
+      } catch (err) {
+        wsRes.err = String(err.message || err); finish();
+      }
+    });
+    if (wsEl) {
+      wsEl.className = wsRes.ok ? 'mpDOk' : 'mpDFail';
+      wsEl.textContent = wsRes.ok ? `OK · ${wsRes.ms} ms` : `Failed (${wsRes.err})`;
+    }
+
+    // 3. Plain-English diagnosis
+    const origin = location.origin || '(local file)';
+    const knownOrigin = /^https:\/\/(chromamaps|jojocode1)\.github\.io$/i.test(origin) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+    let diagnosis = '';
+    if (!navigator.onLine) {
+      diagnosis = 'Your browser reports offline. Reconnect to the network and test again.';
+    } else if (httpRes.ok && wsRes.ok) {
+      diagnosis = `All clear — relay reachable over HTTPS (${httpRes.ms} ms) and WebSocket (${wsRes.ms} ms). Multiplayer should work normally here.`;
+    } else if (httpRes.ok && !wsRes.ok) {
+      diagnosis = knownOrigin
+        ? 'HTTPS reaches the relay, but WebSocket upgrades (wss://) failed — typical of a corporate firewall or SSL-inspection proxy stripping WebSockets. Try a phone hotspot, or ask IT to allow WebSockets to *.workers.dev.'
+        : `HTTPS works, but WebSocket was rejected. If you opened Slope Walk from "${origin}", the relay origin allowlist may be blocking it (or an office proxy is blocking WebSockets).`;
+    } else {
+      diagnosis = `Cannot reach ${relayHost} over HTTPS or WebSocket. An office firewall/DNS filter is likely blocking *.workers.dev (common on corporate networks). Try a phone hotspot, or move the relay to a custom domain.`;
+    }
+    if (hintEl) hintEl.textContent = diagnosis;
+
+    diagReport = [
+      `Slope Walk Relay Diagnostics (${new Date().toISOString()})`,
+      `Page origin : ${origin}`,
+      `Relay URL   : ${RELAY}`,
+      `Online      : ${navigator.onLine}`,
+      `HTTPS /health: ${httpRes.ok ? `OK (${httpRes.ms} ms)` : `FAIL (${httpRes.err || httpRes.status})`}`,
+      `WebSocket   : ${wsRes.ok ? `OK (${wsRes.ms} ms)` : `FAIL (${wsRes.err}${wsRes.code ? ', code ' + wsRes.code : ''})`}`,
+      `Diagnosis   : ${diagnosis}`,
+    ].join('\n');
+
+    if (btn) { btn.disabled = false; btn.textContent = 'Test relay'; }
+    diagBusy = false;
+  }
+  if ($('mpTest')) $('mpTest').onclick = e => { e.currentTarget.blur(); runRelayDiag(); };
+  if ($('mpDiagCopy')) $('mpDiagCopy').onclick = async e => {
+    e.currentTarget.blur();
+    if (!diagReport) return;
+    try { await navigator.clipboard.writeText(diagReport); toast('Diagnostics copied', 1400); }
+    catch (err) { toast('Copy failed — select text manually', 1800); }
+  };
 
   // ---------- UI wiring ----------
   $('mpHost').onclick = () => {
