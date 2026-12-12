@@ -11621,12 +11621,12 @@ MIRRORS = (() => {
         const doA = !warmT || (tick & 1) === 0;
         const doB = !warmT || (tick & 1) === 1;
         if (doA) {
-          snapCam(truckGroup, 0, 2.02 - TRK_D.cgH, 0.62, -0.10, Math.PI, 0, 48, 256 / 96, rtRear);
-          if (wantBack) snapCam(truckGroup, 0, 1.52 - TRK_D.cgH, 2.94, -0.38, Math.PI, 0, 74, 384 / 224, rtBack);
+          snapCam(truckGroup, 0, 2.02 - CREW.TRK_D.cgH, 0.62, -0.10, Math.PI, 0, 48, 256 / 96, rtRear);
+          if (wantBack) snapCam(truckGroup, 0, 1.52 - CREW.TRK_D.cgH, 2.94, -0.38, Math.PI, 0, 74, 384 / 224, rtBack);
         }
         if (doB) {
-          snapCam(truckGroup, -1.18, 1.74 - TRK_D.cgH, -0.94, -0.08, Math.PI - 0.08, 0, 44, 160 / 224, rtMirL);
-          snapCam(truckGroup, 1.18, 1.74 - TRK_D.cgH, -0.94, -0.08, Math.PI + 0.08, 0, 44, 160 / 224, rtMirR);
+          snapCam(truckGroup, -1.18, 1.74 - CREW.TRK_D.cgH, -0.94, -0.08, Math.PI - 0.08, 0, 44, 160 / 224, rtMirL);
+          snapCam(truckGroup, 1.18, 1.74 - CREW.TRK_D.cgH, -0.94, -0.08, Math.PI + 0.08, 0, 44, 160 / 224, rtMirR);
         }
         m.rear.visible = m.left.visible = m.right.visible = true;
         m.back.visible = wantBack; m.backHud.visible = wantBack;
@@ -11638,11 +11638,13 @@ MIRRORS = (() => {
         if (wantBelly && (!warmH || (tick & 1) === 0)) {
           heliGroup.updateMatrixWorld();
           pip.mesh.visible = pip.hud.visible = false;
-          snapCam(heliGroup, 0, 0.84 - HELI_D.skidH, -0.35, -1.38, 0, 0, 78, 1, rtBelly);
+          snapCam(heliGroup, 0, 0.84 - CREW.HELI_D.skidH, -0.35, -1.38, 0, 0, 78, 1, rtBelly);
           warmH = true;
         }
         pip.mesh.visible = wantBelly; pip.hud.visible = wantBelly;
       }
+    } catch (err) {
+      console.warn('MIRRORS render error', err);
     } finally {
       renderer.setRenderTarget(prevRT);
     }
